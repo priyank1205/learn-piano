@@ -1,0 +1,122 @@
+import { outcomeText, tracks } from './coach.ts';
+import { barUrl } from '../song/skills/progress.ts';
+import { piece } from '../song/catalog.ts';
+import Icon from '../Icon.tsx';
+import { skills } from '../first/profile.ts';
+import TakePlayer from './TakePlayer.tsx';
+import type { DailyFlow } from './flow.ts';
+
+export default function Recap({ flow }: { flow: DailyFlow }) {
+  const { first, latest, preview, focus } = flow;
+  const pair = first && latest;
+  const { lesson, outcome, variation, read, insight, applied } = flow.work;
+  return (
+    <section className="daily-recap">
+      <div className="date-line">
+        <Icon name="moon" /> {preview ? 'Preview complete' : skills[focus]}
+      </div>
+      <h1>
+        {pair
+          ? 'Hear what changed'
+          : flow.phrases || outcome
+            ? 'A good place to pause'
+            : 'Until next time'}
+      </h1>
+      <p>{flow.summary}</p>
+      {flow.work.musicality && (
+        <a
+          className="coach-evidence text-link"
+          href={'#/musicality?lesson=' + flow.work.musicality.id}
+        >
+          <Icon name="waveform" />
+          Musicality · {flow.work.musicality.title}
+          <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {flow.work.technique && (
+        <a
+          className="coach-evidence text-link"
+          href={'#/technique?lesson=' + encodeURIComponent(flow.work.technique.id)}
+        >
+          <Icon name="piano" />
+          Technique · {flow.work.technique.title}
+          <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {lesson && outcome && (
+        <div className="coach-evidence">
+          <Icon name={tracks[lesson.track].icon} />
+          {tracks[lesson.track].name} · {lesson.title} · {outcomeText[outcome]}
+        </div>
+      )}
+      {applied && (
+        <a className="coach-evidence text-link" href={barUrl(applied.point)}>
+          <Icon name="song" />
+          {piece(applied.point.song).title} · Bar {applied.point.bar} ·{' '}
+          {applied.tracks.map((t) => tracks[t].name).join(' + ')}
+          <Icon name="arrow" size={14} />
+        </a>
+      )}
+      {(first || latest || variation) && (
+        <TakePlayer
+          first={first}
+          latest={latest}
+          example={
+            variation
+              ? { label: 'Hear your variation', notes: variation.notes }
+              : undefined
+          }
+        />
+      )}
+      {(insight || read) && (
+        <small>
+          {[
+            read ? 'Played with the staff' : '',
+            insight === 'first'
+              ? 'Spotted the pattern'
+              : insight
+                ? 'Explored the pattern'
+                : '',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      )}
+      <div className="daily-next">
+        <Icon name="sparkle" />
+        <span>
+          <strong>Next time</strong> {flow.nextTip}
+          {!applied &&
+            flow.coach?.place &&
+            (outcome === 'pass' || outcome === 'kept') && (
+              <a className="text-link" href={barUrl(flow.coach.place)}>
+                {' '}
+                Open bar <Icon name="arrow" size={16} />
+              </a>
+            )}
+        </span>
+      </div>
+      <div className="daily-actions">
+        <a className="primary action" href="#/">
+          Finish for today <Icon name="check" />
+        </a>
+        <a className="action" href="#/roadmap">
+          My roadmap
+        </a>
+        {!flow.work.technique?.rest && (
+          <a className="action" href="#/play">
+            Keep playing
+          </a>
+        )}
+      </div>
+      {!preview && (first || latest || flow.work.technique || flow.work.musicality) && (
+        <a className="text-link saved-link" href="#/portfolio">
+          Hear your progress in your portfolio <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {preview && (
+        <small>On-screen preview · Nothing added to your practice history</small>
+      )}
+    </section>
+  );
+}

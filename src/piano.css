@@ -1,0 +1,133 @@
+.piano-panel {
+  background: radial-gradient(ellipse at 50% 0, #27263a, transparent 72%), #17181e;
+  border-radius: 18px;
+  border: 1px solid var(--glass-line);
+  padding: 0 20px 20px;
+}
+.live-display {
+  min-height: 205px;
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  text-align: center;
+  padding: 20px 0;
+}
+.waiting-title,
+.sounding-title {
+  font: 400 clamp(36px, 4vw, 52px)/1.1 var(--serif);
+  letter-spacing: -0.035em;
+}
+.sounding-title {
+  color: var(--gold);
+  font-size: clamp(44px, 6vw, 74px);
+}
+.live-detail {
+  color: var(--ink-60);
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+.live-detail kbd {
+  font-size: 12px;
+  margin: 0 3px;
+  background: #fff1;
+  color: var(--ink);
+}
+.piano-keys {
+  display: flex;
+  height: clamp(120px, 12vw, 165px);
+  background: #090910;
+  padding: 0 1px 1px;
+  border-top: 3px solid #834745;
+  border-radius: 4px;
+  user-select: none;
+  touch-action: none;
+}
+.key-slot {
+  flex: 1;
+  position: relative;
+}
+.key-slot.black {
+  width: 0;
+  flex: 0;
+  z-index: 1;
+}
+.key-slot button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  align-items: end;
+  font-size: 11px;
+  text-transform: uppercase;
+  border: 1px solid #36353a;
+  border-radius: 0 0 5px 5px;
+  padding: 0 0 12px;
+  transition: none;
+  touch-action: none;
+}
+.white button {
+  color: #6c6870;
+  background: linear-gradient(#b9b6b1, #efece4 22%, #fbf8ef);
+  box-shadow: inset 0 -5px 0 #c5c0b6;
+}
+.black button {
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(15px, 1.65vw, 23px);
+  height: 62%;
+  padding-bottom: 10px;
+  background: linear-gradient(90deg, #18191f, #2b2b31 68%, #15161d);
+  box-shadow:
+    inset 0 -6px 0 #07080c,
+    0 3px 4px #0005;
+  color: #cdccd4;
+  border: 1px solid #07080c;
+}
+.key-slot button:focus-visible {
+  outline-offset: -4px;
+  outline-color: #9181eb;
+}
+@media (hover: hover) {
+  .white button:hover:not(:disabled) {
+    background: #fff1d4;
+    color: #5a4d39;
+  }
+  .black button:hover:not(:disabled) {
+    background: #44434c;
+  }
+}
+.key-slot button[data-down='true'],
+.key-slot button[data-down='true']:hover:not(:disabled) {
+  color: #5c4018;
+  background: linear-gradient(#b48c51, #ffda94);
+  box-shadow:
+    inset 0 -2px 0 #a57941,
+    0 0 16px #eece871a;
+}
+@media (max-width: 960px) {
+  .key-slot:is([data-octave='2'], [data-octave='6'], [data-octave='7']) {
+    display: none;
+  }
+  .black button {
+    width: 2.45vw;
+  }
+}
+@media (max-width: 670px) {
+  .piano-panel {
+    padding: 0 10px 10px;
+  }
+  .key-slot[data-octave='3'] {
+    display: none;
+  }
+  .black button {
+    width: 3.6vw;
+  }
+  .live-display {
+    min-height: 170px;
+  }
+  .live-detail {
+    font-size: 13px;
+  }
+  .hud .toolbar {
+    gap: 12px;
+  }
+}

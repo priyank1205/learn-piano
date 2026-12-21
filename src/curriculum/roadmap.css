@@ -1,0 +1,108 @@
+.roadmap .read-route {
+  gap: 18px;
+  background: radial-gradient(ellipse at top right, #573d3c, transparent 66%), #282635;
+}
+.roadmap .read-route p {
+  margin-top: 7px;
+  font-size: 15px;
+}
+.roadmap .road-stages,
+.road-skills a {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+  overflow: hidden;
+}
+.road-stages summary {
+  padding: 16px 22px;
+  font-size: 15px;
+}
+.road-stages summary .icon:last-child,
+.road-skills small {
+  margin-left: auto;
+}
+.road-stages[open] summary .icon:last-child {
+  transform: rotate(90deg);
+}
+.road-stages a small:last-child {
+  flex-shrink: 0;
+}
+.road-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.road-skills a {
+  display: grid;
+  gap: 10px;
+  padding: 18px 22px;
+  font-size: 14px;
+  color: var(--ink-60);
+}
+.road-skills a:hover,
+.road-stages a:hover {
+  background: var(--gold-14);
+}
+.road-skills span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 16px;
+}
+.road-skills .icon,
+.road-stages .icon {
+  color: var(--gold);
+}
+.road-next {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 640px) {
+  .road-next,
+  .road-skills {
+    grid-template-columns: 1fr;
+  }
+  .roadmap .read-route {
+    align-items: start;
+    flex-direction: column;
+  }
+  .roadmap .road-stages .read-choice {
+    gap: 8px;
+    padding: 12px;
+  }
+}
+.road-piece {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 20px;
+  color: var(--ink);
+  border-radius: 16px;
+  background: linear-gradient(110deg, #ceaeff14, #f6d79a08);
+  border: 1px solid var(--glass-line);
+}
+.road-piece:hover {
+  border-color: var(--gold-40);
+}
+.road-piece small {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-60);
+}
+.road-piece > .icon,
+.road-piece > span:last-child {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.road-piece > .icon:last-child {
+  margin-left: auto;
+}
+.road-piece > span:last-child {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}

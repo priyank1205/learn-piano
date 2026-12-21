@@ -17,15 +17,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  counts,
   downloadBackup,
   readBackupFile,
   store,
   useProgressStore,
   type WeekSummary,
 } from './store/index.ts';
-import { deriveProgress, sessionCapacity } from './schedule/index.ts';
 import type { NodeProgress } from './schedule/index.ts';
-import { itemById } from './drills/index.ts';
+import { itemById, planSession } from './drills/index.ts';
+import Icon from './Icon.tsx';
+import Journey from './journey/Journey.tsx';
 import { deckFluencyOf, nodeName } from './tree.ts';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -40,13 +42,17 @@ function bytes(n: number | null): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
+/**
+ * Said to the person who played them, not to the person who wrote the spec.
+ * The thresholds are architecture.md section 9.6's and are unchanged; what
+ * changed is that the section number is no longer part of the sentence.
+ */
 const VERDICT_TEXT: Record<string, string> = {
-  holding:
-    'Five or more sessions in a week is the design holding (architecture.md section 9.6).',
-  watch: 'Four. One short of the line where the design is considered to be holding.',
-  failing:
-    'Three or fewer. Section 9.6 says the response is not to tune thresholds: shrink the default session to 10 minutes and make the warm-up the whole front half.',
-  unknown: 'Not enough of the week has passed for the count to mean anything yet.',
+  holding: 'You’ve practised at least five times this week.',
+  watch: 'Four sessions this week. A short review is a good way to finish the week.',
+  failing: 'Short on time? A three-minute practice counts too.',
+  unknown:
+    'Your week starts on Monday. A completed phrase or graded answer counts as a session.',
 };
 
 /** The headline. Everything else on this screen is subordinate to it. */
@@ -58,15 +64,11 @@ function AdherencePanel() {
   const week = report.thisWeek;
 
   return (
-    <div className="panel wide">
-      <h2>
-        Sessions this week
-        <span className="h2-note">the only metric that matters in weeks 1-2</span>
-      </h2>
-
+    <div className="panel weekly-summary">
+      <h2>This week</h2>
       <div className="counters">
         <div>
-          <span className={`num huge ${report.verdict}`}>{week?.sessions ?? 0}</span>
+          <span className="num holding">{week?.sessions ?? 0}</span>
           <span className="lbl">sessions</span>
         </div>
         <div>
@@ -81,7 +83,12 @@ function AdherencePanel() {
           <span className="num">
             {report.meanPerWeek === null ? '-' : report.meanPerWeek.toFixed(1)}
           </span>
-          <span className="lbl">per week, last 4</span>
+          <span
+            className="lbl"
+            title="Sessions per week over the last four completed weeks"
+          >
+            weekly average
+          </span>
         </div>
       </div>
 
@@ -94,17 +101,21 @@ function AdherencePanel() {
         </p>
       )}
 
-      {report.weeks.length > 1 && <WeekTable weeks={report.weeks.slice(0, 8)} />}
+      {report.weeks.length > 1 && (
+        <div className="table-scroll">
+          <WeekTable weeks={report.weeks.slice(0, 8)} />
+        </div>
+      )}
     </div>
   );
 }
 
 function returnNote(mode: string): string {
   if (mode === 're-entry') {
-    return 'The next two sessions are re-entry: ten minutes, strongest items only, no new material. Rebuild the habit before the skill.';
+    return 'Your next session is a short review of familiar exercises.';
   }
   if (mode === 'gentle') {
-    return 'The next session is shorter and introduces nothing new.';
+    return 'Your next session starts gently with familiar exercises.';
   }
   return '';
 }
@@ -141,24 +152,20 @@ function WeekTable({ weeks }: { weeks: readonly WeekSummary[] }) {
 }
 
 /** What the scheduler would serve if a session started right now. */
-function SchedulerPanel({ progress }: { progress: ReadonlyMap<string, NodeProgress> }) {
-  const s = useProgressStore();
-  const due = s.dueNow();
-  const budget = s.defaultBudgetMin();
-  const capacity = sessionCapacity(budget);
-  const active = [...progress.values()].filter((p) => p.lifecycle === 'learning');
-
+function SchedulerPanel({ plan }: { plan: ReturnType<typeof planSession> }) {
+  const { planner, budget, active } = plan;
+  const due = planner.dueCount;
   return (
     <div className="panel">
-      <h2>Up next</h2>
+      <h2>Scheduled drills</h2>
       <div className="counters">
         <div>
           <span className="num">{due}</span>
           <span className="lbl">due now</span>
         </div>
         <div>
-          <span className="num">{s.newItemsLeftToday()}</span>
-          <span className="lbl">new left today</span>
+          <span className="num">{planner.availableNew}</span>
+          <span className="lbl">new</span>
         </div>
         <div>
           <span className="num">{budget}</span>
@@ -166,11 +173,11 @@ function SchedulerPanel({ progress }: { progress: ReadonlyMap<string, NodeProgre
         </div>
       </div>
       <p className="note muted">
-        A {budget}-minute session is about {capacity} reps, so at most{' '}
-        {Math.ceil(capacity * 1.5)} due items get served and the rest are pushed back
-        silently. Nodes in play:{' '}
-        {active.length === 0 ? 'none' : active.map((p) => nodeName(p.nodeId)).join(', ')}.
+        {active.length > 0 && active.map((p) => nodeName(p.nodeId)).join(' · ')}
       </p>
+      <a className="text-link" href="#/train">
+        Practise <Icon name="arrow" size={16} />
+      </a>
     </div>
   );
 }
@@ -179,7 +186,9 @@ function MasteryPanel({ progress }: { progress: ReadonlyMap<string, NodeProgress
   const rows = useMemo(
     () =>
       [...progress.values()]
-        .filter((p) => p.drillable || p.node.isV1 === true)
+        .filter(
+          (p) => p.drillable || p.node.isV1 === true || p.missingRequires.length > 0
+        )
         .sort((a, b) => {
           const order = ['learning', 'unlocked', 'complete', 'locked'];
           const d = order.indexOf(a.lifecycle) - order.indexOf(b.lifecycle);
@@ -191,14 +200,14 @@ function MasteryPanel({ progress }: { progress: ReadonlyMap<string, NodeProgress
   return (
     <div className="panel wide">
       <h2>
-        The tree
-        <span className="h2-note">mastered items over the count the tree declares</span>
+        Skill tree
+        <span className="h2-note">Select an active skill to practise it</span>
       </h2>
       <div className="table-scroll">
         <table className="cc-table">
           <thead>
             <tr>
-              <th>node</th>
+              <th>skill</th>
               <th>state</th>
               <th>mastery</th>
               <th>automatic</th>
@@ -213,7 +222,11 @@ function MasteryPanel({ progress }: { progress: ReadonlyMap<string, NodeProgress
                       its own: it is a sentence among numbers, and a fifth
                       column of sentences pushes the table past the panel. */}
                   <td className="node-cell">
-                    <span className="strong">{p.node.name}</span>
+                    {p.drillable && p.lifecycle !== 'locked' ? (
+                      <a href={'#/free?deck=' + p.nodeId}>{p.node.name}</a>
+                    ) : (
+                      <span className="strong">{p.node.name}</span>
+                    )}
                     {note && <span className="node-note">{note}</span>}
                   </td>
                   <td className={`life ${p.lifecycle}`}>
@@ -242,23 +255,18 @@ function MasteryPanel({ progress }: { progress: ReadonlyMap<string, NodeProgress
         </table>
       </div>
       <p className="note muted">
-        Mastery counts items whose last three reps were correct, whose accuracy is over
-        the node&apos;s threshold, and whose moving latency is inside the target that
-        threshold sets. A timed node counts clean passes instead, and an ear deck is
-        judged over a rolling window of recent reps rather than per item, which is the
-        line under its name. The denominator is the item count the tree declares, not the
-        number that happen to have drills, so a node is never complete because only part
-        of it is built.
+        Mastery combines accuracy and response time over repeated attempts. Timed drills
+        count clean passes. Ear training uses a rolling window of recent answers.
       </p>
     </div>
   );
 }
 
 function nodeNote(p: NodeProgress): string {
-  if (!p.measurable) return `${p.node.masteryThreshold.type} grader not built yet`;
-  if (!p.drillable) return 'no drill yet';
-  if (p.blockedBy.length > 0) return `waiting on ${p.blockedBy.map(nodeName).join(', ')}`;
-  if (p.missingRequires.length > 0) return `needs ${p.missingRequires.join(', ')}`;
+  if (p.missingRequires.length > 0) return 'Needs a ' + p.missingRequires.join(', ');
+  if (!p.measurable) return 'Grading is unavailable for this skill.';
+  if (!p.drillable) return 'Drill unavailable';
+  if (p.blockedBy.length > 0) return `Requires ${p.blockedBy.map(nodeName).join(', ')}`;
   if (p.bypassedDeps.length > 0) {
     return `${p.bypassedDeps.map(nodeName).join(', ')} has no drill yet, so it is not gating`;
   }
@@ -296,9 +304,7 @@ function LeechPanel() {
         ))}
       </ul>
       <p className="note muted">
-        These are not being served. Re-serving the same failing form on a timer is what
-        section 9 forbids: halve the tempo, take one hand, or split it into steps, and
-        then put it back.
+        Try these slowly or one hand at a time before adding them back to practice.
       </p>
     </div>
   );
@@ -334,8 +340,8 @@ function StoragePanel() {
   }, []);
 
   return (
-    <div className="panel">
-      <h2>Storage</h2>
+    <div className="panel storage">
+      <h2>Local data & backups</h2>
       <div className="readout">
         <span>persisted</span>
         <span className={s.storage?.persisted ? 'ok' : 'warn'}>
@@ -359,8 +365,7 @@ function StoragePanel() {
 
       {s.backupOverdue() && (
         <p className="note warn-note">
-          No backup in the last week. There is no server and no sync: a file in Downloads
-          is the entire recovery plan.
+          Back up your progress this week. The only copy is in this browser.
         </p>
       )}
 
@@ -401,18 +406,8 @@ export default function ProgressScreen() {
     void store.load();
   }, []);
 
-  const { itemState, completedAt, settings, recentReps } = s;
-  const derived = useMemo(
-    () =>
-      deriveProgress(itemState, {
-        bands: settings.latencyBandsMs,
-        completedAt,
-        satisfiedRequires: settings.hasPedal ? ['pedal'] : [],
-        reps: recentReps,
-      }),
-    [itemState, completedAt, settings, recentReps]
-  );
-
+  const plan = planSession();
+  const lastDaily = s.sessions.findLast((row) => row.daily && counts(row));
   if (s.status === 'error') {
     return (
       <div className="screen">
@@ -434,20 +429,55 @@ export default function ProgressScreen() {
   }
 
   return (
-    <div className="screen">
-      <AdherencePanel />
-      <div className="panels">
-        <SchedulerPanel progress={derived.progress} />
-        <StoragePanel />
-        <LeechPanel />
+    <div className="screen journey">
+      <div className="section-head">
+        <h1 className="page-title">Journey</h1>
+        <a
+          className="text-link"
+          href={s.settings.firstSession?.profile ? '#/fingerprint' : '#/first'}
+        >
+          {s.settings.firstSession?.profile
+            ? 'Musical fingerprint'
+            : s.settings.firstSession?.draft
+              ? 'Resume first session'
+              : 'Find my starting point'}{' '}
+          <Icon name="arrow" />
+        </a>
       </div>
-      <MasteryPanel progress={derived.progress} />
-      <p className="note muted">
-        Nothing on this page is stored except the reps and the sessions themselves.
-        Mastery, unlock state and the active set are recomputed from the item states every
-        time this screen renders, which is what makes re-grading recent history with
-        different tolerances survivable rather than destructive.
-      </p>
+      <Journey progress={plan.progress} />
+      <LeechPanel />
+      <details className="journey-more">
+        <summary>Practice history & skill details</summary>
+        <div className="journey-overview">
+          <AdherencePanel />
+          <SchedulerPanel plan={plan} />
+        </div>
+        {lastDaily?.daily && (
+          <section className="panel">
+            <div className="section-head">
+              <h2>Last practice · {lastDaily.daily.focus}</h2>
+              <a href="#/daily" className="text-link">
+                Practise <Icon name="arrow" />
+              </a>
+            </div>
+            <p className="note">{lastDaily.daily.takeaway}</p>
+            <p className="note muted">Next time · {lastDaily.daily.next}</p>
+          </section>
+        )}
+        <MasteryPanel progress={plan.progress} />
+      </details>
+      <details className="journey-more">
+        <summary>Local data & backups</summary>
+        <StoragePanel />
+      </details>
+      <details className="footnote">
+        <summary>What gets saved</summary>
+        <p className="note muted">
+          Your first and latest completed takes stay in this browser as notes and timing.
+          They’re included in JSON backups along with sessions, graded answers, settings
+          and recent MIDI events. On-screen previews are never saved.
+        </p>
+      </details>
     </div>
   );
 }

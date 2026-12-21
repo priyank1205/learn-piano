@@ -43,6 +43,7 @@ export {
   DEFAULT_DECK,
   DEFAULT_DWELL_MS,
   practice,
+  planSession,
   scheduledPool,
   summarise,
   usePractice,

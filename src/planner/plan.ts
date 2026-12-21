@@ -1,0 +1,493 @@
+import { journey, stageNumber } from '../curriculum/progress.ts';
+import { syllabus } from '../curriculum/syllabus.ts';
+import { coachedPlan, tracks, type Track } from '../daily/coach.ts';
+import { earPlan } from '../ear/lessons.ts';
+import { examPlan, paperNames, papers } from '../exam/plan.ts';
+import { practiceFor, reviewFocus } from '../exam/review.ts';
+import { improvPlan } from '../improv/path.ts';
+import { atStage, stageOf } from '../mastery/repertoire.ts';
+import { musicalityPlan } from '../musicality/plan.ts';
+import { readingPlan } from '../reading/levels.ts';
+import { piece, songUrl, type SongId } from '../song/catalog.ts';
+import { barUrl } from '../song/skills/progress.ts';
+import type { RepRow, SessionRow, Settings } from '../store/types.ts';
+import {
+  counts,
+  DAY_MS,
+  dayStart,
+  daysBetween,
+  nextReturnMode,
+  weekStart,
+} from '../store/weeks.ts';
+import { url as techniqueUrl } from '../technique/course.ts';
+import { endurancePlan, label, ladder, rung } from '../technique/endurance.ts';
+import { techniquePlan } from '../technique/plan.ts';
+import { theoryPlan } from '../theory/course.ts';
+
+export const emphases = {
+  balanced: 'A bit of everything',
+  technique: 'Technique',
+  pieces: 'Learning pieces',
+  reading: 'Sight-reading',
+  ear: 'Playing by ear',
+  theory: 'Music theory',
+  improv: 'Improvising',
+} as const;
+export type Emphasis = keyof typeof emphases;
+export const lengths = [10, 20, 30] as const;
+export interface PlannerState {
+  /** Monday is 0. */
+  days?: readonly number[];
+  minutes?: (typeof lengths)[number];
+  emphasis?: Emphasis;
+}
+// Four short evenings leaves room for a week that goes wrong.
+export const defaults = {
+  days: [0, 1, 3, 5],
+  minutes: 10,
+  emphasis: 'balanced',
+} as const satisfies PlannerState;
+
+export function preferences(state: PlannerState | undefined) {
+  const days = [...new Set(state?.days ?? defaults.days)]
+    .filter((d) => Number.isInteger(d) && d >= 0 && d < 7)
+    .sort((a, b) => a - b);
+  return {
+    days: days.length ? days : [...defaults.days],
+    minutes: state?.minutes ?? defaults.minutes,
+    emphasis: state?.emphasis ?? defaults.emphasis,
+  };
+}
+export type Preferences = ReturnType<typeof preferences>;
+
+/** Local calendar arithmetic, so a clock change never moves a day. */
+const addDays = (ts: number, n: number) => {
+  const d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
+};
+const monthStart = (ts: number, n = 0) => {
+  const d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime();
+};
+
+type Inputs = {
+  settings: Settings;
+  reps: readonly RepRow[];
+  rows: readonly SessionRow[];
+  now: number;
+};
+
+/* Pace */
+
+const HISTORY_DAYS = 56;
+/** Sessions of evidence before the pianist's own pace outweighs the guess. */
+const TRUST = 12;
+/** A guess at sessions per path step. Later stages ask for much more per step. */
+export const stepCost = (stage: number) => 1 + stage * 0.5;
+
+function pathAt({ settings, rows }: Inputs, at: number) {
+  const reflections = Object.fromEntries(
+    Object.entries(settings.path?.reflections ?? {}).filter(([, r]) => r.ts <= at)
+  );
+  return journey(
+    { ...settings, path: { ...settings.path, reflections } },
+    rows.filter((r) => r.startTs <= at),
+    at
+  );
+}
+const doneCost = (path: ReturnType<typeof journey>) =>
+  path.stages.reduce((sum, s) => sum + s.cleared * stepCost(s.number), 0);
+
+/** Practice days a week and work per session, blended with a cautious guess. */
+export function pace(input: Inputs) {
+  const { settings, rows, now } = input;
+  const want = preferences(settings.planner);
+  const played = rows.filter((r) => counts(r) && r.startTs <= now);
+  const first = Math.min(now, ...played.map((r) => r.startTs));
+  const from = Math.max(dayStart(first), addDays(now, -HISTORY_DAYS));
+  const recent = played.filter((r) => r.startTs >= from);
+  const days = new Set(recent.map((r) => dayStart(r.startTs))).size;
+  const weeks = played.length ? (daysBetween(from, now) + 1) / 7 : 0;
+  // Chosen days count as two weeks of evidence, then real ones take over.
+  const perWeek = (want.days.length * 2 + days) / (2 + weeks);
+  const work = Math.max(0, doneCost(pathAt(input, now)) - doneCost(pathAt(input, from)));
+  const speed = (work + TRUST) / (days + TRUST);
+  // Extra blocks help, but not in proportion to the clock.
+  const reach = 1 + (want.minutes - 10) / 40;
+  return { perWeek, speed, weekly: perWeek * speed * reach, days, personal: days >= 6 };
+}
+export type Pace = ReturnType<typeof pace>;
+
+/* Week */
+
+export interface Block {
+  title: string;
+  detail: string;
+  href: string;
+}
+export interface Day {
+  ts: number;
+  state: 'played' | 'today' | 'planned' | 'free';
+  minutes: number;
+  /** What was actually played. */
+  done: string[];
+  focus?: Block;
+  extras: Block[];
+}
+
+const taskName = (row: SessionRow) => {
+  const names = new Set<string>();
+  if (row.daily?.phrases) names.add('Daily session');
+  for (const a of row.studies ?? [])
+    names.add(
+      a.exam
+        ? 'Exam · ' + paperNames[a.exam.paper]
+        : a.technique
+          ? 'Technique'
+          : a.reading
+            ? 'Sight-reading'
+            : a.ear
+              ? 'Ear training'
+              : a.theory
+                ? 'Music theory'
+                : a.improv
+                  ? 'Improvisation'
+                  : a.performance
+                    ? 'Performance'
+                    : a.rehearsal
+                      ? 'Practice loop'
+                      : a.musicality
+                        ? 'Musicality'
+                        : 'Learning path'
+    );
+  if (row.song) names.add(piece(row.song.id as SongId).title);
+  if (row.reps) names.add('Drills');
+  return [...names];
+};
+
+const isTrack = (e: Emphasis): e is Track => e in tracks;
+
+export function weekPlan(input: Inputs) {
+  const { settings, reps, rows, now } = input;
+  const want = preferences(settings.planner);
+  const monday = weekStart(now);
+  const today = dayStart(now);
+  const coach = coachedPlan(settings, reps, rows, now);
+  const technique = techniquePlan(rows, now, settings.technique);
+  const path = pathAt(input, now);
+  const exam = examPlan(rows, now, path.active.number);
+  const review = reviewFocus(settings.exam?.reviews, now);
+  const gentle = nextReturnMode(rows, now) !== 'normal';
+  const order = coach.options.map((o) => o.track);
+  const lesson = (track: Track): Block => {
+    const option = coach.options.find((o) => o.track === track)!;
+    return { title: tracks[track].name, detail: option.title, href: '#/daily' };
+  };
+
+  const music = musicalityPlan(settings, rows, now).next.lesson;
+  const place = coach.place;
+  const pieces: Block | undefined = place && {
+    title: 'Your piece',
+    detail: piece(place.song).title + ' · Bar ' + place.bar,
+    href: barUrl(place),
+  };
+  // Hands rest for the day after pain, so nothing here asks them to work.
+  const moves: Block | undefined = technique.pause
+    ? undefined
+    : {
+        title: 'Technique',
+        detail: technique.next.lesson.title,
+        href: techniqueUrl(technique.next.lesson),
+      };
+  const long = endurancePlan(rows, now, settings.technique);
+  const stamina: Block | undefined =
+    !technique.pause && long.pick
+      ? {
+          title: 'Endurance',
+          detail:
+            label(ladder[rung(long.all, long.pick)]!) + ' · ' + long.pick.lesson.title,
+          href: '#/technique?endurance',
+        }
+      : undefined;
+  const paper =
+    !gentle && !technique.pause && exam.current.number < path.active.number
+      ? exam.current.next
+      : undefined;
+  const asked: Block | undefined = review && {
+    title: 'From your teacher',
+    detail: review.criterion.title,
+    href: practiceFor[review.criterion.id].href,
+  };
+  const favourite =
+    want.emphasis === 'technique' ? moves : want.emphasis === 'pieces' ? pieces : asked;
+  const others = [
+    asked,
+    moves,
+    pieces,
+    stamina,
+    {
+      title: 'Musicality',
+      detail: music.title,
+      href: '#/musicality',
+    } satisfies Block,
+  ].filter((b): b is Block => !!b && b !== favourite);
+
+  const slots = Math.round((want.minutes - 10) / 10);
+  let turn = 0;
+  let extra = 0;
+  const days = Array.from({ length: 7 }, (_, i): Day => {
+    const ts = addDays(monday, i);
+    const played = rows.filter((r) => counts(r) && dayStart(r.startTs) === ts);
+    const base = {
+      ts,
+      minutes: played.reduce((n, r) => n + r.durationMin, 0),
+      done: [...new Set(played.flatMap(taskName))],
+      extras: [],
+    };
+    if (played.length) return { ...base, state: 'played' };
+    if (ts < today || !want.days.includes(i))
+      return { ...base, state: ts === today ? 'today' : 'free' };
+    const n = turn++;
+    // The chosen emphasis takes every other day. The rest keep rotating, which
+    // is what the daily coach does with them too.
+    const rest = order.filter((t) => t !== want.emphasis);
+    const track =
+      n === 0
+        ? order[0]!
+        : isTrack(want.emphasis)
+          ? n % 2 === (order[0] === want.emphasis ? 0 : 1)
+            ? want.emphasis
+            : rest[Math.floor(n / 2) % rest.length]!
+          : order[n % order.length]!;
+    const extras: Block[] = [];
+    for (let slot = 0; slot < slots && !(gentle && n < 2); slot++) {
+      const block =
+        favourite && (extra % 2 === 0 || !others.length)
+          ? favourite
+          : others[Math.floor(favourite ? extra / 2 : extra) % others.length]!;
+      extra++;
+      if (!extras.includes(block)) extras.push(block);
+    }
+    return {
+      ...base,
+      state: ts === today ? 'today' : 'planned',
+      focus:
+        gentle && n < 2
+          ? {
+              title: 'Something familiar',
+              detail: 'An easy way back in',
+              href: '#/daily',
+            }
+          : lesson(track),
+      extras,
+    };
+  });
+  // One paper, on the last practice day, when there is a taught stage to check.
+  const last = days.findLast((d) => d.focus);
+  if (paper && last)
+    last.extras = [
+      ...last.extras,
+      {
+        title: 'Exam · ' + paperNames[paper],
+        detail: 'Stage ' + (exam.current.number + 1) + ' · About 3 min',
+        href: '#/exam?stage=' + exam.current.stage + '&paper=' + paper,
+      },
+    ];
+  const minutes = days.reduce((n, d) => n + d.minutes, 0);
+  return {
+    days,
+    gentle,
+    rest: technique.pause,
+    played: days.filter((d) => d.state === 'played').length,
+    minutes,
+  };
+}
+export type WeekPlan = ReturnType<typeof weekPlan>;
+
+/* Month */
+
+export interface Goal {
+  title: string;
+  detail: string;
+  href: string;
+  done: number;
+  target: number;
+}
+
+type Area = Track | 'technique';
+const areas: Record<Area, { title: string; unit: string; href: string }> = {
+  technique: { title: 'Technique', unit: 'exercise', href: '#/technique' },
+  reading: { title: 'Sight-reading', unit: 'level', href: '#/reading' },
+  ear: { title: 'Ear training', unit: 'level', href: '#/ear' },
+  theory: { title: 'Music theory', unit: 'idea', href: '#/theory' },
+  improv: { title: 'Improvisation', unit: 'goal', href: '#/improv' },
+};
+function level({ settings, rows }: Inputs, area: Area, at: number) {
+  const past = rows.filter((r) => r.startTs <= at);
+  const list =
+    area === 'technique'
+      ? techniquePlan(past, at, settings.technique).progress.map((p) => p.done)
+      : area === 'reading'
+        ? readingPlan(past, at).progress.map((p) => p.done)
+        : area === 'ear'
+          ? earPlan(past, at).progress.map((p) => p.done)
+          : area === 'theory'
+            ? theoryPlan(settings.theory, past, at).progress.map((p) => p.passed)
+            : improvPlan(settings.improv, past, at).progress.map((p) => p.done);
+  return { done: list.filter(Boolean).length, total: list.length };
+}
+
+/**
+ * Goals come from where the month began and the pace so far. They shrink to
+ * fit the days that are left, so a quiet week never turns into a backlog.
+ */
+export function monthPlan(input: Inputs) {
+  const { settings, rows, now } = input;
+  const want = preferences(settings.planner);
+  const start = monthStart(now);
+  const end = monthStart(now, 1);
+  const played = rows.filter((r) => counts(r) && r.startTs <= now);
+  const first = played.length
+    ? dayStart(Math.min(...played.map((r) => r.startTs)))
+    : dayStart(now);
+  const from = Math.max(start, first);
+  const speed = pace(input);
+  const total = daysBetween(from, end) / 7;
+  const left = daysBetween(now, end) / 7;
+  const fit = (began: number, current: number, most: number, weekly: number) => {
+    const plan = Math.max(1, Math.round(weekly * total));
+    const reachable = current - began + Math.max(1, Math.ceil(weekly * left));
+    return {
+      done: current - began,
+      target: Math.min(
+        most - began,
+        Math.max(current - began, Math.min(plan, reachable))
+      ),
+    };
+  };
+
+  const before = pathAt(input, from - 1);
+  const path = pathAt(input, now);
+  const cleared = (p: typeof path) => p.stages.reduce((n, s) => n + s.cleared, 0);
+  const goals: Goal[] = [];
+  const active = path.active;
+  if (!path.finished) {
+    const steps = fit(
+      cleared(before),
+      cleared(path),
+      path.stages.reduce((n, s) => n + s.total, 0),
+      speed.weekly / stepCost(active.number)
+    );
+    goals.push({
+      title: 'Learning path',
+      detail: 'Steps in ' + active.stage.title,
+      href: active.url,
+      ...steps,
+    });
+  }
+  const coach = coachedPlan(settings, input.reps, rows, now);
+  const main: Area = isTrack(want.emphasis)
+    ? want.emphasis
+    : want.emphasis === 'technique'
+      ? 'technique'
+      : (coach.pick?.track ?? 'reading');
+  // Two sides of playing beyond the path. More goals than that is a chore list.
+  const chosen = [main, main === 'technique' ? 'reading' : 'technique'] as const;
+  for (const area of chosen) {
+    const began = level(input, area, from - 1);
+    const current = level(input, area, now);
+    if (began.done === began.total) continue;
+    const share = area === main && want.emphasis !== 'balanced' ? 0.2 : 0.12;
+    const { title, unit, href } = areas[area];
+    const goal = fit(began.done, current.done, began.total, speed.perWeek * share);
+    goals.push({
+      title,
+      detail: (goal.target === 1 ? 'New ' + unit : 'New ' + unit + 's') + ' passed',
+      href,
+      ...goal,
+    });
+  }
+  const exam = examPlan(rows, now, active.number).current;
+  if (exam.number < active.number || exam.count > 0)
+    goals.push({
+      title: 'Stage ' + (exam.number + 1) + ' exam',
+      detail:
+        exam.opensAt !== undefined
+          ? 'Passed. Confirm it later with new material'
+          : 'Papers passed on unseen music',
+      href: '#/exam?stage=' + exam.stage,
+      done: exam.opensAt !== undefined ? papers.length : exam.count,
+      target: papers.length,
+    });
+  return { start, end, goals, pace: speed };
+}
+export type MonthPlan = ReturnType<typeof monthPlan>;
+
+/* Year */
+
+export interface Chapter {
+  number: number;
+  title: string;
+  goal: string;
+  href: string;
+  /** Estimated month of finishing, early and late. Late can pass the year. */
+  early: number;
+  late: number;
+  piece?: { id: SongId; title: string; href: string };
+}
+/** How far off an estimate this rough can be, either way. */
+const EARLY = 0.75;
+const LATE = 1.6;
+
+export function yearPlan(input: Inputs) {
+  const { settings, rows, now } = input;
+  const path = pathAt(input, now);
+  const speed = pace(input);
+  const horizon = monthStart(now, 12);
+  const goal = settings.songGoal;
+  const goalStage = goal ? stageOf(goal) : undefined;
+  let work = 0;
+  const all: Chapter[] = path.finished
+    ? []
+    : path.stages
+        .slice(path.active.number)
+        .filter((s) => !s.done)
+        .map((s) => {
+          work += (s.total - s.cleared) * stepCost(s.number);
+          const weeks = work / Math.max(0.5, speed.weekly);
+          const id =
+            goal && goalStage === s.number + 1
+              ? goal
+              : (s.pieces.find((p) => !p.done)?.id ??
+                atStage(s.number + 1, 'keys', rows, settings.savedSongs));
+          return {
+            number: s.number,
+            title: s.stage.title,
+            goal: s.stage.goal,
+            href: '#/path?stage=' + s.stage.id,
+            early: now + weeks * EARLY * 7 * DAY_MS,
+            late: now + weeks * LATE * 7 * DAY_MS,
+            piece: { id, title: piece(id).title, href: songUrl(id) },
+          };
+        });
+  const chapters = all.filter((c) => c.early < horizon);
+  return {
+    now,
+    horizon,
+    chapters,
+    later: all.length - chapters.length,
+    pace: speed,
+    stages: syllabus.map((s) => s.id),
+    level: stageNumber(path.active.number),
+    finished: path.finished,
+    song: goal && {
+      title: piece(goal).title,
+      href: songUrl(goal),
+      stage: goalStage!,
+      // The stage where the goal sits comfortably, when it is still ahead.
+      ahead: goalStage! - 1 > path.active.number,
+      name: syllabus[Math.min(syllabus.length, goalStage!) - 1]!.title,
+    },
+  };
+}
+export type YearPlan = ReturnType<typeof yearPlan>;

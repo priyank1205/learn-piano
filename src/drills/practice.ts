@@ -27,6 +27,7 @@
  * updates `latEMA` only, and does not exist yet.)
  */
 
+import type { Block } from '../first/profile.ts';
 import { useSyncExternalStore } from 'react';
 import { LATENCY_BANDS, runner } from '../grade/index.ts';
 import type { LatencyBands, Rep } from '../grade/index.ts';
@@ -36,7 +37,7 @@ import type { DrillItem } from './types.ts';
 import { itemById, itemsForNodes } from './registry.ts';
 import { presentItem, stopPresentation } from './present.ts';
 import { store } from '../store/store.ts';
-import type { ReturnMode } from '../store/types.ts';
+import type { ReturnMode, SessionRow } from '../store/types.ts';
 import { SessionPlanner, deriveProgress } from '../schedule/index.ts';
 import type { NodeProgress, PlannedItem } from '../schedule/index.ts';
 
@@ -180,6 +181,47 @@ export function scheduledPool(
   return [...seen.values()];
 }
 
+/** Preview and start use the same eligible items. Only starting commits postponements. */
+export function planSession(
+  now: number = Date.now(),
+  budgetMin?: number,
+  reviewOnly = false
+) {
+  const { progress, active } = deriveProgress(store.itemState, {
+    bands: store.settings.latencyBandsMs,
+    completedAt: store.completedAt,
+    satisfiedRequires: store.settings.hasPedal ? ['pedal'] : [],
+    // The ear deck's threshold is a rolling window over recent reps rather
+    // than a per-item count (architecture.md section 7).
+    reps: store.recentReps,
+  });
+
+  const nodeIds = active.map((a) => a.nodeId);
+  const returnMode = store.returnModeNow(now);
+  // section 7: a gap auto-presets the shorter session. The return session is
+  // meant to be the easiest one there is, and the budget is half of that.
+  const budget =
+    budgetMin ??
+    (returnMode === 'normal'
+      ? store.defaultBudgetMin(now)
+      : store.settings.lateBudgetMin);
+
+  const planner = new SessionPlanner({
+    now,
+    pool: scheduledPool(nodeIds, store.itemState.keys()),
+    states: store.itemState,
+    progress,
+    returnMode,
+    budgetMin: budget,
+    temperature: store.settings.selectionTemperature,
+    newItemsAllowed: reviewOnly ? 0 : store.newItemsLeftToday(now),
+    rollingAccuracy: store.rollingAccuracy(),
+    yesterdayAccuracy: store.yesterdayAccuracy(now),
+  });
+
+  return { active, nodeIds, progress, budget, returnMode, planner };
+}
+
 class Practice {
   status: PracticeStatus = 'idle';
   mode: PracticeMode = 'scheduled';
@@ -191,6 +233,7 @@ class Practice {
   startedAt: number | null = null;
   endedAt: number | null = null;
   endedBecause: PracticeEnd = null;
+  saveError: string | null = null;
 
   /** Scheduled mode only. Null in free practice. */
   planner: SessionPlanner | null = null;
@@ -200,7 +243,17 @@ class Practice {
   /** Why the current item was chosen, for the scheduler panel. */
   reason: PlannedItem['reason'] | null = null;
 
+  // Leaving practice can cancel a pending IndexedDB open between any two awaits.
+  private runId = 0;
+  private pendingWrites = Promise.resolve();
   private queue: ItemQueue | null = null;
+  private guided = false;
+  private blocks: readonly Block[] = [];
+  private blockStartedAt = 0;
+  blockIndex = 0;
+  get block() {
+    return this.blocks[this.blockIndex];
+  }
   private unsubscribeRunner: (() => void) | null = null;
   /** Identity of the last rep taken from the runner, so it is taken once. */
   private lastRecorded: Rep | null = null;
@@ -221,6 +274,16 @@ class Practice {
   private bump(): void {
     this.snapshot += 1;
     for (const fn of this.subs) fn();
+  }
+
+  /** Keep the final rep, session close and next session open in order, even
+   * if the user unplugs or changes screens during an IndexedDB write. */
+  private save(write: () => Promise<void>): void {
+    this.pendingWrites = this.pendingWrites.then(write).catch((error: unknown) => {
+      this.saveError = error instanceof Error ? error.message : String(error);
+      this.end();
+      this.bump();
+    });
   }
 
   get deckSize(): number {
@@ -257,9 +320,15 @@ class Practice {
    * Free practice: a deck chosen by hand, in a shuffled cycle. Still logged,
    * still schedules; only the choice of what comes next is the user's.
    */
-  async start(nodeIds: readonly string[] = this.nodeIds): Promise<void> {
+  async start(
+    nodeIds: readonly string[] = this.nodeIds,
+    blocks: readonly Block[] = []
+  ): Promise<void> {
     this.teardown();
-    const deck = itemsForNodes(nodeIds);
+    const id = this.runId;
+    this.blocks = blocks;
+    this.blockIndex = 0;
+    const deck = itemsForNodes(this.block ? [this.block.nodeId] : nodeIds);
     this.nodeIds = [...nodeIds];
     if (deck.length === 0) {
       this.status = 'idle';
@@ -270,62 +339,44 @@ class Practice {
     this.mode = 'free';
     this.planner = null;
     this.queue = new ItemQueue(deck);
-    this.budgetMin = null;
+    this.budgetMin = blocks.length ? blocks.reduce((sum, b) => sum + b.minutes, 0) : null;
     this.bump();
 
-    await store.load();
-    await store.startSession({ mode: 'free', nodeIds, budgetMin: null });
-    this.begin();
+    await Promise.all([store.load(), this.pendingWrites]);
+    if (id !== this.runId) return;
+    this.saveError = null;
+    await store.startSession({ mode: 'free', nodeIds, budgetMin: this.budgetMin });
+    if (id === this.runId) this.begin();
   }
 
   /**
    * A scheduled session: the active set decides which nodes are in play, the
    * SRS decides which of their items are due, and softmax decides the order.
    */
-  async startScheduled(budgetMin?: number): Promise<void> {
+  async startScheduled(budgetMin?: number, guided = false): Promise<void> {
     this.teardown();
+    this.guided = guided;
+    const id = this.runId;
     this.status = 'starting';
     this.mode = 'scheduled';
     this.queue = null;
     this.bump();
 
-    await store.load();
+    await Promise.all([store.load(), this.pendingWrites]);
+    if (id !== this.runId) return;
+    this.saveError = null;
     const now = Date.now();
-    const { progress, active } = deriveProgress(store.itemState, {
-      bands: store.settings.latencyBandsMs,
-      completedAt: store.completedAt,
-      satisfiedRequires: store.settings.hasPedal ? ['pedal'] : [],
-      // The ear deck's threshold is a rolling window over recent reps rather
-      // than a per-item count (architecture.md section 7).
-      reps: store.recentReps,
-    });
-
-    const nodeIds = active.map((a) => a.nodeId);
-    const returnMode = store.returnModeNow(now);
-    // section 7: a gap auto-presets the shorter session. The return session is
-    // meant to be the easiest one there is, and the budget is half of that.
-    const budget =
-      budgetMin ??
-      (returnMode === 'normal'
-        ? store.defaultBudgetMin(now)
-        : store.settings.lateBudgetMin);
-
-    const planner = new SessionPlanner({
+    const reviewOnly = guided && new Date(now).getHours() >= store.settings.lateHour;
+    const { active, nodeIds, budget, returnMode, planner } = planSession(
       now,
-      pool: scheduledPool(nodeIds, store.itemState.keys()),
-      states: store.itemState,
-      progress,
-      returnMode,
-      budgetMin: budget,
-      temperature: store.settings.selectionTemperature,
-      newItemsAllowed: store.newItemsLeftToday(now),
-      rollingAccuracy: store.rollingAccuracy(),
-      yesterdayAccuracy: store.yesterdayAccuracy(now),
-    });
+      budgetMin,
+      reviewOnly
+    );
 
     // The backlog compressor pushed these out. Written before the session
     // starts, silently, with no penalty and nothing on screen (section 7).
     await store.putItemStates(planner.postponed);
+    if (id !== this.runId) return;
 
     this.planner = planner;
     this.active = active;
@@ -340,32 +391,73 @@ class Practice {
       returnMode,
       now,
     });
-    this.begin();
+    if (id === this.runId) this.begin();
   }
 
   private begin(): void {
     this.reps = [];
     this.lastRecorded = null;
     this.startedAt = Date.now();
+    this.blockStartedAt = this.startedAt;
     this.endedAt = null;
     this.endedBecause = null;
     this.status = 'running';
     // Subscribed only while a session runs, so reps taken on the grader bench
     // can never land in a practice log.
     this.unsubscribeRunner = runner.subscribe(() => this.onRunnerChange());
-    this.next();
+    if (this.guided) this.bump();
+    else this.next();
+  }
+
+  /** The daily flow owns transitions. Only the review block arms the runner. */
+  dailyReview(repeat?: DrillItem): DrillItem | null {
+    if (!this.guided || this.status !== 'running') return null;
+    this.stopReview();
+    const item = repeat ?? this.planner?.next()?.item;
+    if (!item) return null;
+    this.current = presentItem(item, { tolerances: store.tolerances() });
+    this.bump();
+    return this.current;
+  }
+
+  stopReview() {
+    if (!this.guided) return;
+    this.current = null;
+    stopPresentation();
+    runner.cancel();
+    this.bump();
+  }
+
+  // Store course evidence on the same row and in the same write queue
+  // as the drills before it, including when the pianist leaves mid-save.
+  saveLesson: import('../daily/lesson.ts').WriteStudy = (attempt, events, origin) => {
+    if (!this.guided || this.status !== 'running')
+      return Promise.reject(new Error('Practice has ended'));
+    const written = this.pendingWrites.then(() =>
+      store.saveStudy(attempt, events, origin, undefined, true)
+    );
+    this.pendingWrites = written.then(
+      () => {},
+      () => {}
+    );
+    return written;
+  };
+
+  saveDaily(daily: NonNullable<SessionRow['daily']>) {
+    if (this.guided && this.status === 'running') this.save(() => store.saveDaily(daily));
   }
 
   /** End the session. Reps and the summary stay on screen. */
-  end(why: Exclude<PracticeEnd, null> = 'ended'): void {
+  end(why: Exclude<PracticeEnd, null> = 'ended', daily?: SessionRow['daily']): void {
     if (this.status === 'idle') return;
     this.teardown();
-    this.endedAt = Date.now();
+    const now = Date.now();
+    this.endedAt = now;
     this.endedBecause = why;
     this.status = 'idle';
     this.current = null;
     this.reason = null;
-    void this.closeSession();
+    this.save(() => this.closeSession(now, daily));
     this.bump();
   }
 
@@ -375,8 +467,8 @@ class Practice {
    * derived layer that is not a function of the present state, so it is the
    * single bit that gets written down.
    */
-  private async closeSession(): Promise<void> {
-    await store.endSession();
+  private async closeSession(now: number, daily?: SessionRow['daily']): Promise<void> {
+    await store.endSession(now, daily);
     const { progress } = deriveProgress(store.itemState, {
       bands: store.settings.latencyBandsMs,
       completedAt: store.completedAt,
@@ -389,12 +481,26 @@ class Practice {
     await store.markComplete(met);
   }
 
-  next(): void {
+  next(skipBlock = false): void {
     if (this.status !== 'running') return;
     this.cancelAdvance();
     // Whatever the last prompt started (a metronome) stops before the next one.
     stopPresentation();
 
+    // Let the learner finish the phrase before changing decks.
+    if (
+      this.block &&
+      (skipBlock || Date.now() - this.blockStartedAt >= this.block.minutes * 60000)
+    ) {
+      this.blockIndex++;
+      const next = this.blocks[this.blockIndex];
+      if (!next) {
+        this.end('exhausted');
+        return;
+      }
+      this.queue = new ItemQueue(itemsForNodes([next.nodeId]));
+      this.blockStartedAt = Date.now();
+    }
     const planned = this.planner ? this.planner.next() : null;
     const item = this.planner ? (planned?.item ?? null) : (this.queue?.next() ?? null);
     if (!item) {
@@ -440,10 +546,14 @@ class Practice {
     // A rep for something else armed the runner (the bench, a stale prompt).
     if (rep.spec.itemId !== item.itemId) return;
 
+    if (this.guided && !rep.result.perEvent.some((e) => e.onsetTs !== null)) return;
+    // A correct recall can rest for the rest of this short review.
+    if (this.guided && rep.result.correct) this.planner?.servable.delete(item.itemId);
     this.lastRecorded = rep;
     this.reps = [...this.reps, { item, rep }];
+    const id = this.runId;
+    this.save(() => this.persist(item, rep, id));
     this.bump();
-    void this.persist(item, rep);
   }
 
   /**
@@ -457,20 +567,25 @@ class Practice {
    * of one IndexedDB write and changes no measurement: latency is timestamped
    * from the paint of the prompt, not from here.
    */
-  private async persist(item: DrillItem, rep: Rep): Promise<void> {
+  private async persist(item: DrillItem, rep: Rep, id: number): Promise<void> {
     const { row } = await store.recordRep({ item, rep });
+    if (id !== this.runId) return;
 
     if (this.planner) {
       this.planner.record(item.itemId, row.rating);
-    } else if (!rep.result.correct) {
+    } else if (
+      !rep.result.correct &&
+      (!this.block || item.nodeIds.includes(this.block.nodeId))
+    ) {
       // Free practice keeps the same rule through the deck's own queue
       // (section 2: an `again` comes back this session, after 3 to 6 others).
       this.queue?.requeue(item);
     }
 
     // A superseded rep must not advance a loop that has moved on or stopped.
-    if (this.status !== 'running' || rep !== this.lastRecorded) return;
-    if (rep.result.correct && this.autoAdvance) this.scheduleAdvance();
+    if (this.status !== 'running' || rep !== this.lastRecorded || item !== this.current)
+      return;
+    if (!this.guided && rep.result.correct && this.autoAdvance) this.scheduleAdvance();
     this.bump();
   }
 
@@ -504,6 +619,9 @@ class Practice {
   }
 
   private teardown(): void {
+    this.runId += 1;
+    this.guided = false;
+    this.blocks = [];
     this.cancelAdvance();
     this.unsubscribeRunner?.();
     this.unsubscribeRunner = null;

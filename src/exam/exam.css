@@ -1,0 +1,188 @@
+.exam a[aria-current] {
+  color: var(--gold);
+}
+.ex-stage,
+.ex-review {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ex-pick {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-60);
+}
+.exam :is(select, textarea, .ex-rubric input:not([type='radio'])) {
+  background: var(--glass-2);
+  color: var(--ink);
+  border: 1px solid var(--glass-line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font: 400 14px/1.45 var(--sans);
+  max-width: 100%;
+}
+.exam textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+}
+.ex-papers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.ex-papers section {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+}
+.ex-papers section > .icon {
+  color: var(--gold);
+}
+.ex-papers section[data-passed='true'] > .icon {
+  color: var(--ok);
+}
+.exam .ex-papers h2 {
+  font-size: 22px;
+}
+.ex-papers p {
+  font-size: 14px;
+  margin-top: 5px;
+}
+.ex-papers div small {
+  display: block;
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.ex-title {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(26px, 5vw, 46px) 20px;
+  border-bottom: 1px solid var(--glass-line-soft);
+}
+.ex-title strong {
+  font: 400 clamp(30px, 4.4vw, 46px)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+}
+.ex-title span {
+  color: var(--ink-70);
+  max-width: 60ch;
+  text-wrap: balance;
+}
+.ex-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 8px;
+}
+.ex-dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--glass-line);
+}
+.ex-dots i[data-done='true'] {
+  background: var(--gold);
+}
+.ex-card {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 22px 24px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+}
+.ex-takes {
+  display: grid;
+  width: 100%;
+  max-height: 340px;
+  overflow: auto;
+}
+.ex-takes label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 2px;
+  border-top: 1px solid var(--glass-line-soft);
+  font-size: 15px;
+}
+.ex-takes small {
+  display: block;
+  margin-top: 3px;
+}
+.exam input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--gold);
+  flex: none;
+}
+.ex-card .read-tools {
+  width: 100%;
+}
+.ex-card article {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--glass-line-soft);
+  padding-top: 14px;
+}
+.ex-card dl {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.ex-card dl div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 14px;
+  font-size: 14px;
+}
+.ex-card dt {
+  color: var(--ink-60);
+}
+.ex-card dd {
+  margin: 0;
+}
+.ex-rubric {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  margin-top: 12px;
+}
+.ex-rubric fieldset {
+  width: 100%;
+  margin: 0;
+  padding: 10px 16px 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+}
+.ex-rubric legend {
+  padding: 0 6px;
+  font-weight: 500;
+}
+.ex-rubric > label {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+}
+.exam .take-pair {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 760px) {
+  .ex-papers {
+    grid-template-columns: 1fr;
+  }
+  .ex-card dl div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

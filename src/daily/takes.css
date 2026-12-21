@@ -1,0 +1,72 @@
+.take-pair {
+  display: flex;
+  width: 100%;
+  gap: 16px;
+  margin: 26px 0 0;
+}
+.take-pair button {
+  flex: 1;
+  min-width: 0;
+  align-items: stretch;
+  flex-direction: column;
+  padding: 18px 20px 15px;
+  gap: 11px;
+  border-radius: 15px;
+  background: #212130;
+  text-align: left;
+  color: #c4bcfa;
+}
+.take-pair button + button {
+  background: #27231f;
+  color: var(--gold);
+}
+.take-pair button[aria-pressed='true'] {
+  border-color: currentColor;
+}
+.take-pair button > span {
+  font-size: 16px;
+  font-weight: 500;
+}
+.take-roll {
+  width: 100%;
+  height: 60px;
+}
+.take-player button.listen-both {
+  margin-top: 14px;
+  color: var(--ink-70);
+}
+
+@media (max-width: 760px) {
+  .take-pair {
+    gap: 8px;
+  }
+  .take-pair button {
+    padding: 14px 11px;
+  }
+  .take-pair button > span {
+    font-size: 14px;
+    gap: 8px;
+  }
+}
+.take-player {
+  width: 100%;
+}
+.take-pair button > span,
+.listen-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.listen-actions {
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.take-pair button small {
+  color: var(--ink-60);
+  font-weight: 400;
+  font-size: 13px;
+}
+.take-pair button:hover {
+  border-color: currentColor;
+}

@@ -227,6 +227,24 @@ describe('the session planner', () => {
       ...over,
     });
 
+  it('previews only available new items without drawing any', () => {
+    const p = planner({ pool: pool.slice(0, 2), states: new Map(), newItemsAllowed: 8 });
+    expect(p.availableNew).toBe(2);
+    expect(p.servedCount).toBe(0);
+    expect(p.next()?.reason).toBe('new');
+    expect(p.availableNew).toBe(1);
+    expect(p.newItemsLeft).toBe(7);
+  });
+
+  it('previews review-only and capped days accurately', () => {
+    const empty = { states: new Map(), newItemsAllowed: 3 };
+    expect(planner(empty).availableNew).toBe(3);
+    expect(planner({ ...empty, returnMode: 're-entry' }).availableNew).toBe(0);
+    expect(planner({ ...empty, rollingAccuracy: 0.6 }).availableNew).toBe(0);
+    expect(planner({ ...empty, yesterdayAccuracy: 0.6 }).availableNew).toBe(0);
+    expect(planner({ newItemsAllowed: 3 }).availableNew).toBe(0);
+  });
+
   it('serves an item at most twice per session', () => {
     const p = planner();
     const counts = new Map<string, number>();

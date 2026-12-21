@@ -1,0 +1,31 @@
+# Your plan: week, month and year
+
+Open `#/planner` from the roadmap or Home. Everything on the page is worked out from your saved practice each time you open it. Only three preferences are stored: the days you’d like to play, how long, and what to give more time to.
+
+## Week
+
+Each day you picked has a focus. Today’s comes straight from the [daily coach](mastery.md). Later days rotate through the other skills, and the coach adjusts them when you get there.
+
+- The first 10 minutes are the daily session. On 20 or 30 minute days, one or two blocks follow it: technique, endurance, your piece, musicality or a teacher’s request.
+- **Give more time to** puts that skill on every other day and raises it in the daily coach. Repairs still come first, and the rotation still brings back whatever has waited longest.
+- One [exam paper](exams.md) appears on the last day of the week when there is a taught stage to check.
+- A day without practice is shown as free. Nothing is counted as missed and nothing carries over.
+- After four or more days away, the first two days are familiar material only. After you report pain, technique leaves the list for the day.
+
+## Month
+
+Goals start from where you were when the month began: path steps, one or two courses and the exam under way. The amount comes from your pace. As the month runs out, a goal shrinks to what still fits, so it never becomes a backlog.
+
+## Year
+
+The year adds up the steps left in each stage and divides them by your weekly pace. A step in a later stage counts for more, because it takes more sessions.
+
+- Pace blends a cautious guess with your last eight weeks. After about 12 practice days, your own record outweighs the guess.
+- Dates are ranges, from 0.75 to 1.6 times the estimate. They widen with distance.
+- Each stage lists a piece and its exam. A dream song is placed in the stage where it fits.
+
+**What the dates mean** · They estimate when you might finish the steps in this app. They don’t predict how well you will play. The weights are guesses and should be tuned once there are a few months of real practice to compare.
+
+## In the code
+
+`src/planner/plan.ts` has three pure functions, `weekPlan`, `monthPlan` and `yearPlan`. The emphasis and exam weights live in `rank` in `src/daily/coach.ts`.

@@ -184,8 +184,16 @@ class ProgressStore {
   // ---------------------------------------------------------------- settings
 
   async writeSettings(patch: Partial<Settings>): Promise<void> {
-    this.settings = { ...this.settings, ...patch };
-    await stores.settings.setItem('settings', this.settings);
+    const previous = this.settings;
+    const updated = { ...previous, ...patch };
+    this.settings = updated;
+    try {
+      await stores.settings.setItem('settings', updated);
+    } catch (error) {
+      if (this.settings === updated) this.settings = previous;
+      this.bump();
+      throw error;
+    }
     this.bump();
   }
 
@@ -303,7 +311,129 @@ class ProgressStore {
     return row;
   }
 
-  async endSession(now: number = Date.now()): Promise<void> {
+  /** One independent row per visit. Checkpoints never open a graded session
+   * or disturb the scheduler's current item, accuracy or raw MIDI stream. */
+  async saveSong(
+    song: NonNullable<SessionRow['song']>,
+    startTs: number,
+    activeMs: number,
+    id?: string
+  ) {
+    const existing = this.sessions.find((s) => s.id === id && s.song);
+    const row: SessionRow = {
+      id: existing?.id ?? newSessionId(startTs),
+      startTs,
+      endTs: Date.now(),
+      durationMin: activeMs / 60000,
+      plannedBudgetMin: null,
+      mode: 'free',
+      returnMode: existing?.returnMode ?? this.returnModeNow(startTs),
+      nodeIds: [],
+      trackMinutes: {},
+      reps: 0,
+      correct: 0,
+      rollingAccuracy: this.rollingAccuracy() ?? 0,
+      song,
+    };
+    await stores.sessionLog.setItem(row.id, row);
+    if (existing) this.replaceSession(row);
+    else this.sessions = [...this.sessions, row].sort((a, b) => a.startTs - b.startTs);
+    this.bump();
+    return row.id;
+  }
+
+  /** Append to the current daily session or a single visit to the path.
+   * Study passes are separate from the drill scheduler's item ratings. */
+  async saveStudy(
+    attempt: import('../curriculum/progress.ts').StudyAttempt,
+    events: RawMidiSession['events'],
+    promptReadyAt: number,
+    visitId?: string,
+    daily = false
+  ) {
+    const existing = daily
+      ? this.current
+      : this.sessions.find((r) => r.id === visitId && r.studies);
+    if (daily && !existing) throw new Error('Practice has ended');
+    const startTs = existing?.startTs ?? attempt.ts - attempt.ms;
+    const row: SessionRow = {
+      ...(existing ?? {
+        id: newSessionId(startTs),
+        startTs,
+        plannedBudgetMin: null,
+        mode: 'free',
+        returnMode: this.returnModeNow(startTs),
+        nodeIds: [],
+        trackMinutes: {},
+        reps: 0,
+        correct: 0,
+        rollingAccuracy: this.rollingAccuracy() ?? 0,
+      }),
+      endTs: daily ? null : attempt.ts,
+      durationMin: (existing?.durationMin ?? 0) + attempt.ms / 60000,
+      studies: [...(existing?.studies ?? []), attempt],
+    };
+    const previous = daily
+      ? this.rawEvents
+      : existing
+        ? await stores.rawMidi.getItem<RawMidiSession>(row.id)
+        : null;
+    const raw: RawMidiSession = {
+      sessionId: row.id,
+      startTs,
+      events: [...(previous?.events ?? []), ...events],
+      boundaries: [
+        ...(previous?.boundaries ?? []),
+        {
+          itemId: attempt.key,
+          drillId: attempt.rehearsal
+            ? 'piece-' + attempt.rehearsal.kind
+            : attempt.exam
+              ? 'examination'
+              : attempt.musicality
+                ? 'musicality'
+                : attempt.technique
+                  ? 'technique'
+                  : attempt.performance
+                    ? 'portfolio'
+                    : attempt.improv
+                      ? 'improvisation'
+                      : attempt.theory
+                        ? 'music-theory'
+                        : attempt.ear
+                          ? 'ear-training'
+                          : attempt.reading
+                            ? 'sight-reading'
+                            : 'curriculum',
+          from: previous?.events.length ?? 0,
+          to: (previous?.events.length ?? 0) + events.length,
+          promptReadyAt,
+        },
+      ],
+    };
+    if (!daily) await this.writeRaw(raw);
+    await stores.sessionLog.setItem(row.id, row);
+    if (daily && this.current?.id === row.id) {
+      this.rawEvents = raw;
+      this.current = row;
+    }
+    if (existing) this.replaceSession(row);
+    else this.sessions = [...this.sessions, row].sort((a, b) => a.startTs - b.startTs);
+    this.bump();
+    return row.id;
+  }
+
+  /** Keep the last completed phrase if the browser closes before recap. */
+  async saveDaily(daily: NonNullable<SessionRow['daily']>): Promise<void> {
+    if (!this.current) return;
+    const row = { ...this.current, daily, durationMin: daily.activeMs / 60000 };
+    this.current = row;
+    this.replaceSession(row);
+    await stores.sessionLog.setItem(row.id, row);
+    this.bump();
+  }
+
+  async endSession(now: number = Date.now(), daily?: SessionRow['daily']): Promise<void> {
     const row = this.current;
     if (!row) return;
     this.current = null;
@@ -311,7 +441,11 @@ class ProgressStore {
     const ended: SessionRow = {
       ...row,
       endTs: now,
-      durationMin: (now - row.startTs) / 60000,
+      durationMin: Math.max(
+        row.durationMin,
+        (daily?.activeMs ?? now - row.startTs) / 60000
+      ),
+      ...(daily ? { daily } : {}),
     };
     this.replaceSession(ended);
     await stores.sessionLog.setItem(ended.id, ended);
@@ -508,6 +642,10 @@ class ProgressStore {
     const raw = this.rawEvents;
     if (!raw || raw.boundaries.length === 0) return;
     this.rawSinceFlush = 0;
+    await this.writeRaw(raw);
+  }
+
+  private async writeRaw(raw: RawMidiSession) {
     await stores.rawMidi.setItem(raw.sessionId, raw);
 
     const keys = (await stores.rawMidi.keys()).sort();

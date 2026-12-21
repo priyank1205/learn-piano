@@ -1,0 +1,185 @@
+.mastery-path {
+  margin: 24px 0 0;
+}
+.mastery-trail {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+  background: linear-gradient(110deg, #201f29, #1a1a21 65%, #211f24);
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  padding: 7px;
+}
+.mastery-trail button {
+  display: grid;
+  grid-template-columns: 24px auto;
+  justify-content: center;
+  align-items: center;
+  gap: 3px 10px;
+  text-align: left;
+  border: 1px solid transparent;
+  padding: 14px 4px;
+  border-radius: 11px;
+}
+.mastery-trail button span {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff07;
+  box-shadow: inset 0 0 0 1px #fff2;
+  color: var(--ink-60);
+  font: 500 12px var(--sans);
+  grid-row: span 2;
+}
+.mastery-trail strong {
+  font-weight: 500;
+  font-size: 15px;
+}
+.mastery-trail small {
+  color: var(--ink-46);
+  font-size: 12px;
+  font-weight: 400;
+}
+.mastery-trail button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #f2d09310;
+  border-color: #f2d09340;
+}
+.mastery-trail button[aria-pressed='true'] span {
+  background: var(--gold);
+  color: #251f1a;
+}
+.mastery-trail button[data-done='true']:not([aria-pressed='true']) span {
+  color: var(--ok);
+  background: #96d5b216;
+  box-shadow: inset 0 0 0 1px #96d5b243;
+}
+.mastery-path button.song-back {
+  margin-top: 5px;
+}
+.mastery-studio .memory-window {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  position: relative;
+  border-radius: 12px;
+  min-height: 136px;
+  isolation: isolate;
+  overflow: hidden;
+  background: #252235;
+}
+.memory-window::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #1e1c30b8, #1b192b88 50%, #16142530),
+    var(--song-art) 75% 54% / cover;
+  opacity: 0.76;
+}
+.memory-window > span {
+  font: 400 23px var(--serif);
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 5px #0008;
+}
+.memory-beats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.memory-beats i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fff4;
+}
+.memory-beats i[data-lit='true'] {
+  background: #ffdf9b;
+  box-shadow: 0 0 13px #ffcf87;
+}
+.mastery-studio .song-cue strong {
+  font-size: clamp(32px, 3.8vw, 47px);
+}
+.mastery-summary small,
+.timing-detail {
+  color: var(--ink-60);
+}
+.return-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-weight: 500;
+}
+@media (max-width: 980px) {
+  .mastery-trail button {
+    grid-template-columns: auto;
+    justify-items: center;
+    text-align: center;
+    padding: 10px 2px;
+    gap: 5px;
+  }
+  .mastery-trail button strong {
+    font-size: 14px;
+  }
+  .mastery-trail button small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 700px) {
+  .mastery-trail {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .mastery-trail button {
+    grid-template-columns: 17px auto;
+    gap: 4px;
+    padding: 8px 2px;
+  }
+  .mastery-trail button span {
+    width: 17px;
+    height: 17px;
+    font-size: 10px;
+    grid-row: auto;
+  }
+  .mastery-trail button small {
+    grid-column: 1/-1;
+  }
+  .mastery-trail button strong {
+    font-size: 13px;
+  }
+  .mastery-studio .memory-window {
+    min-height: 112px;
+  }
+  .mastery-studio .song-heading h1 {
+    font-size: 26px;
+  }
+  .mastery-path {
+    margin-top: 16px;
+  }
+  .mastery-studio .song-work {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .mastery-trail button {
+    grid-template-columns: auto;
+  }
+  .mastery-trail button span {
+    display: none;
+  }
+  .mastery-trail button strong {
+    font-size: 12px;
+  }
+  .mastery-trail button small {
+    font-size: 10px;
+  }
+}
+.daily main.daily-song {
+  max-width: 980px;
+  padding-top: 0;
+}

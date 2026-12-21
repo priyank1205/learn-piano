@@ -22,6 +22,7 @@ import type { NormalizedEvent } from '../midi.ts';
 import type { TimingStats } from '../grade/types.ts';
 import { DEFAULT_TOLERANCES } from '../grade/types.ts';
 import type { Track } from '../tree.ts';
+import type { Focus, Take } from '../daily/music.ts';
 
 /**
  * Bumped only when a stored shape changes incompatibly. `db.ts` refuses to
@@ -120,6 +121,22 @@ export interface RepRow {
 
 export type SessionMode = 'scheduled' | 'free';
 
+/** Compact note excerpts, independent of the full raw MIDI ring. Older
+ * session rows have neither excerpts nor a recall attempt. */
+export interface PerformanceExcerpt {
+  skill: Focus;
+  alternate: boolean;
+  first: Take | null;
+  latest: Take | null;
+}
+export interface RecallResult {
+  song?: string;
+  sourceId: string;
+  skill: Focus;
+  alternate: boolean;
+  outcome: 'independent' | 'guided' | 'retry';
+}
+
 /**
  * session-generator.md section 7. Stored on the row rather than recomputed,
  * because re-entry lasts "2 sessions" and the second one opens after a normal
@@ -139,6 +156,22 @@ export type ReturnMode = 'normal' | 'gentle' | 're-entry';
  * metric that flatters a bad week.
  */
 export interface SessionRow {
+  studies?: import('../curriculum/progress.ts').StudyAttempt[];
+  song?: import('../song/score.ts').SongVisit;
+  /** Guided work is real playing, separate from graded review repetitions. */
+  daily?: {
+    coach?: import('../daily/coach.ts').DailyWork;
+    mastery?: import('../song/mastery.ts').Attempt;
+    focus: string;
+    phrases: number;
+    nextVariation?: boolean;
+    performance?: PerformanceExcerpt;
+    recall?: RecallResult;
+    activeMs: number;
+    takeaway: string;
+    next: string;
+  };
+
   id: string;
   startTs: number;
   endTs: number | null;
@@ -189,6 +222,20 @@ export const RAW_MIDI_SESSIONS = 20;
  * so: "keep them settings, not constants".
  */
 export interface Settings {
+  teaching?: import('../teaching/lesson.ts').Preferences;
+  musicality?: import('../musicality/plan.ts').MusicalityState;
+  technique?: import('../technique/plan.ts').TechniqueState;
+  portfolio?: import('../portfolio/capture.ts').PortfolioState;
+  planner?: import('../planner/plan.ts').PlannerState;
+  exam?: import('../exam/review.ts').ReviewState;
+  barPractice?: import('../song/skills/progress.ts').BarHistory;
+  improv?: import('../improv/path.ts').ImprovState;
+  theory?: import('../theory/course.ts').TheoryState;
+  path?: import('../curriculum/progress.ts').PathSettings;
+  savedSongs?: import('../song/catalog.ts').SongId[];
+  songGoal?: import('../song/catalog.ts').SongId;
+  /** Optional for databases and backups created before the first session. */
+  firstSession?: import('../first/profile.ts').FirstSession;
   /** Hands are indistinguishable at the protocol level; this is the only split. */
   splitPoint: number;
   hasPedal: boolean;

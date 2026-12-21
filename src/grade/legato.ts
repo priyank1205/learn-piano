@@ -324,7 +324,36 @@ export function gradeLegato(
   const overlap = analyseOverlap(base.raw, spec, tol);
 
   const target = spec.grading.legato?.inBandShare ?? 0;
-  const shareMet = overlap.transitions > 0 && overlap.inBandShare >= target;
+  const short = spec.grading.legato?.articulation === 'short';
+  const release = {
+    matched: overlap.inBand,
+    total: overlap.transitions,
+    trouble: overlap.detail.find((t) => t.klass !== 'in-band')?.index,
+  };
+  if (short) {
+    // The final key has no following attack. Exclude it and any count-in.
+    const notes = pairNotes(base.raw).filter(
+      (n) =>
+        grid.slots.length > 0 &&
+        n.onTs >= grid.slots[0]!.targetTs - grid.reachMs &&
+        n.onTs <= gridEndsAt(grid)
+    );
+    const [low, high] = tol.staccatoDuty;
+    release.total = Math.max(0, notes.length - 1);
+    release.matched = 0;
+    release.trouble = undefined;
+    for (let i = 0; i < release.total; i++) {
+      const note = notes[i]!;
+      const duty =
+        note.offTs === null
+          ? Infinity
+          : (note.offTs - note.onTs) / (notes[i + 1]!.onTs - note.onTs);
+      if (duty >= low && duty <= high) release.matched++;
+      else release.trouble ??= i;
+    }
+  }
+  const share = release.total ? release.matched / release.total : 0;
+  const shareMet = release.total > 0 && share >= target;
 
   const expectedCount = spec.expected.events.length;
   const matched = base.perEvent.filter(
@@ -345,11 +374,12 @@ export function gradeLegato(
           base.timingErrorMs === null
             ? 0
             : Math.max(0, 1 - base.timingErrorMs.meanAbs / Math.max(grid.reachMs, 1)),
-        articulation: overlap.inBandShare,
+        articulation: share,
       },
       weights
     ),
     noteOverlapMs: overlap.byHand,
+    release,
   };
 }
 

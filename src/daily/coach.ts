@@ -1,0 +1,516 @@
+import {
+  pattern,
+  detail,
+  checkFocus,
+  drillNeed,
+  warmUps,
+  aligned as matching,
+  phraseSpeed,
+  type Signal,
+} from '../mastery/engine.ts';
+import { examNeed } from '../exam/plan.ts';
+import { dailyRehearsal, type RehearsalLog, type Request } from '../performance/plan.ts';
+import { repertoireTarget } from '../mastery/repertoire.ts';
+import { piece } from '../song/catalog.ts';
+import type { Place, Point } from '../song/skills/progress.ts';
+import { earPlan } from '../ear/lessons.ts';
+import { readingPlan } from '../reading/levels.ts';
+import { theoryPlan, independent } from '../theory/course.ts';
+import { improvPlan } from '../improv/path.ts';
+import { dailyPlan, introduction, type DailyPlan } from '../journey/plan.ts';
+import { daysBetween } from '../store/weeks.ts';
+import type { Settings, SessionRow, RepRow } from '../store/types.ts';
+import type { Minutes, Focus } from './music.ts';
+import type { IconName } from '../Icon.tsx';
+
+export const tracks = {
+  reading: { name: 'Sight-reading', icon: 'song' },
+  ear: { name: 'Ear training', icon: 'ear' },
+  theory: { name: 'Music theory', icon: 'piano' },
+  improv: { name: 'Improvisation', icon: 'sparkle' },
+} as const satisfies Record<string, { name: string; icon: IconName }>;
+export type Track = keyof typeof tracks;
+export type Outcome = 'practice' | 'retry' | 'pass' | 'kept';
+export type LessonPick = {
+  track: Track;
+  index: number;
+  id: string;
+  title: string;
+  reason: string;
+  review: boolean;
+};
+export type DailyWork = {
+  rehearsal?: RehearsalLog;
+  musicality?: { title: string; id: string };
+  technique?: { title: string; id: string; rest: boolean };
+  lesson?: LessonPick;
+  applied?: { point: Point; tracks: Track[] };
+  outcome?: Outcome;
+  attempts: number;
+  variation?: import('./music.ts').Take;
+  insight?: 'first' | 'helped';
+  read?: boolean;
+  listened?: boolean;
+};
+export type CoachPlan = DailyPlan & {
+  rehearsal?: Request;
+  options: LessonPick[];
+  pick?: LessonPick;
+  place?: Place;
+  adaptation?: {
+    stage: number;
+    warm: string;
+    why: string;
+    work: string;
+    apply: boolean;
+    pace: number;
+    focusReason: string;
+    evidence: { name: string; title: string; reason: string; label: string }[];
+  };
+};
+
+export function coachedPlan(
+  settings: Settings,
+  reps: readonly RepRow[],
+  rows: readonly SessionRow[],
+  now: number,
+  minutes: Minutes = 10,
+  choice?: Track
+): CoachPlan {
+  rows = rows.filter((r) => r.startTs <= now).toSorted((a, b) => a.startTs - b.startTs);
+  reps = reps.filter((r) => r.ts <= now).toSorted((a, b) => a.ts - b.ts);
+  const profile = settings.firstSession?.profile;
+  const plan = dailyPlan(
+    profile,
+    reps,
+    rows,
+    now,
+    minutes,
+    settings.songGoal,
+    settings.path
+  );
+  const past = rows;
+  // Without a placement, stick to single notes until the pianist has
+  // played the first phrase cleanly. Never override a song or a return.
+  if (
+    (!profile ||
+      profile.preview ||
+      !profile.answers.keys ||
+      profile.answers.keys === 'Skipped') &&
+    !reps.length &&
+    !settings.songGoal &&
+    !plan.gentle
+  ) {
+    const last = past.findLast((r) => r.daily?.performance)?.daily?.performance;
+    if (!last || (last.skill === 'keys' && last.latest?.corrections !== 0)) {
+      plan.focus = 'keys';
+      plan.alternate = last?.alternate ?? false;
+    }
+  }
+  const drill = drillNeed(settings, reps, now);
+  const beginner =
+    plan.focus === 'keys' &&
+    (!profile ||
+      profile.preview ||
+      !profile.answers.keys ||
+      profile.answers.keys === 'Exploring') &&
+    !reps.length &&
+    !past.some((r) => r.daily?.performance?.latest?.corrections === 0);
+  const canAdapt = !plan.gentle && !beginner && !plan.assignment;
+  if (canAdapt && drill?.focus && !settings.songGoal) plan.focus = drill.focus;
+  if (minutes === 3) return { ...plan, options: [] };
+  const warm = warmUps(settings, past, now, plan);
+  const reading = readingPlan(past, now);
+  const ear = earPlan(past, now);
+  const theory = theoryPlan(settings.theory, past, now);
+  const improv = improvPlan(settings.improv, past, now);
+  const recent = past.flatMap((r) => {
+    const work = r.daily?.coach;
+    return work?.outcome && work.lesson
+      ? [work.lesson.track]
+      : (work?.applied?.tracks.slice(0, 1) ?? []);
+  });
+  const interests = profile?.goals ?? [];
+  const lastInsight = past.findLast(
+    (row) =>
+      row.daily?.coach?.insight ||
+      (row.daily?.coach?.lesson?.track === 'theory' && row.daily.coach.outcome)
+  )?.daily?.coach?.insight;
+  // A recent miss on a previously passed level is useful even when a
+  // different level is due. A new independent pass clears the repair.
+  const missed = (a?: import('../curriculum/progress.ts').StudyAttempt) =>
+    a?.result === 'retry' && daysBetween(a.ts, now) <= 14;
+  const rr = reading.progress
+    .filter((p) => missed(p.last))
+    .sort((a, b) => b.last!.ts - a.last!.ts)[0];
+  const er = ear.progress
+    .filter((p) => missed(p.check))
+    .sort((a, b) => b.check!.ts - a.check!.ts)[0];
+  const tr = theory.progress
+    .filter((p) => p.last && !independent(p.last) && daysBetween(p.last.ts, now) <= 14)
+    .sort((a, b) => b.last!.ts - a.last!.ts)[0];
+  const r =
+    (plan.gentle ? reading.progress.find((p) => p.done) : rr) ??
+    reading.due ??
+    reading.next;
+  const e =
+    (plan.gentle ? ear.progress.find((p) => p.done) : er) ?? ear.review ?? ear.next;
+  const t =
+    (plan.gentle
+      ? theory.progress.find((p) => p.passed)
+      : theory.next.pending
+        ? theory.next
+        : tr) ??
+    theory.review ??
+    theory.next;
+  const i =
+    (plan.gentle ? improv.progress.find((p) => p.done) : undefined) ??
+    improv.review ??
+    improv.next;
+  const signals: Partial<Record<Track, Signal | undefined>> = plan.gentle
+    ? {}
+    : {
+        reading: pattern(r.checks, detail(r.last), checkFocus(r.last), now),
+        ear: pattern(e.attempts, detail(e.check), checkFocus(e.check), now),
+        theory: pattern(
+          t.attempts.map((a) => ({
+            ts: a.ts,
+            result: independent(a) ? 'pass' : 'retry',
+          })),
+          t.last?.helped
+            ? 'You used a hint last time.'
+            : 'Build the pattern before naming it.',
+          t.index < 6 ? 'keys' : 'chords',
+          now
+        ),
+        improv:
+          i.last && !i.done
+            ? { reason: 'Try a new ending for the idea you started.', weight: 22 }
+            : undefined,
+      };
+  const emphasis = settings.planner?.emphasis;
+  const paper = plan.gentle ? undefined : examNeed(past, now)?.exam.paper;
+  // Leave room for a repair or a due review to interrupt the rotation.
+  // After five other lessons, the longest-waiting skill takes priority.
+  // Only real attempts affect rotation.
+  function rank(
+    track: Track,
+    index: number,
+    item: { id: string; title: string },
+    due: number,
+    repair: boolean,
+    latest?: number,
+    done = false
+  ) {
+    const review = due >= 0;
+    const aligned = matching[plan.focus] === track;
+    const goal = interests.includes(track === 'reading' ? 'songs' : track);
+    const gap = recent.length - 1 - recent.lastIndexOf(track);
+    const rotate = gap >= 3;
+    // What the pianist asked for, and what an exam paper found. Both stay below
+    // a repair, and the rotation still brings every other skill back.
+    const chosen = emphasis === track;
+    const tested = paper === track;
+    const reinforce = track === 'theory' && lastInsight === 'helped' && gap !== 0;
+    const today = latest !== undefined && daysBetween(latest, now) === 0;
+    let weight =
+      (repair ? 52 : 0) +
+      (review ? 42 + Math.min(18, due) : 0) +
+      (goal ? 23 : 0) +
+      (chosen ? 28 : 0) +
+      (tested ? 30 : 0) +
+      (aligned ? 11 : 0) +
+      (gap >= 5 ? 200 * gap : rotate ? 22 * (gap - 1) : 0) +
+      (reinforce ? 30 : 0) +
+      (gap === 0 && recent.length ? -38 : 0) +
+      (today ? -18 : 0) -
+      (done && !review ? 28 : 0);
+    const signal = signals[track];
+    if (plan.gentle && done) weight += 400;
+    if (signal) weight += signal.weight;
+    if (drill?.focus && matching[drill.focus] === track && !plan.gentle)
+      weight += Math.round(drill.weight / 3);
+    if (track === recent.at(-1) && track === recent.at(-2)) weight -= 160;
+    if (rotate && gap >= 5) weight += 1000;
+    let reason = 'Take the next step in this course.';
+    if (plan.gentle && done) reason = 'Ease back in with something familiar.';
+    else if (repair) reason = 'Pick up where you left off.';
+    else if (review) reason = 'Time to try this again from memory.';
+    else if (tested) reason = 'Your last exam paper asked for more of this.';
+    else if (rotate) reason = 'Time to bring this skill back into the mix.';
+    else if (chosen) reason = 'You chose to give this more time.';
+    else if (reinforce) reason = 'A little more practice with patterns could help.';
+    else if (goal)
+      reason = {
+        reading: 'Reading helps you learn new songs.',
+        theory: 'You chose to understand music theory.',
+        ear: 'You chose to play by ear.',
+        improv: 'You chose to improvise freely.',
+      }[track];
+    else if (aligned) reason = handoff(track, plan.focus);
+    else if (done) reason = 'Try a familiar skill in a fresh setting.';
+    if (signal) reason = signal.reason;
+    if (plan.gentle && !done) weight -= 300;
+    return { track, index, id: item.id, title: item.title, reason, review, weight };
+  }
+  const options = [
+    rank(
+      'reading',
+      r.index,
+      r.level,
+      r.overdue,
+      r.last?.result === 'retry',
+      r.attempts.at(-1)?.ts,
+      r.done
+    ),
+    rank(
+      'ear',
+      e.index,
+      e.lesson,
+      e.due,
+      e.check?.result === 'retry',
+      e.last?.ts,
+      e.done
+    ),
+    rank(
+      'theory',
+      t.index,
+      t.topic,
+      t.due,
+      !!t.pending || (!!t.last && !independent(t.last)),
+      t.last?.ts,
+      t.passed
+    ),
+    rank('improv', i.index, i.lesson, i.due, !!i.last && !i.done, i.last?.ts, i.done),
+  ]
+    .sort((a, b) => b.weight - a.weight)
+    .map(({ track, index, id, title, reason, review }) => ({
+      track,
+      index,
+      id,
+      title,
+      reason,
+      review,
+    }));
+  // After a successful check, use the same skill once in the piece.
+  // An overdue skill, unresolved exercise or two turns in a row win instead.
+  const previous = past.findLast(
+    (r) => r.daily?.coach?.applied || r.daily?.coach?.outcome
+  )?.daily?.coach;
+  const top = options[0]!;
+  const carry = options.find((p) => p.track === previous?.lesson?.track);
+  if (
+    carry &&
+    canAdapt &&
+    !previous?.applied &&
+    (previous?.outcome === 'pass' || previous?.outcome === 'kept') &&
+    !top.review &&
+    !signals[top.track] &&
+    !carry.review &&
+    !signals[carry.track] &&
+    !t.pending &&
+    !drill &&
+    recent.length - 1 - recent.lastIndexOf(top.track) < 5 &&
+    recent.at(-2) !== carry.track
+  ) {
+    options.splice(options.indexOf(carry), 1);
+    options.unshift(carry);
+  }
+  const pick = options.find((p) => p.track === choice) ?? options[0]!;
+  const signal = signals[pick.track];
+  const target = repertoireTarget(
+    settings,
+    past,
+    now,
+    warm.stage,
+    plan.focus,
+    pick.track,
+    plan.gentle,
+    warm.path.next ? undefined : warm.path.pieces.find((p) => !p.done)?.id
+  );
+  const consider =
+    !choice && !signal && !pick.review && canAdapt && !warm.rest
+      ? dailyRehearsal(settings, rows, now)
+      : undefined;
+  const rehearsal =
+    consider?.kind === 'memory'
+      ? !target.repair
+        ? consider
+        : undefined
+      : consider &&
+          target.apply &&
+          target.place.song === consider.selection.song &&
+          target.place.bar === consider.bar
+        ? consider
+        : undefined;
+  const place = rehearsal
+    ? {
+        song: rehearsal.selection.song,
+        full: rehearsal.selection.full,
+        bar: rehearsal.bar,
+        compact: rehearsal.selection.compact,
+        side:
+          rehearsal.selection.part === 'together' ? undefined : rehearsal.selection.part,
+      }
+    : target.place;
+  const apply =
+    !!rehearsal || (target.apply && !choice && !signal && !pick.review && !beginner);
+  const reason =
+    rehearsal?.kind === 'memory'
+      ? 'Time to recall this passage without prompts.'
+      : rehearsal
+        ? 'The same change came up in multiple takes. Connect it twice, slowly.'
+        : apply
+          ? carry === pick &&
+            !target.repair &&
+            (previous?.outcome === 'pass' || previous?.outcome === 'kept')
+            ? previous.outcome === 'kept'
+              ? 'Bring your last idea into this bar.'
+              : 'Use the skill you just passed in a piece.'
+            : target.why
+          : pick.reason;
+  const phrase = signal?.focus ?? target.focus ?? drill?.focus;
+  if (canAdapt && phrase && (!settings.songGoal || signal || target.repair))
+    plan.focus = phrase;
+  const focusReason =
+    drill?.focus === plan.focus
+      ? drill.reason
+      : signal?.focus === plan.focus
+        ? signal.reason
+        : target.focus === plan.focus
+          ? target.why
+          : '';
+  const pace = plan.gentle
+    ? 58
+    : phraseSpeed(plan.focus, past, !!signal?.ease || target.repair || !!drill?.ease);
+  const work = piece(place.song).title + ' · Bar ' + place.bar;
+  const evidence = [
+    {
+      name: 'Piano path',
+      title: warm.path.title,
+      label: warm.path.cleared + ' / ' + warm.path.total,
+      reason: warm.path.stage.goal,
+    },
+    {
+      name: 'Technique',
+      title: warm.technique.lesson.title,
+      label: warm.rest
+        ? 'Rest'
+        : warm.technique.retry
+          ? 'Revisit'
+          : warm.technique.overdue >= 0
+            ? 'Review'
+            : warm.technique.days
+              ? 'Practised'
+              : 'Next',
+      reason: warm.rest
+        ? 'You asked to rest your hands.'
+        : warm.technique.retry
+          ? 'Work slowly and check how it feels.'
+          : warm.technique.days
+            ? 'Comfortable independent checks on ' +
+              warm.technique.days +
+              (warm.technique.days === 1 ? ' day.' : ' days.')
+            : 'Try the movement slowly. Stop if it feels tense.',
+    },
+    {
+      name: 'Musicality',
+      title: warm.music.lesson.title,
+      label:
+        warm.music.retry || warm.music.reviews[0]?.clear === false
+          ? 'Revisit'
+          : warm.music.due >= 0
+            ? 'Review'
+            : warm.music.days
+              ? 'Heard'
+              : 'Next',
+      reason:
+        warm.music.reviews[0]?.clear === false
+          ? 'Review your last piano note.'
+          : warm.music.days || warm.music.pianoDays
+            ? 'Days listening · ' +
+              warm.music.days +
+              ' · Days marked clear at the piano · ' +
+              warm.music.pianoDays
+            : 'Listen for one change between two examples.',
+    },
+    ...options.map((o) => ({
+      name: tracks[o.track].name,
+      title: o.title,
+      label: signals[o.track] ? 'Revisit' : o.review ? 'Review' : 'Next',
+      reason: o.reason,
+    })),
+    {
+      name: 'Repertoire',
+      title: work,
+      label: target.repair ? 'Revisit' : 'Apply',
+      reason: rehearsal ? reason : target.why,
+    },
+  ];
+  return {
+    ...plan,
+    options,
+    pick,
+    place,
+    rehearsal,
+    adaptation: {
+      stage: warm.stage,
+      warm: warm.why,
+      why: reason,
+      work,
+      apply,
+      pace,
+      focusReason,
+      evidence,
+    },
+  };
+}
+
+export function todayText(plan: CoachPlan) {
+  const warm = introduction(plan);
+  const pick = plan.pick;
+  if (!pick) return warm ?? 'Hear one phrase, play it and give it your own ending.';
+  if (plan.rehearsal && plan.adaptation)
+    return plan.adaptation.work + '. ' + plan.adaptation.why;
+  if (plan.adaptation?.apply)
+    return (
+      'Try ' +
+      tracks[pick.track].name.toLowerCase() +
+      ' in ' +
+      plan.adaptation.work +
+      '. ' +
+      plan.adaptation.why
+    );
+  return [warm, pick.title + '.', plan.adaptation?.focusReason || plan.adaptation?.why]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export const focusSeconds = 120;
+export const longSeconds = [60, 60, 120, 120, 90, 30];
+export const outcomeText: Record<Outcome, string> = {
+  practice: 'Practised',
+  retry: 'Worth revisiting',
+  pass: 'Independent pass',
+  kept: 'Idea kept',
+};
+
+export function handoff(track: Track, focus: Focus) {
+  const chord = focus === 'chords' || focus === 'inversions';
+  switch (track) {
+    case 'reading':
+      return chord
+        ? 'Read the stack of notes from the bottom up.'
+        : 'Follow the shape of the next four notes on the staff.';
+    case 'ear':
+      return chord
+        ? 'Listen for the highest note as the chords change.'
+        : 'Hum the four notes, then try them on the keys.';
+    case 'theory':
+      return chord
+        ? 'Look for notes shared by the first two chords.'
+        : 'Notice where the tune takes a step, a skip or a repeat.';
+    case 'improv':
+      return 'Learn this phrase first. You’ll get a turn to change the ending.';
+  }
+}

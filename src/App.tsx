@@ -1,161 +1,376 @@
-/**
- * App shell. Hash routing is hand-rolled: a router library would be a fifth
- * dependency for a single-user app with three routes.
- */
-
-import { useEffect, useState } from 'react';
+import Classroom from './teaching/Classroom.tsx';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Inspector from './Inspector.tsx';
 import AudioScreen from './Audio.tsx';
-import GraderScreen from './Grader.tsx';
 import TrainerScreen from './Trainer.tsx';
 import ProgressScreen from './Progress.tsx';
 import HudScreen from './Hud.tsx';
+import Home from './Home.tsx';
+import ConnectButton from './ConnectButton.tsx';
+import Icon from './Icon.tsx';
 import { audio, session, useAudioSession } from './audio/index.ts';
-import { store } from './store/index.ts';
+import { practicePlan } from './first/profile.ts';
+import { counts, store, useProgressStore } from './store/index.ts';
 
-const ROUTES = [
-  { path: '/', label: 'Home' },
-  { path: '/train', label: 'Train' },
-  { path: '/hud', label: 'Chord HUD' },
-  { path: '/progress', label: 'Progress' },
-  { path: '/grader', label: 'Grader bench' },
-  { path: '/audio', label: 'Audio out' },
-  { path: '/inspector', label: 'MIDI inspector' },
+const Musicality = lazy(() => import('./musicality/Musicality.tsx'));
+const Exam = lazy(() => import('./exam/Exam.tsx'));
+const Planner = lazy(() => import('./planner/Planner.tsx'));
+const Technique = lazy(() => import('./technique/Technique.tsx'));
+const Improv = lazy(() => import('./improv/Improv.tsx'));
+const PerformanceRoom = lazy(() => import('./performance/Room.tsx'));
+const Portfolio = lazy(() => import('./portfolio/Portfolio.tsx'));
+const Roadmap = lazy(() => import('./curriculum/Roadmap.tsx'));
+const Theory = lazy(() => import('./theory/Theory.tsx'));
+const Ear = lazy(() => import('./ear/Ear.tsx'));
+const Reading = lazy(() => import('./reading/Reading.tsx'));
+const Path = lazy(() => import('./curriculum/Path.tsx'));
+const Song = lazy(() => import('./song/Song.tsx'));
+const Daily = lazy(() => import('./daily/Daily.tsx'));
+const GraderScreen = lazy(() => import('./Grader.tsx'));
+const FirstSessionPage = lazy(() => import('./first/FirstSession.tsx'));
+
+const NAV = [
+  { path: '/', label: 'Tonight', icon: 'moon' },
+  { path: '/daily', label: 'Practise', icon: 'piano' },
+  { path: '/path', label: 'Path', icon: 'journey' },
+  { path: '/songs', label: 'Songs', icon: 'song' },
+  { path: '/play', label: 'Free play', icon: 'waveform' },
+  { path: '/journey', label: 'Journey', icon: 'progress' },
 ] as const;
 
-function useHashRoute(): string {
-  const [route, setRoute] = useState(() => window.location.hash.slice(1) || '/');
+const WORKSHOP = [
+  { path: '/grader', label: 'Grader bench', icon: 'sliders' },
+  { path: '/audio', label: 'Sound & clock', icon: 'sound' },
+  { path: '/inspector', label: 'MIDI inspector', icon: 'piano' },
+] as const;
+
+const ALIASES: Record<string, string> = {
+  '/hud': '/play',
+  '/progress': '/journey',
+  '/free': '/train',
+  '/practice-plan': '/train',
+};
+
+function useHashRoute() {
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const onHash = () => setRoute(window.location.hash.slice(1) || '/');
+    const onHash = () => {
+      setHash(window.location.hash);
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
-  return route;
+  const [path, query] = hash.slice(1).split('?');
+  const raw = path || '/';
+  const params = new URLSearchParams(query);
+  return {
+    raw,
+    query: params,
+    minutes: params.get('minutes') === '3' ? (3 as const) : (10 as const),
+    launch: params.has('start'),
+    opening: !hash,
+    route: ALIASES[raw] ?? raw,
+    deck: params.get('deck'),
+    piece: params.get('piece'),
+    view: params.get('view'),
+    easy: params.get('edition') === 'easy',
+  };
 }
 
-/**
- * Audio control in the header rather than only on its own route, so the piano
- * can be heard while watching the inspector. Debugging a grader by ear and by
- * event log at the same time is the whole reason the inspector is permanent.
- */
 function AudioControl() {
   const s = useAudioSession();
-
-  if (s.status === 'ready') {
-    return (
-      <span className="audio-control">
-        <span className="dot on" />
-        <button
-          onClick={() => session.setMode(audio.mode === 'dry' ? 'sustained' : 'dry')}
-          title="Dry damps each note on its note-off. Sustained lets notes ring out."
-        >
-          {audio.mode}
-        </button>
-      </span>
-    );
-  }
-
+  const ready = s.status === 'ready';
   return (
-    <span className="audio-control">
-      <span className={s.status === 'error' ? 'dot' : 'dot off'} />
-      <button onClick={() => void session.start()} disabled={s.status === 'starting'}>
-        {s.status === 'starting' ? 'starting...' : 'start audio'}
-      </button>
-    </span>
+    <button
+      className="sound-control"
+      disabled={s.status === 'starting'}
+      onClick={() =>
+        ready
+          ? session.setMode(audio.mode === 'dry' ? 'sustained' : 'dry')
+          : void session.startSound()
+      }
+      title={
+        ready
+          ? 'Switch between dry and sustained playback'
+          : (s.error ?? 'Enable piano sound')
+      }
+    >
+      <Icon name={ready ? 'sound' : 'mute'} size={17} />
+      {ready
+        ? audio.mode === 'dry'
+          ? 'Dry'
+          : 'Sustained'
+        : s.status === 'starting'
+          ? 'Starting…'
+          : s.status === 'error'
+            ? 'Retry sound'
+            : 'Start sound'}
+    </button>
   );
 }
 
-function Home() {
+function Workshop({ route }: { route: string }) {
+  const menu = useRef<HTMLDivElement>(null);
   return (
-    <div className="home">
-      <h2>V1 is built</h2>
-      <p>
-        <code>CLAUDE.md</code> names three drills and puts a hard stop after them. All
-        three exist: the <strong>inversion trainer</strong>, the{' '}
-        <strong>chord HUD</strong>, and <strong>finger legato</strong>, plus the three
-        seeding drills the tree needed before any of them could be reached. Seven decks
-        across three tracks now run through <a href="#/train">one screen</a> that knows
-        the id of none of them.
-      </p>
-      <p>
-        <strong>Finger legato</strong> is the one that measures a note-off. It grades the
-        gap between letting one key up and putting the next one down, which is the thing
-        the instrument&apos;s permanent sustain has been hiding: the same playing sounds
-        identical through the keyboard and is plainly detached in the MIDI stream. It
-        plays through the app&apos;s dry piano for exactly that reason, and the target
-        band is adjustable, because it was calibrated off a single captured log and is the
-        first number expected to be wrong.
-      </p>
-      <p>
-        The <a href="#/hud">chord HUD</a> is the one that asks for nothing. No prompts and
-        nothing graded: play a chart the way you already do, and it names what you played
-        and times how long the hand took to get there. Chords it finds you consistently
-        slow on start their first real rep with a slower assumption. That is the whole of
-        what it does with it.
-      </p>
-      <p>
-        So the next thing to build is nothing. <a href="#/progress">Progress</a> counts{' '}
-        <strong>sessions per week</strong>, which is the only number that matters for the
-        next fortnight: five or more says the design is holding, three or fewer says make
-        the sessions shorter rather than tune anything.
-      </p>
-      <p>
-        The <a href="#/grader">grader bench</a> is the place to watch one rep being
-        decided, with the chord window and the settle window exposed. The{' '}
-        <a href="#/audio">audio screen</a> owns the piano and the clock offset, and the{' '}
-        <a href="#/inspector">MIDI inspector</a> is still the ground truth when a grade
-        looks wrong.
-      </p>
-      <p className="muted">
-        There is no server and no sync. Export a backup from the progress screen now and
-        then: a file in Downloads is the whole recovery plan.
-      </p>
-    </div>
+    <>
+      <button
+        className="icon-button"
+        popoverTarget="workshop"
+        title="Workshop"
+        aria-label="Workshop"
+      >
+        <Icon name="settings" size={20} />
+      </button>
+      <div popover="auto" className="workshop-menu" id="workshop" ref={menu}>
+        <div className="eyebrow">Workshop</div>
+        {WORKSHOP.map((r) => (
+          <a
+            key={r.path}
+            href={'#' + r.path}
+            aria-current={route === r.path ? 'page' : undefined}
+            onClick={() => menu.current?.hidePopover()}
+          >
+            <Icon name={r.icon} />
+            {r.label}
+          </a>
+        ))}
+      </div>
+    </>
   );
 }
 
 export default function App() {
-  const route = useHashRoute();
-
-  // Opened once for the whole app rather than per screen, so the first render
-  // of any route already knows whether there is history.
+  const { raw, route, query, deck, piece, view, easy, opening, minutes, launch } =
+    useHashRoute();
+  const s = useProgressStore();
+  const first = ['/first', '/fingerprint', '/plan'].includes(route);
+  const profile = s.settings.firstSession?.profile;
+  const welcome =
+    opening &&
+    s.status === 'ready' &&
+    !s.settings.firstSession &&
+    !s.sessions.some(counts) &&
+    !s.itemState.size;
+  useEffect(() => {
+    if (welcome) window.location.replace('#/first');
+  }, [welcome]);
+  const workshop = WORKSHOP.find((r) => r.path === route);
+  const current =
+    workshop ??
+    NAV.find(
+      (r) =>
+        r.path ===
+        (route === '/portfolio' || route === '/performance'
+          ? '/journey'
+          : route === '/train'
+            ? '/daily'
+            : route === '/musicality' ||
+                route === '/technique' ||
+                route === '/reading' ||
+                route === '/ear' ||
+                route === '/theory' ||
+                route === '/improv' ||
+                route === '/roadmap' ||
+                route === '/exam' ||
+                route === '/planner'
+              ? '/path'
+              : route)
+    ) ??
+    NAV[0];
   useEffect(() => {
     void store.load();
   }, []);
+  useEffect(() => {
+    document.title =
+      (first
+        ? 'First session'
+        : route === '/performance'
+          ? 'Performance studio'
+          : route === '/portfolio'
+            ? 'Performance portfolio'
+            : route === '/musicality'
+              ? 'Musicality'
+              : route === '/technique'
+                ? 'Technique'
+                : route === '/improv'
+                  ? 'Improvisation'
+                  : route === '/roadmap'
+                    ? 'Your piano roadmap'
+                    : route === '/planner'
+                      ? 'Your plan'
+                      : route === '/exam'
+                        ? 'Stage exams'
+                        : route === '/reading'
+                          ? 'Sight-reading'
+                          : route === '/theory'
+                            ? 'Music theory'
+                            : route === '/ear'
+                              ? 'Ear training'
+                              : current.label) + ' · Learn Piano';
+  }, [current, first, route]);
+  if (
+    welcome ||
+    ((first || route === '/daily' || opening || raw === '/practice-plan') &&
+      (s.status === 'idle' || s.status === 'loading'))
+  )
+    return <main aria-busy="true" />;
+  if (route === '/daily' && s.status === 'ready')
+    return (
+      <Suspense fallback={<main aria-busy="true" />}>
+        <Daily key={minutes} minutes={minutes} launch={launch} />
+      </Suspense>
+    );
+  if (first && s.status === 'ready')
+    return (
+      <Suspense fallback={<main aria-busy="true" />}>
+        <Classroom standalone>
+          <FirstSessionPage key={route} route={route} />
+        </Classroom>
+      </Suspense>
+    );
 
   return (
-    <div className="app">
+    <div className={workshop ? 'app workshop' : 'app'}>
       <header>
-        <h1>learn-piano</h1>
-        <nav>
-          {ROUTES.map((r) => (
-            <a
-              key={r.path}
-              href={`#${r.path}`}
-              className={route === r.path ? 'active' : undefined}
-            >
-              {r.label}
-            </a>
-          ))}
-        </nav>
-        <AudioControl />
+        <div className="masthead">
+          <a className="brand" href="#/">
+            <img src="/favicon.svg" alt="" width="33" height="33" />
+            Learn Piano
+          </a>
+          <nav aria-label="Main">
+            {NAV.map((r) => (
+              <a
+                key={r.path}
+                href={'#' + r.path + (r.path === '/daily' ? '?start' : '')}
+                onClick={r.path === '/daily' ? () => void session.start() : undefined}
+                aria-current={current === r ? 'page' : undefined}
+              >
+                <Icon name={r.icon} size={17} /> {r.label}
+              </a>
+            ))}
+          </nav>
+          <div className="instrument">
+            <ConnectButton compact />
+            <AudioControl />
+            <Workshop route={route} />
+          </div>
+        </div>
       </header>
       <main>
-        {route === '/inspector' ? (
-          <Inspector />
-        ) : route === '/audio' ? (
-          <AudioScreen />
-        ) : route === '/grader' ? (
-          <GraderScreen />
-        ) : route === '/train' ? (
-          <TrainerScreen />
-        ) : route === '/hud' ? (
-          <HudScreen />
-        ) : route === '/progress' ? (
-          <ProgressScreen />
-        ) : (
-          <Home />
-        )}
+        <Classroom key={route}>
+          {workshop && <h1 className="page-title">{workshop.label}</h1>}
+          {route === '/inspector' ? (
+            <Inspector />
+          ) : route === '/audio' ? (
+            <AudioScreen />
+          ) : route === '/grader' ? (
+            <Suspense fallback={<p aria-busy="true">Opening the grader…</p>}>
+              <GraderScreen />
+            </Suspense>
+          ) : route === '/train' ? (
+            <TrainerScreen
+              key={raw + (deck ?? '')}
+              blocks={
+                raw === '/practice-plan' && profile
+                  ? practicePlan(profile, s.recentReps)
+                  : undefined
+              }
+              initialMode={
+                raw === '/free' || raw === '/practice-plan' ? 'free' : 'scheduled'
+              }
+              initialDeck={deck}
+            />
+          ) : route === '/musicality' ||
+            route === '/technique' ||
+            route === '/improv' ||
+            route === '/exam' ||
+            route === '/planner' ||
+            route === '/roadmap' ? (
+            <Suspense fallback={<p aria-busy="true">Opening your practice…</p>}>
+              {s.status === 'ready' ? (
+                route === '/musicality' ? (
+                  <Musicality key={query.toString()} query={query} />
+                ) : route === '/technique' ? (
+                  <Technique key={query.toString()} query={query} />
+                ) : route === '/improv' ? (
+                  <Improv query={query} />
+                ) : route === '/planner' ? (
+                  <Planner />
+                ) : route === '/exam' ? (
+                  <Exam query={query} />
+                ) : (
+                  <Roadmap />
+                )
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load your progress. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/theory' ? (
+            <Suspense fallback={<p aria-busy="true">Opening music theory…</p>}>
+              {s.status === 'ready' ? (
+                <Theory query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open music theory. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/ear' ? (
+            <Suspense fallback={<p aria-busy="true">Opening ear training…</p>}>
+              {s.status === 'ready' ? (
+                <Ear lab={query.has('lab')} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open ear training. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/reading' ? (
+            <Suspense fallback={<p aria-busy="true">Opening your score…</p>}>
+              {s.status === 'ready' ? (
+                <Reading />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open sight-reading. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/path' ? (
+            <Suspense fallback={<p aria-busy="true">Opening your path…</p>}>
+              {s.status === 'ready' ? (
+                <Path query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load your path. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/songs' ? (
+            <Suspense fallback={<p aria-busy="true">Opening songs…</p>}>
+              {s.status === 'ready' ? (
+                <Song
+                  query={query}
+                  id={piece}
+                  easy={easy}
+                  view={view === 'classical' || view === 'mine' ? view : 'all'}
+                />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open your songs. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/portfolio' || route === '/performance' ? (
+            <Suspense fallback={<p aria-busy="true">Opening your recordings…</p>}>
+              {s.status === 'ready' ? (
+                route === '/performance' ? (
+                  <PerformanceRoom key={query.toString()} query={query} />
+                ) : (
+                  <Portfolio query={query} key={query.toString()} />
+                )
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load recordings. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/play' ? (
+            <HudScreen />
+          ) : route === '/journey' ? (
+            <ProgressScreen />
+          ) : (
+            <Home />
+          )}
+        </Classroom>
       </main>
     </div>
   );

@@ -1,0 +1,61 @@
+.song-link {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 22px 12px 12px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: linear-gradient(110deg, #262336, #191a20 67%);
+  color: var(--ink);
+}
+.song-link:hover {
+  border-color: var(--gold-40);
+}
+.song-art {
+  display: block;
+  background: var(--song-art) 83% center / cover;
+  width: 100px;
+  height: 70px;
+  border-radius: 10px;
+}
+.song-link strong {
+  font: 400 24px var(--serif);
+  letter-spacing: -0.03em;
+}
+.song-link small {
+  display: block;
+  color: var(--ink-60);
+  margin-top: 3px;
+}
+.song-link span:last-child {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 14px;
+}
+@media (max-width: 570px) {
+  .song-link {
+    gap: 12px;
+    padding: 10px;
+  }
+  .song-art {
+    width: 65px;
+    height: 65px;
+  }
+  .song-link strong {
+    font-size: 21px;
+  }
+  .song-link span:last-child {
+    font-size: 0;
+    gap: 0;
+  }
+}
+.portfolio-link {
+  padding: 20px 24px;
+  background: linear-gradient(110deg, #322824, #1d1c27 74%);
+}
+.portfolio-link > .icon {
+  color: var(--gold);
+}

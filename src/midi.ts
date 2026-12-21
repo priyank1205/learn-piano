@@ -225,7 +225,8 @@ class MidiIngest {
   private seq = 0;
   private eventSubs = new Set<(e: NormalizedEvent) => void>();
   private stateSubs = new Set<() => void>();
-  private boundInputs = new Set<string>();
+  // Reconnecting the same device can give it a new Input with the old port id.
+  private boundInputs = new WeakSet<Input>();
   private stateSnapshot = 0;
 
   /** Distinct velocities observed. Should only ever contain 100. */
@@ -255,6 +256,20 @@ class MidiIngest {
     for (const fn of this.stateSubs) fn();
   }
 
+  get connectedInput(): PortInfo | undefined {
+    return this.inputs.find((input) => input.state === 'connected');
+  }
+
+  /** A USB unplug may never send note-offs. Clear listeners without faking MIDI. */
+  onDisconnect(reset: () => void): () => void {
+    let connected = !!this.connectedInput;
+    return this.subscribeState(() => {
+      const wasConnected = connected;
+      connected = !!this.connectedInput;
+      if (wasConnected && !connected) reset();
+    });
+  }
+
   async enable(): Promise<void> {
     if (this.status === 'enabling' || this.status === 'ready') return;
     this.status = 'enabling';
@@ -264,7 +279,7 @@ class MidiIngest {
     if (typeof navigator === 'undefined' || !('requestMIDIAccess' in navigator)) {
       this.status = 'error';
       this.error =
-        'Web MIDI is not available in this browser. This app is Chromium only, by design.';
+        'Web MIDI is unavailable here. Open this page in Chrome to connect your keyboard.';
       this.bumpState();
       return;
     }
@@ -297,8 +312,8 @@ class MidiIngest {
   }
 
   private bindInput(input: Input) {
-    if (this.boundInputs.has(input.id)) return;
-    this.boundInputs.add(input.id);
+    if (this.boundInputs.has(input)) return;
+    this.boundInputs.add(input);
     input.addListener('midimessage', (e) => this.onRawMessage(e, input.id));
   }
 
@@ -470,12 +485,20 @@ export function useHeldNotes() {
 
   useEffect(() => {
     const down = new Set<number>();
-    return midi.subscribe((e) => {
+    const off = midi.subscribe((e) => {
       if (e.type === 'on') down.add(e.pitch);
       else if (e.type === 'off') down.delete(e.pitch);
       else return;
       setHeld([...down].sort((a, b) => a - b));
     });
+    const disconnect = midi.onDisconnect(() => {
+      down.clear();
+      setHeld([]);
+    });
+    return () => {
+      off();
+      disconnect();
+    };
   }, []);
 
   return held;
