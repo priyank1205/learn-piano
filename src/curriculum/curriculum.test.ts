@@ -1,0 +1,265 @@
+import { describe, expect, it } from 'vitest';
+import { Rehearsal } from '../daily/music.ts';
+import { DailyFlow } from '../daily/flow.ts';
+import { dailyPlan } from '../journey/plan.ts';
+import { freshRun } from '../first/profile.ts';
+import { decodeMessage } from '../midi.ts';
+import { counts, DAY_MS } from '../store/weeks.ts';
+import { DEFAULT_SETTINGS, type SessionRow } from '../store/types.ts';
+import { nodeById } from '../tree.ts';
+import {
+  journey,
+  placement,
+  warmupFor,
+  type PathSettings,
+  type StudyAttempt,
+} from './progress.ts';
+import { checkNotes, checkTime, keyboardFor, specification } from './check.ts';
+import { demonstration, names, repair, type Study } from './patterns.ts';
+import { lessons, stageOf, studyKey, syllabus } from './syllabus.ts';
+
+const now = new Date(2026, 10, 10, 10, 30).getTime();
+const zero = 5000;
+function play(study: Study, bpm: number, legato = false) {
+  return demonstration(study, bpm, legato)
+    .flatMap((n) => [
+      [zero + n.at * 1000, 144, n.pitch] as const,
+      [zero + (n.at + n.duration) * 1000, 128, n.pitch] as const,
+    ])
+    .sort((a, b) => a[0] - b[0])
+    .map(([ts, status, key], seq) =>
+      decodeMessage([status, key, status === 144 ? 100 : 64], ts, {
+        portId: 'casio',
+        seq,
+        now: () => ts,
+      })!
+    );
+}
+it('keeps all stage and lesson ids distinct and maps existing skills to real nodes', () => {
+  expect(new Set(syllabus.map((s) => s.id)).size).toBe(syllabus.length);
+  expect(new Set(lessons.map((s) => s.id)).size).toBe(lessons.length);
+  expect(lessons.flatMap((l) => l.studies)).toHaveLength(121);
+  expect(lessons.filter((l) => l.node).every((l) => nodeById(l.node!))).toBe(true);
+  expect(lessons.every((l) => stageOf(l).lessons.includes(l))).toBe(true);
+});
+describe.each(lessons)('$title', (lesson) => {
+  it.each(lesson.studies.map((study, index) => ({ index, study })))(
+    'supports independent playing, preview and corrections on study $index',
+    ({ study, index }) => {
+      const {
+        range: [low, high],
+        bindings,
+      } = keyboardFor(study);
+      expect(low).toBeGreaterThanOrEqual(36);
+      expect(high).toBeLessThanOrEqual(96);
+      expect(new Set(Object.values(bindings)).size).toBe(Object.values(bindings).length);
+      expect(names([low, high])).not.toContain('♯');
+      expect(study.steps[0]!.at).toBe(0);
+      for (const [i, step] of study.steps.entries()) {
+        expect(step.at).toBeGreaterThan(study.steps[i - 1]?.at ?? -1);
+        expect(step.at).toBeLessThan(study.beats);
+        expect(step.keys.every((k) => k >= low && k <= high && bindings[k])).toBe(true);
+        expect(new Set(step.keys).size).toBe(step.keys.length);
+        expect(repair(study, i).steps.some((s) => s.keys === step.keys)).toBe(true);
+      }
+      const bpm = study.bpm ?? 68;
+      const events = play(study, bpm, lesson.kind === 'legato');
+      for (const preview of [false, true]) {
+        const hand = new Rehearsal();
+        for (const event of events) {
+          const step = study.steps[hand.cursor];
+          if (step)
+            hand.play(
+              { down: event.type === 'on', pitch: event.pitch, ts: event.ts },
+              step,
+              preview,
+              false,
+              true
+            );
+        }
+        expect(hand.cursor).toBe(study.steps.length);
+        expect(hand.corrections).toBe(0);
+      }
+      expect(checkNotes(study, true, 0, 0).result).toBe('practice');
+      expect(checkNotes(study, false, 1, 1).result).toBe('retry');
+      if (!study.bpm) {
+        expect(checkNotes(study, false, 0, 0).result).toBe('pass');
+        return;
+      }
+      expect(checkNotes(study, false, 0, 0).result).not.toBe('pass');
+      const spec = specification(lesson, index, bpm, zero, DEFAULT_SETTINGS);
+      expect(checkTime(spec, events, study).result).toBe('pass');
+      expect(checkTime(spec, events.slice(1), study).result).toBe('retry');
+      expect(checkTime(spec, [], study).result).toBe('retry');
+      const slow = specification(lesson, index, bpm - 6, zero, DEFAULT_SETTINGS);
+      expect(
+        checkTime(slow, play(study, bpm - 6, lesson.kind === 'legato'), study).result
+      ).toBe('practice');
+      if (lesson.kind === 'legato')
+        expect(checkTime(spec, play(study, bpm), study).result).toBe('retry');
+    }
+  );
+});
+const first = 'middle-c/0';
+function attempt(
+  key = first,
+  result: StudyAttempt['result'] = 'pass',
+  ts = now
+): StudyAttempt {
+  return { key, ts, mode: 'independent', result, ms: 2700 };
+}
+function row(studies: StudyAttempt[] = [], song?: SessionRow['song']): SessionRow {
+  return {
+    studies,
+    song,
+    id: 'path',
+    startTs: studies[0]?.ts ?? now,
+    endTs: now,
+    mode: 'free',
+    durationMin: 1,
+    plannedBudgetMin: null,
+    returnMode: 'normal',
+    nodeIds: [],
+    trackMinutes: {},
+    reps: 0,
+    correct: 0,
+    rollingAccuracy: 0,
+  };
+}
+it('uses first session evidence for placement but never grants unplayed credit', () => {
+  const run = freshRun();
+  expect(placement()).toBe(0);
+  run.answers = { keys: 'Strong', rhythm: 'Fluent' };
+  expect(placement(run)).toBe(1);
+  run.answers = { ...run.answers, touch: 'Strong', ear: 'Strong', chords: 'Strong' };
+  expect(placement(run)).toBe(2);
+  expect(placement({ ...run, preview: true })).toBe(0);
+  const map = journey(
+    { firstSession: { profile: run }, path: { start: 'fluency' } },
+    [],
+    now
+  );
+  expect(map.active.number).toBe(5);
+  expect(map.completed.size).toBe(0);
+  expect(journey({ path: { start: 'retired-id' } }, [], now).active.number).toBe(0);
+});
+it('resumes a missed study without changing the drill scheduler or revoking earlier passes', () => {
+  const rows = [
+    row([attempt(), attempt(first, 'retry'), attempt('middle-c/1', 'practice')]),
+  ];
+  const map = journey({}, rows, now);
+  expect(map.active.next?.index).toBe(1);
+  expect(map.active.cleared).toBe(1);
+  expect(counts(rows[0]!)).toBe(true);
+  expect(counts(row())).toBe(false);
+  expect(rows[0]!.reps).toBe(0);
+  expect(map.due).toBeUndefined();
+  expect(journey({}, rows, now + DAY_MS).due?.index).toBe(0);
+});
+it('spaces successful checks by distinct days and keeps a return familiar', () => {
+  const rows = [row([attempt(), attempt(), attempt(first, 'pass', now + DAY_MS)])];
+  expect(journey({}, rows, now + 2 * DAY_MS).due).toBeUndefined();
+  expect(journey({}, rows, now + 4 * DAY_MS).due?.index).toBe(0);
+  expect(warmupFor(journey({}, rows, now), true)?.index).toBe(0);
+  expect(warmupFor(journey({}, [], now), true)).toBeUndefined();
+});
+it('requires real song and reflection milestones through the last stage', () => {
+  const path: PathSettings = { reflections: {} };
+  const rows: SessionRow[] = [];
+  for (const [number, stage] of syllabus.entries()) {
+    const map = () => journey({ path }, rows, now);
+    expect(map().active.number).toBe(number);
+    for (const lesson of stage.lessons) {
+      for (const index of lesson.studies.keys()) {
+        expect(map().active.next).toMatchObject({ index, lesson: { id: lesson.id } });
+        rows.push(row([attempt(studyKey(lesson, index))]));
+      }
+    }
+    expect(map().active.number).toBe(number);
+    expect(map().active.next).toBeUndefined();
+    for (const id of stage.pieces) {
+      const course = number > 2;
+      if (course) {
+        rows.push(row([], { id, completed: [0, 1, 2], bpm: 60 }));
+        expect(map().active.pieces.find((p) => p.id === id)?.done).toBe(false);
+      }
+      rows.push(
+        row([], {
+          id,
+          completed: [0],
+          bpm: 60,
+          course: course ? { completed: ['run'], last: 'run', compact: true } : undefined,
+          performance:
+            course || !number
+              ? undefined
+              : {
+                  timed: false,
+                  take: {
+                    notes: [{ at: 0, duration: 1, pitch: 60 }],
+                    assisted: false,
+                    corrections: 0,
+                    spanMs: 1000,
+                  },
+                },
+        })
+      );
+    }
+    for (const p of map().stages[number]!.projects) {
+      expect(map().finished).toBe(false);
+      expect(map().active.number).toBe(number);
+      path.reflections![p.key] = {
+        ts: now,
+        source: 'teacher',
+        text: 'Try another balance.',
+      };
+    }
+    expect(map().stages[number]!.done).toBe(true);
+  }
+  expect(journey({ path }, rows, now).finished).toBe(true);
+});
+it('integrates one study into the daily warm-up and leaves a short session alone', () => {
+  const plan = dailyPlan(undefined, [], [], now);
+  expect(plan.study?.lesson.id).toBe('middle-c');
+  expect(dailyPlan(undefined, [], [], now, 3).study).toBeUndefined();
+  const flow = new DailyFlow(
+    10,
+    plan.focus,
+    true,
+    false,
+    false,
+    undefined,
+    undefined,
+    plan.study
+  );
+  flow.begin(100);
+  flow.tick(90000);
+  expect(flow.activeMs).toBe(0);
+  flow.continueAfterStudy(90000, 61000);
+  flow.tick(90100);
+  expect(flow.stage).toBe(1);
+  expect(flow.activeMs).toBe(61100);
+  expect(flow.study).toBeUndefined();
+  expect(flow.paused).toBe(false);
+});
+it('preserves the spelling of leading tones across both hands', () => {
+  const scale = lessons
+    .find((l) => l.id === 'minor')!
+    .studies.find((s) => s.title.startsWith('D harmonic'))!;
+  expect(names(scale.steps[5]!.keys, scale)).toBe('B♭3 + B♭4');
+  expect(names(scale.steps[6]!.keys, scale)).toBe('C♯4 + C♯5');
+  const sharp = lessons.find((l) => l.id === 'last-majors')!.studies[1]!;
+  expect(names(sharp.steps[6]!.keys, sharp)).toBe('E♯4 + E♯5');
+});
+it('keeps completed notes on pause but requires the full interrupted chord again', () => {
+  const hand = new Rehearsal();
+  const step = { keys: [60, 64] };
+  const play = (pitch: number, ts: number, keys = step) =>
+    hand.play({ pitch, ts, down: true }, keys, true, true, true);
+  expect(play(57, 60, { keys: [57] })).toBe(true);
+  expect(play(60, 100)).toBe(false);
+  hand.releaseAll(150);
+  expect(hand.cursor).toBe(1);
+  expect(play(64, 200)).toBe(false);
+  expect(play(60, 250)).toBe(true);
+  expect(hand.cursor).toBe(2);
+});

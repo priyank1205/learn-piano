@@ -23,10 +23,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  DEFAULT_DWELL_MS,
   drillableNodeIds,
   itemsForNode,
   itemsForNodes,
+  planSession,
   practice,
   summarise,
   templateForItem,
@@ -46,10 +46,13 @@ import {
   withTolerances,
 } from './grade/index.ts';
 import type { GradeResult, OverlapSummary } from './grade/index.ts';
-import { NODES, deckFluencyOf, nodeById, nodeName } from './tree.ts';
+import { NODES, deckFluencyOf, nodeName } from './tree.ts';
 import { noteNameOf, pitchClassName } from './theory.ts';
 import { beatIndexAt, session, useAudioSession, useAudioTick } from './audio/index.ts';
-import { useMidiState } from './midi.ts';
+import { midi, useMidiState } from './midi.ts';
+import type { Block } from './first/profile.ts';
+import ConnectButton from './ConnectButton.tsx';
+import Icon from './Icon.tsx';
 
 /**
  * Every node some registered drill can exercise, in the tree's own order. Read
@@ -115,19 +118,19 @@ function DeckPicker({
   return (
     <div className="deck-picker">
       {DECK_NODES.map((id) => {
-        const node = nodeById(id);
         const active = selected.includes(id);
         const count = itemsForNode(id).length;
         return (
           <button
             key={id}
+            aria-pressed={active}
             className={active ? 'deck active' : 'deck'}
             disabled={disabled}
             onClick={() =>
               onChange(active ? selected.filter((n) => n !== id) : [...selected, id])
             }
-            title={node?.desc}
           >
+            {active && <Icon name="check" size={16} />}
             <span className="deck-name">{nodeName(id)}</span>
             <span className="deck-count">{count} items</span>
           </button>
@@ -233,25 +236,17 @@ function PromptCard({
   view,
   timed,
   last,
-  idleHint,
 }: {
   item: DrillItem | null;
   view: PromptView | null;
   timed: boolean;
   last: PracticeRep | null;
-  idleHint: React.ReactNode;
 }) {
   const r = useGradeRunner();
   const graded = r.state === 'answered' && last !== null && last.item === item;
   const result = graded && last ? last.rep.result : null;
 
-  if (!item || !view) {
-    return (
-      <div className="prompt-card idle">
-        <p className="muted">{idleHint}</p>
-      </div>
-    );
-  }
+  if (!item || !view) return null;
 
   return (
     <div className={`prompt-card${result ? (result.correct ? ' ok' : ' bad') : ''}`}>
@@ -489,7 +484,7 @@ function LegatoBandPanel({ reps }: { reps: readonly PracticeRep[] }) {
     <div className="panel">
       <h2>
         Legato band
-        <span className="h2-note">the number section 9.1 expects to be wrong</span>
+        <span className="h2-note">target overlap between notes</span>
       </h2>
 
       <div className="counters">
@@ -544,11 +539,8 @@ function LegatoBandPanel({ reps }: { reps: readonly PracticeRep[] }) {
       </div>
 
       <p className="note muted">
-        Widening the band is how the tree&apos;s stage ladder is climbed: stage 1 is
-        awareness at [0, 80], stage 3 is mastery at [10, 60]. Moving it changes how the
-        next rep is graded and not how the last one was, so a session graded under two
-        bands is two samples rather than one. The raw overlaps are kept either way, so an
-        old session can be re-read against a new band.
+        Start with 0 to 80 ms and work towards 10 to 60 ms. Adjusting the band changes the
+        next exercise. Previous results stay the same.
       </p>
     </div>
   );
@@ -605,7 +597,7 @@ function SessionPanel({
                 {' '}
                 The tree calls this deck complete at {Math.round(target * 100)}% of items
                 under {LATENCY_BANDS.automaticMs}ms sustained across sessions, which is
-                the number on <a href="#/progress">progress</a>.
+                the number on <a href="#/journey">the journey</a>.
               </>
             )}
           </p>
@@ -708,34 +700,67 @@ function ReasonTag({ reason }: { reason: string | null }) {
   return <span className={`reason ${reason}`}>{text}</span>;
 }
 
-export default function TrainerScreen() {
+/**
+ * `initialMode` is the second door. The home screen offers "begin tonight's
+ * session" and "work on one thing" as peers, and they land on this same screen
+ * with the other entrance already open. It is a starting position, not a lock:
+ * the toggle below still works.
+ */
+export default function TrainerScreen({
+  initialMode = 'scheduled',
+  initialDeck,
+  blocks,
+}: {
+  blocks?: Block[];
+  initialMode?: PracticeMode;
+  initialDeck?: string | null;
+}) {
   const p = usePractice();
   const r = useGradeRunner();
   const audio = useAudioSession();
   const midiState = useMidiState();
   const s = useProgressStore();
 
-  const [mode, setMode] = useState<PracticeMode>('scheduled');
-  const [deck, setDeck] = useState<readonly string[]>(practice.nodeIds);
+  // Freeze the prescription for this visit as later reps refine the fingerprint.
+  const [prescription] = useState(blocks);
+  const mode = initialMode;
+  const setMode = (next: PracticeMode) => {
+    window.location.hash = next === 'scheduled' ? '/train' : '/free';
+  };
+  const [deck, setDeck] = useState<readonly string[]>(() =>
+    prescription
+      ? prescription.map((b) => b.nodeId)
+      : initialDeck && DECK_NODES.includes(initialDeck)
+        ? [initialDeck]
+        : practice.nodeIds
+  );
   const running = p.status === 'running';
 
-  useEffect(() => {
-    void store.load();
-  }, []);
+  const ready = !!midiState.connectedInput && audio.status === 'ready';
+  const plan = !running && mode === 'scheduled' ? planSession() : null;
+  const empty = plan
+    ? plan.planner.dueCount + plan.planner.availableNew === 0
+    : deck.length === 0;
+  const canStart = ready && !empty && p.status === 'idle' && s.status === 'ready';
 
-  /**
-   * Starting practice starts audio. Two of the four drills are unanswerable
-   * without it, since an ear prompt has to be heard and a pulse drill has to be
-   * counted in, and this click is the user gesture Chrome requires. It is
-   * awaited so that the first prompt of the session is not the silent one.
-   */
   const begin = useCallback(() => {
-    void (async () => {
-      if (session.status !== 'ready') await session.start();
-      if (mode === 'scheduled') await practice.startScheduled();
-      else await practice.start(deck);
-    })();
-  }, [mode, deck]);
+    if (!canStart || practice.status !== 'idle') return;
+    if (mode === 'scheduled') void practice.startScheduled();
+    else void practice.start(deck, prescription);
+  }, [canStart, mode, deck, prescription]);
+
+  // Start directly on arrival from the plan when the keyboard was already ready.
+  const [launch] = useState(() => (prescription && canStart ? begin : null));
+  useEffect(() => {
+    if (!launch) return;
+    const frame = requestAnimationFrame(() => {
+      if (midi.connectedInput) launch();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [launch]);
+
+  // Do not let a timed rep record a miss because the USB cable came out.
+  useEffect(() => midi.onDisconnect(() => practice.end()), []);
 
   const item = p.current;
   const template = useMemo(() => (item ? templateForItem(item) : null), [item]);
@@ -765,7 +790,7 @@ export default function TrainerScreen() {
    * chord is a different exercise, and together for everything else.
    */
   const hear = useCallback(() => {
-    if (!view || audio.status !== 'ready') return;
+    if (!view || audio.status !== 'ready' || runner.state === 'presenting') return;
     if (template?.promptMode === 'audio') session.playSequence(view.audition);
     else session.play(view.audition);
   }, [view, template, audio.status]);
@@ -784,12 +809,22 @@ export default function TrainerScreen() {
       runner.submit();
       return;
     }
-    practice.next();
+    if (r.state === 'answered') practice.next();
   }, [running, begin, r.state]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (
+        e.repeat ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector('dialog[open], :popover-open') ||
+        (e.target instanceof HTMLElement &&
+          (e.target.closest('input,select,textarea,summary') ||
+            (e.target.matches(':focus-visible') && e.target.closest('a,button'))))
+      )
+        return;
       if (e.code === 'Space') {
         e.preventDefault();
         advance();
@@ -806,30 +841,143 @@ export default function TrainerScreen() {
   // and an armed runner behind an unmounted screen is a rep nobody can see.
   useEffect(() => () => practice.end(), []);
 
-  const ready = midiState.status === 'ready';
-
   return (
     <div className="screen trainer">
-      {!ready && (
-        <div className="banner start">
-          <div>
-            <strong>MIDI is not enabled.</strong> The trainer grades what the keyboard
-            sends. Starting audio enables both and gives the prompt something to play
-            through, which matters here: the keyboard's own volume is meant to be at zero.
+      <div className="section-head">
+        <h1 className="page-title">Practise</h1>
+        {running ? (
+          <button onClick={() => practice.end()}>End session</button>
+        ) : (
+          <div className="segmented">
+            <button
+              className={mode === 'scheduled' ? 'active' : undefined}
+              aria-pressed={mode === 'scheduled'}
+              onClick={() => setMode('scheduled')}
+            >
+              Tonight’s session
+            </button>
+            <button
+              className={mode === 'free' && !prescription ? 'active' : undefined}
+              aria-pressed={mode === 'free' && !prescription}
+              onClick={() => (mode !== 'free' || prescription) && setMode('free')}
+            >
+              Choose drills
+            </button>
           </div>
-          <button className="primary" onClick={() => void session.start()}>
-            Start audio and MIDI
-          </button>
+        )}
+      </div>
+      {s.status === 'error' && (
+        <div className="banner err" role="alert">
+          {s.error}
         </div>
       )}
+      {p.saveError && (
+        <div className="banner err" role="alert">
+          Couldn’t save practice progress. {p.saveError}
+        </div>
+      )}
+      {!running && (
+        <section className="practice-setup panel">
+          {prescription ? (
+            <>
+              <div className="eyebrow">Your practice plan</div>
+              <h2>10 minutes at the piano</h2>
+              <p>
+                {prescription
+                  .map((b) => b.label + ' · ' + b.minutes + ' min')
+                  .join('   →   ')}
+              </p>
+            </>
+          ) : plan ? (
+            <>
+              <div className="eyebrow">
+                <Icon name="moon" size={16} /> Tonight’s session
+              </div>
+              <h2>
+                {empty ? 'You’re all caught up' : plan.budget + ' minutes at the piano'}
+              </h2>
+              {empty ? (
+                <p>
+                  Choose a drill to keep practising or head to{' '}
+                  <a href="#/play">free play</a>.
+                </p>
+              ) : (
+                <p>
+                  {plan.planner.dueCount} to review · {plan.planner.availableNew} new.{' '}
+                  {plan.returnMode === 'normal'
+                    ? 'Play the notes you see or hear. If you miss one, you can listen to the answer before continuing.'
+                    : 'A shorter session with familiar exercises.'}
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <div className="eyebrow">
+                <Icon name="piano" size={16} /> Custom session
+              </div>
+              <h2>
+                {deck.length === 1
+                  ? nodeName(deck[0]!)
+                  : deck.length === 0
+                    ? 'Choose your drills'
+                    : deck.length + ' drills selected'}
+              </h2>
+              <p>
+                Select one or more drills. Each answer updates your progress and review
+                schedule.
+              </p>
+              <DeckPicker
+                selected={deck}
+                onChange={setDeck}
+                disabled={p.status === 'starting'}
+              />
+            </>
+          )}
+          <div className="toolbar setup-actions">
+            {plan && empty ? (
+              <button className="primary" onClick={() => setMode('free')}>
+                Choose drills <Icon name="arrow" />
+              </button>
+            ) : !ready ? (
+              <ConnectButton />
+            ) : (
+              <button className="primary" onClick={begin} disabled={!canStart}>
+                <Icon name="play" size={16} />
+                {p.status === 'starting' ? 'Starting…' : 'Start session'} <kbd>Space</kbd>
+              </button>
+            )}
+            {!plan && !prescription && (
+              <span className="muted">{pending} items selected</span>
+            )}
+            {!ready && !(plan && empty) && (
+              <a href="#/play" className="text-link">
+                Try free play <Icon name="arrow" size={16} />
+              </a>
+            )}
+          </div>
+        </section>
+      )}
 
+      {running && p.block && (
+        <div className="section-head">
+          <span>
+            {['Warm-up', 'Main focus', 'Finish'][p.blockIndex]} · {p.block.label} ·{' '}
+            {p.block.minutes} min
+          </span>
+          {p.blockIndex < 2 && (
+            <button onClick={() => practice.next(true)}>
+              Next drill <Icon name="next" />
+            </button>
+          )}
+        </div>
+      )}
       {p.returnMode !== 'normal' && running && p.mode === 'scheduled' && (
         <div className="banner">
           <div>
             {p.returnMode === 're-entry' ? (
               <>
-                <strong>Re-entry session.</strong> Ten minutes, your strongest items only,
-                nothing new. The point of coming back is coming back.
+                <strong>Re-entry session.</strong> {p.budgetMin} minutes of familiar
+                exercises.
               </>
             ) : (
               <>
@@ -840,108 +988,48 @@ export default function TrainerScreen() {
         </div>
       )}
 
-      <div className="toolbar">
-        <div className="segmented">
-          <button
-            className={mode === 'scheduled' ? 'active' : undefined}
-            disabled={running}
-            onClick={() => setMode('scheduled')}
-            title="The scheduler picks: what is due, in softmax order, with new items from the daily faucet."
-          >
-            Today&apos;s session
-          </button>
-          <button
-            className={mode === 'free' ? 'active' : undefined}
-            disabled={running}
-            onClick={() => setMode('free')}
-            title="A deck you pick, in a shuffled cycle. Still logged, still schedules."
-          >
-            Free practice
-          </button>
-        </div>
-        <span className="grow" />
-        {running ? (
-          <button onClick={() => practice.end()}>End session</button>
-        ) : (
-          <button
-            className="primary"
-            onClick={begin}
-            disabled={p.status === 'starting' || (mode === 'free' && deck.length === 0)}
-          >
-            {p.status === 'starting' ? 'starting...' : 'Start'}
-          </button>
-        )}
-      </div>
-
-      {mode === 'free' && (
-        <div className="toolbar">
-          <DeckPicker selected={deck} onChange={setDeck} disabled={running} />
-        </div>
+      {p.endedBecause === 'exhausted' &&
+        !p.saveError &&
+        !running &&
+        p.reps.length > 0 && <div className="banner ok">Session complete.</div>}
+      {running && (
+        <PromptCard item={item} view={view} timed={timed} last={graded ? last : null} />
       )}
-
-      {p.endedBecause === 'exhausted' && (
-        <div className="banner ok">
-          <div>
-            <strong>That is everything due today.</strong> The rest comes back on its own
-            date, and the new-item faucet refills tomorrow. Nothing is owed and nothing is
-            behind. Free practice is there if you want more.
-          </div>
-        </div>
-      )}
-
-      <PromptCard
-        item={item}
-        view={view}
-        timed={timed}
-        last={graded ? last : null}
-        idleHint={
-          mode === 'scheduled' ? (
-            <>
-              Press <kbd>space</kbd> for today&apos;s session.
-            </>
-          ) : (
-            <>
-              Pick a deck and press <kbd>space</kbd> to start.
-            </>
-          )
-        }
-      />
       {running && p.mode === 'scheduled' && <ReasonTag reason={p.reason} />}
 
       {missed && last && view && (
         <div className="miss-card">
           <MissDetail rep={last} view={view} />
-          <div className="miss-actions">
-            <button onClick={hear} disabled={audio.status !== 'ready'}>
-              Hear it <kbd>h</kbd>
-            </button>
-            <button className="primary" onClick={() => practice.next()}>
-              Continue <kbd>space</kbd>
-            </button>
-          </div>
         </div>
       )}
 
-      <div className="toolbar">
-        <button onClick={advance} disabled={!running && deck.length === 0}>
-          {!running
-            ? 'Start'
-            : r.state !== 'waiting'
-              ? 'Next'
-              : timed
-                ? 'Stop the run'
-                : 'I do not know'}
-        </button>
-        <button onClick={hear} disabled={!view || audio.status !== 'ready'}>
-          Hear it
-        </button>
+      <div className="toolbar practice-controls">
+        {running && (
+          <>
+            <button
+              className={missed ? 'primary' : undefined}
+              onClick={advance}
+              disabled={r.state !== 'waiting' && r.state !== 'answered'}
+            >
+              {r.state === 'answered' ? 'Continue' : timed ? 'Stop run' : 'I don’t know'}{' '}
+              <kbd>Space</kbd>
+            </button>
+            <button
+              onClick={hear}
+              disabled={!view || audio.status !== 'ready' || r.state === 'presenting'}
+            >
+              <Icon name="sound" size={16} />
+              Hear it <kbd>H</kbd>
+            </button>
+          </>
+        )}
         <label>
           <input
             type="checkbox"
             checked={p.autoAdvance}
             onChange={(e) => practice.setAutoAdvance(e.target.checked)}
           />
-          auto-advance
+          Auto-advance
         </label>
         <label>
           after
@@ -953,43 +1041,49 @@ export default function TrainerScreen() {
             value={p.dwellMs}
             disabled={!p.autoAdvance}
             onChange={(e) =>
-              practice.setDwellMs(Number(e.target.value) || DEFAULT_DWELL_MS)
+              practice.setDwellMs(Math.max(0, Math.min(5000, Number(e.target.value))))
             }
           />
           ms
         </label>
-        <span className="grow" />
-        <span className="muted">
-          {running && p.mode === 'scheduled'
-            ? `${p.dueCount} due, ${p.newItemsLeft} new left`
-            : running
-              ? `${p.remainingInPass} left of ${p.deckSize} this pass`
-              : mode === 'free'
-                ? `${pending} items selected`
-                : `${s.dueNow()} due, ${s.newItemsLeftToday()} new left today`}
-        </span>
+        {running && (
+          <>
+            <span className="grow" />
+            <span className="muted">
+              {p.mode === 'scheduled'
+                ? p.reps.length +
+                  ' answered · ' +
+                  (p.planner?.availableNew ?? 0) +
+                  ' new left'
+                : p.remainingInPass + ' left of ' + p.deckSize + ' this pass'}
+            </span>
+          </>
+        )}
       </div>
 
-      <div className="panels">
-        <SessionPanel reps={p.reps} nodeIds={p.nodeIds} />
-        {/* Only once the session has produced overlaps. It is a calibration
-            surface, and there is nothing to calibrate against yet otherwise. */}
-        <LegatoBandPanel reps={p.reps} />
-        <WorkListPanel reps={p.reps} />
-        <HistoryPanel reps={p.reps} />
-      </div>
+      {p.reps.length > 0 && (
+        <div className="panels">
+          <SessionPanel reps={p.reps} nodeIds={p.nodeIds} />
+          <LegatoBandPanel reps={p.reps} />
+          <WorkListPanel reps={p.reps} />
+          <HistoryPanel reps={p.reps} />
+        </div>
+      )}
 
-      <p className="note muted">
-        Latency runs from the prompt being ready to the last note of the answer going
-        down, both read from MIDI timestamps, so a slow frame cannot flatter or spoil a
-        number. For an ear prompt &quot;ready&quot; is the end of playback, so listening
-        time is never charged to you. Correctness only decides whether the latency counts:
-        under 1.2s schedules the item further out than 4s does, even though both are
-        right. The pulse drill has no latency at all and is judged on where the notes
-        landed instead: every note matched, average error and spread under the tree&apos;s
-        maxima. Everything here is saved, and <a href="#/progress">progress</a> is where
-        it adds up.
-      </p>
+      {/* Folded, not deleted. Everything in here is true and worth being able
+          to read; none of it is worth reading while a clock is running, and
+          leaving it open on the screen is what made this app feel like an
+          instrument panel rather than a practice room. */}
+      <details className="footnote">
+        <summary>How a rep is judged</summary>
+        <p className="note muted">
+          Timing starts when the prompt appears or the audio finishes. For chords, it
+          stops when the last note goes down. Correct answers under{' '}
+          {LATENCY_BANDS.automaticMs} ms count as automatic. Rhythm drills measure your
+          timing against the click. Legato drills also measure how long consecutive notes
+          overlap. See your <a href="#/journey">progress</a>.
+        </p>
+      </details>
     </div>
   );
 }

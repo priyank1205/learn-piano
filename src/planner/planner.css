@@ -1,0 +1,206 @@
+.planner > section {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.planner > section + section {
+  margin-top: 18px;
+}
+.planner ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pl-week {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+  overflow: hidden;
+}
+.pl-week li {
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  gap: 18px;
+  align-items: center;
+  padding: 13px 22px;
+  min-height: 62px;
+}
+.pl-week li + li {
+  border-top: 1px solid var(--glass-line-soft);
+}
+.pl-week li[aria-current] {
+  background: var(--gold-14);
+}
+.planner :is(.pl-date, .pl-work a) small {
+  display: block;
+  margin-top: 3px;
+}
+.pl-work {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 24px;
+  min-width: 0;
+}
+.planner .pl-work a {
+  justify-self: start;
+}
+.pl-work a {
+  color: var(--ink);
+}
+.pl-work a:hover {
+  color: var(--gold);
+}
+.pl-work > span {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-work .icon {
+  color: var(--ok);
+  flex: none;
+}
+.pl-free {
+  color: var(--ink-60);
+}
+.pl-setup {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  margin-top: 14px;
+}
+.pl-setup fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pl-setup :is(legend, label) {
+  color: var(--ink-60);
+  font-size: 14px;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.pl-setup label {
+  display: grid;
+  gap: 8px;
+}
+.pl-setup button {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.pl-setup button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold-40);
+  background: var(--gold-14);
+}
+.pl-setup select {
+  background: var(--glass-2);
+  color: var(--ink);
+  border: 1px solid var(--glass-line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font: 400 14px/1.45 var(--sans);
+}
+.pl-goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.pl-goals a {
+  display: grid;
+  gap: 11px;
+  padding: 18px 20px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+  color: var(--ink);
+}
+.pl-goals a:hover {
+  border-color: var(--gold-40);
+}
+.pl-goals span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pl-goals span small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.pl-goals [data-done='true'] span small {
+  color: var(--ok);
+}
+.pl-year li {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 18px;
+  position: relative;
+  padding-bottom: 26px;
+}
+.pl-year li > small {
+  padding-top: 3px;
+}
+.pl-year li > div {
+  border-left: 1px solid var(--glass-line);
+  padding: 0 0 4px 26px;
+  position: relative;
+}
+.pl-year li > div::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 6px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #34323f;
+}
+.pl-year li[aria-current] > div::before {
+  background: var(--gold);
+}
+.pl-year div > a {
+  color: var(--ink);
+  font: 400 21px/1.2 var(--serif);
+  letter-spacing: -0.02em;
+}
+.pl-year div > a:hover {
+  color: var(--gold);
+}
+.pl-year p {
+  font-size: 15px;
+  margin-top: 6px;
+}
+.pl-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 10px;
+}
+@media (max-width: 640px) {
+  .pl-week li {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .pl-work {
+    grid-template-columns: 1fr;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .planner .pl-week .pl-date small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .pl-year li {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .pl-year li > div {
+    padding-left: 18px;
+  }
+}

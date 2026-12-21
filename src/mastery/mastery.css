@@ -1,0 +1,95 @@
+.mastery-why {
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+  color: var(--ink);
+  font: 500 14px/1.5 var(--sans);
+  min-width: 0;
+}
+.mastery-why summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 18px;
+  color: var(--gold);
+}
+.mastery-why summary::-webkit-details-marker {
+  display: none;
+}
+.mastery-why summary span {
+  margin-left: auto;
+  color: var(--ink-60);
+  font-size: 12px;
+}
+.mastery-why[open] summary .icon:last-child {
+  transform: rotate(90deg);
+}
+.mastery-why > div {
+  padding: 0 18px 16px;
+}
+.mastery-why p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 6px 0 12px;
+}
+.mastery-why p:last-child {
+  color: var(--ink-60);
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.mastery-why ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(254px, 100%), 1fr));
+  padding: 0;
+  margin: 16px 0;
+  gap: 8px;
+  list-style: none;
+}
+.mastery-why li {
+  display: grid;
+  align-content: start;
+  padding: 12px;
+  border-radius: 12px;
+  background: #11121a66;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.mastery-why li > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.mastery-why li[data-main='true'] {
+  background: var(--gold-14);
+}
+.mastery-why li[data-main='true'] b,
+.mastery-why li[data-main='true'] div small {
+  color: var(--gold);
+}
+.mastery-why small {
+  color: var(--ink-60);
+  font-size: 12px;
+}
+.mastery-why li > span {
+  font: 400 19px/1.2 var(--serif);
+}
+@media (max-width: 420px) {
+  .mastery-why summary {
+    gap: 6px;
+    padding-inline: 12px;
+  }
+  .mastery-why summary span {
+    font-size: 10px;
+  }
+}
+.daily .coach-reason {
+  margin: 4px auto;
+  max-width: min(100%, 640px);
+  font: 500 14px/1.45 var(--sans);
+  color: var(--ink-70);
+  text-align: center;
+  text-wrap: balance;
+}

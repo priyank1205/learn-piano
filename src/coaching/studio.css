@@ -1,0 +1,345 @@
+.coach {
+  --accent: #a5e4d6;
+  --wash: #193b39;
+  --hint: #a5e4d616;
+  --border: #a5e4d658;
+  --ink-soft: var(--ink-70);
+}
+.coach-art {
+  --accent: #ffcb9e;
+  --wash: #472d28;
+  --hint: #ffcb9e14;
+  --border: #ffcb9e50;
+}
+.coach .coach-line,
+.coach-heading,
+.coach-actions,
+.coach-heading summary,
+.coach-options a,
+.coach-steps,
+.coach-line > span,
+.coach-reflect {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.coach-line,
+.coach-heading,
+.coach-options a {
+  justify-content: space-between;
+}
+.coach .coach-line > span,
+.coach-line > small,
+.coach .coach-line .quiet {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.coach .coach-line progress {
+  width: 90px;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.coach .coach-heading h1 {
+  font-size: clamp(32px, 4vw, 48px);
+}
+.coach-heading details {
+  border-radius: 13px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+}
+.coach-heading summary {
+  justify-content: space-between;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 15px;
+  padding: 11px 16px;
+  list-style: none;
+}
+.coach-heading summary:before {
+  content: 'Focus';
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.coach-heading details[open] {
+  width: 100%;
+}
+.coach-heading details[open] summary {
+  justify-content: start;
+}
+.coach-heading summary::-webkit-details-marker {
+  display: none;
+}
+.coach-heading details[open] summary svg {
+  transform: rotate(90deg);
+}
+.coach-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 6px 15px 16px;
+  gap: 14px;
+}
+.coach-options strong {
+  display: block;
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  padding: 6px 8px;
+}
+.coach-options a {
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 9px;
+  text-decoration: none;
+  gap: 5px;
+  color: var(--ink);
+}
+.coach-options a:hover,
+.coach-options a[aria-current] {
+  background: var(--hint);
+  color: var(--accent);
+}
+.coach-steps {
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.coach-steps button {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--glass-line);
+  color: var(--ink-60);
+  gap: 7px;
+  font-size: 14px;
+  padding: 10px 6px;
+}
+.coach-steps button:disabled {
+  opacity: 1;
+}
+.coach-steps button[aria-current] {
+  border-color: var(--border);
+  background: var(--hint);
+  color: var(--accent);
+}
+.coach-steps button > span {
+  font-size: 12px;
+}
+.coach-steps button svg,
+.coach-options a svg {
+  color: var(--accent);
+}
+.coach .coach-panel,
+.coach-info {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  overflow: hidden;
+  padding: clamp(18px, 3vw, 32px);
+}
+.coach .coach-panel {
+  background: radial-gradient(90% 160% at 93% 4%, var(--wash), transparent 82%), #191a20;
+  display: grid;
+  gap: 19px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.coach .coach-panel > .coach-line small {
+  font-size: 12px;
+  color: var(--accent);
+  letter-spacing: 0.035em;
+}
+.coach .coach-panel h2 {
+  font-size: clamp(30px, 3.6vw, 43px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.coach .coach-panel p {
+  font-size: 17px;
+  color: #e7e4e5;
+  max-width: 56ch;
+}
+.coach .coach-panel small {
+  color: var(--ink-70);
+  line-height: 1.45;
+}
+.coach-split {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.coach-copy,
+.move-keys,
+.move-figure,
+.move-view,
+.coach-copy label {
+  display: grid;
+  justify-items: start;
+  gap: 15px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.move-figure,
+.move-view,
+.move-keys {
+  justify-items: center;
+  gap: 9px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.move-figure .tc-seat {
+  width: min(100%, 270px);
+  height: auto;
+  color: var(--accent);
+}
+.move-view .tc-hands svg {
+  height: 140px;
+}
+.move-keys .coach-actions {
+  gap: 6px;
+  justify-content: center;
+}
+.move-keys .coach-actions button {
+  padding: 10px 12px;
+}
+.coach button[aria-pressed='true'] {
+  background: var(--hint);
+  color: var(--accent);
+  border-color: var(--border);
+}
+.coach-reflect {
+  width: 100%;
+}
+.coach .coach-copy label {
+  gap: 7px;
+  font-size: 14px;
+  color: var(--ink-70);
+}
+.coach-reflect input,
+.coach select,
+.coach-panel input[type='text'] {
+  color: var(--ink);
+  background: #141419a1;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 15px;
+  border-radius: 10px;
+  border: 1px solid #ffffff25;
+}
+.coach-reflect input {
+  flex: 1 1 240px;
+}
+.coach .coach-panel .coach-callout {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--hint);
+  color: var(--accent);
+  font-size: 15px;
+}
+.coach .coach-info {
+  padding: 14px 20px;
+  background: var(--glass);
+  border-radius: 14px;
+  color: var(--ink-70);
+  font-size: 15px;
+}
+.coach-info p,
+.coach-info article {
+  margin-top: 12px;
+}
+.coach-info article p {
+  margin: 4px 0;
+}
+.coach-info q {
+  overflow-wrap: anywhere;
+  color: var(--accent);
+}
+.coach-info summary {
+  cursor: pointer;
+}
+.coach .coach-actions .action,
+.coach .coach-actions button {
+  white-space: normal;
+  min-height: 41px;
+}
+@media (max-width: 670px) {
+  .coach-split,
+  .coach-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .coach .coach-line progress {
+    display: none;
+  }
+  .coach .coach-panel {
+    gap: 14px;
+  }
+  .move-figure,
+  .move-view {
+    grid-row: 1;
+  }
+  .move-figure .tc-seat {
+    width: 165px;
+  }
+  .move-view {
+    grid-template-columns: 1fr 2fr;
+    gap: 8px;
+  }
+  .move-view .tc-hands svg {
+    height: 90px;
+  }
+  .coach .coach-panel p {
+    font-size: 15px;
+  }
+  .coach-actions button,
+  .coach-actions .action {
+    font-size: 14px;
+    padding: 10px 12px;
+  }
+  .coach .coach-line > span,
+  .coach .coach-line .quiet {
+    font-size: 13px;
+  }
+  .coach-steps {
+    gap: 4px;
+  }
+  .coach-steps button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .coach-heading details {
+    width: 100%;
+  }
+  .coach-heading summary {
+    justify-content: start;
+  }
+  .coach-heading summary svg {
+    margin-left: auto;
+  }
+  .coach-heading details[open] summary svg {
+    transform: rotate(90deg);
+  }
+  .coach .coach-panel input,
+  .coach .coach-panel select {
+    font-size: 16px;
+  }
+}
+
+.move-wrist svg {
+  max-width: 100%;
+}
+.move-wrist .coach-actions button {
+  height: 36px;
+  min-height: 36px;
+  width: 42px;
+  padding: 4px;
+}
+@media (max-width: 670px) {
+  .move-wrist svg {
+    max-height: 105px;
+  }
+  .move-wrist {
+    gap: 5px;
+  }
+}

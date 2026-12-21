@@ -10,7 +10,7 @@
  * So this file exists before the scheduler does, and it is deliberately the
  * dullest arithmetic in the app. Three decisions in it are not obvious:
  *
- * **A session counts when it has a graded rep.** Not when it reaches five
+ * **A session counts after a graded rep or a complete guided phrase on MIDI.** Not when it reaches five
  * minutes. Section 6's "minimum viable session = 5 minutes and counts fully" is
  * about what the generator is allowed to *offer*; a two-minute session that
  * happened is still a day the habit held, and a metric that discards it would
@@ -67,8 +67,16 @@ export interface WeekSummary {
   accuracy: number;
 }
 
-/** A session that happened: it graded something. */
-export const counts = (s: SessionRow): boolean => s.reps > 0;
+/** Opening and skipping the whole session never counts. */
+export const counts = (s: SessionRow): boolean =>
+  s.reps > 0 ||
+  !!s.studies?.length ||
+  (s.daily?.phrases ?? 0) > 0 ||
+  !!s.song?.work ||
+  !!s.song?.completed.length ||
+  !!s.song?.course?.completed.length ||
+  !!s.song?.recordings?.length ||
+  !!s.song?.performance?.take.notes.length;
 
 /**
  * One summary per week that has a session, newest first, with empty weeks

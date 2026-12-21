@@ -1,0 +1,216 @@
+.coach-art .art-page {
+  position: relative;
+  isolation: isolate;
+  background: #18191f;
+}
+.art-page:before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #19191f 0%, #19191fdd 48%, #19191f33),
+    linear-gradient(0deg, #19191f 0%, #19191f55 100%),
+    var(--song-art) 82% center / cover;
+  opacity: 0.83;
+}
+.art-page .coach-copy {
+  gap: 11px;
+}
+.art-page .coach-copy > small:first-child {
+  color: var(--accent);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+.art-page .coach-copy > p {
+  max-width: 54ch;
+}
+.art-page .coach-copy > .coach-callout {
+  background: #352b2ade;
+  overflow-wrap: anywhere;
+}
+.art-page .coach-callout p {
+  font-size: 14px;
+  color: var(--accent);
+}
+.art-player {
+  display: grid;
+  gap: 12px;
+  background: #101117cf;
+  border: 1px solid var(--glass-line);
+  border-radius: 15px;
+  padding: 13px 17px 16px;
+}
+.art-player .quiet,
+.art-workbench .quiet {
+  background: none;
+  border: 0;
+  font-size: 14px;
+  min-height: 28px;
+  color: var(--ink-70);
+  padding: 4px 8px;
+}
+.art-score svg {
+  width: 100%;
+  display: block;
+}
+.art-score > div {
+  display: flex;
+}
+.art-score button,
+.art-score span {
+  font-size: 13px;
+  text-align: center;
+  color: var(--ink-60);
+  border-radius: 6px;
+  display: inline-block;
+  padding: 5px 0;
+}
+.art-score button {
+  min-height: 38px;
+}
+.art-score [data-playing='true'] {
+  color: #fff;
+  background: var(--hint);
+}
+.art-player .coach-actions button {
+  flex: 1;
+}
+.art-workbench {
+  display: grid;
+  gap: 12px;
+}
+.art-workbench .coach-actions:first-child {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.art-workbench .coach-actions:first-child button {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  justify-content: start;
+  align-content: start;
+  align-self: stretch;
+}
+.art-workbench .coach-actions:first-child small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.coach .art-workbench p {
+  font-size: 15px;
+  color: var(--ink-70);
+}
+.art-recordings .mu-stack {
+  margin-top: 20px;
+}
+.art-recordings summary {
+  color: var(--accent);
+}
+.coach-art .coach-info a {
+  color: var(--accent);
+}
+@media (max-width: 660px) {
+  .art-workbench .coach-actions:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .art-player {
+    padding: 10px 12px;
+  }
+  .art-player .coach-actions {
+    gap: 7px;
+  }
+  .art-player .coach-actions button {
+    font-size: 13px;
+    padding: 9px 8px;
+  }
+  .art-player .coach-actions button svg {
+    flex: none;
+  }
+  .art-player .coach-line {
+    gap: 2px;
+  }
+  .art-page .coach-copy > small:first-child {
+    font-size: 13px;
+  }
+  .art-score svg {
+    min-height: 50px;
+  }
+}
+
+.concert-arc article {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+.concert-arc button {
+  font-size: 14px;
+}
+@media (min-width: 671px) and (max-height: 830px) {
+  .mu.coach-art {
+    gap: 10px;
+  }
+  .coach-art .coach-heading h1 {
+    font-size: 37px;
+  }
+  .coach-art .art-page {
+    padding: 20px 24px;
+    gap: 13px;
+  }
+  .art-page .coach-copy {
+    gap: 7px;
+  }
+  .coach-art .art-page h2 {
+    font-size: 35px;
+  }
+  .coach-art .art-page p {
+    max-width: 68ch;
+    font-size: 16px;
+  }
+  .coach-art .art-page .coach-callout {
+    padding: 8px 12px;
+    font-size: 15px;
+  }
+  .art-player {
+    gap: 6px;
+    padding: 8px 14px 12px;
+  }
+  .art-score svg {
+    height: 62px;
+  }
+  .art-player .coach-line {
+    gap: 6px;
+  }
+}
+@media (max-width: 670px) {
+  .coach-art.mu {
+    gap: 10px;
+  }
+  .coach-art .art-page {
+    gap: 14px;
+  }
+  .coach-art .art-page .coach-copy {
+    gap: 8px;
+  }
+  .art-player {
+    gap: 7px;
+  }
+  .art-player .coach-line .quiet {
+    padding: 0;
+  }
+  .art-player .coach-line small,
+  .art-player .coach-line .quiet {
+    font-size: 12px;
+  }
+  .coach-art .coach-panel .coach-callout {
+    padding: 9px 12px;
+  }
+}
+
+.coach-info article .coach-actions {
+  margin-block: 8px 20px;
+}
+.coach-info article .coach-actions button {
+  font-size: 14px;
+}

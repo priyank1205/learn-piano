@@ -1,0 +1,58 @@
+import { tracks, type CoachPlan } from '../daily/coach.ts';
+import { skills } from '../first/profile.ts';
+import { barUrl } from '../song/skills/progress.ts';
+import Icon from '../Icon.tsx';
+import './mastery.css';
+export default function Why({ plan }: { plan: CoachPlan }) {
+  const a = plan.adaptation;
+  if (!a || !plan.pick || !plan.place) return null;
+  const track = plan.rehearsal
+    ? plan.rehearsal.kind === 'memory'
+      ? 'From memory'
+      : 'Practice loop'
+    : tracks[plan.pick.track].name;
+  const focus = a.apply ? 'Repertoire' : track;
+  const order = (name: string) => (name === focus ? -1 : 0);
+  return (
+    <details className="mastery-why">
+      <summary>
+        <Icon name="sparkle" size={16} />
+        Why this plan?
+        <span>
+          Stage {a.stage} · {track}
+        </span>
+        <Icon name="next" size={15} />
+      </summary>
+      <div>
+        <p>
+          {plan.gentle ? 'A gentle return. Start with something familiar.' : a.warm}{' '}
+          {a.focusReason || 'A short phrase brings the focus back to the keys.'}
+        </p>
+        <small>
+          Phrase · {skills[plan.focus]} · {a.pace} bpm to start
+        </small>
+        <ul>
+          {a.evidence
+            .toSorted((x, y) => order(x.name) - order(y.name))
+            .map((e) => (
+              <li key={e.name} data-main={e.name === focus}>
+                <div>
+                  <b>{e.name}</b>
+                  <small>{e.name === focus ? 'Today' : e.label}</small>
+                </div>
+                <span>{e.title}</span>
+                <small>{e.reason}</small>
+              </li>
+            ))}
+        </ul>
+        <a className="text-link" href={barUrl(plan.place)}>
+          Open {a.work} <Icon name="arrow" size={16} />
+        </a>
+        <p>
+          Only saved work changes the plan. Skips are fine. Listening checks and ideas you
+          keep stay separate from MIDI passes.
+        </p>
+      </div>
+    </details>
+  );
+}

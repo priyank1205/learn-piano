@@ -1,0 +1,186 @@
+.train-modes {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--glass-line);
+  border-radius: 18px;
+  background: #0e0b1745;
+}
+.train-modes button {
+  flex: 1;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  color: var(--ink-70);
+  background: transparent;
+}
+.training button[aria-pressed='true'],
+.training .pf-cover button[aria-pressed='true'] {
+  color: var(--gold);
+  background: #45352c;
+  border-color: #f9d89855;
+}
+.train-scope summary,
+.train-touch summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 15px;
+}
+.train-scope summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: var(--ink-70);
+}
+.train-scope summary strong {
+  font-weight: 500;
+  color: var(--gold);
+}
+.train-scope summary strong:after {
+  content: ' +';
+}
+.train-scope[open] summary strong:after {
+  content: ' −';
+}
+.train-scope[open] summary,
+.train-touch[open] summary {
+  margin-bottom: 14px;
+}
+.train-touch[open] p,
+.train-touch[open] a {
+  margin-bottom: 9px;
+}
+.train-turn {
+  justify-items: center;
+  min-height: 210px;
+  align-content: center;
+}
+.train-line,
+.train-analysis {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.train-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.train-strip > div {
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-width: 78px;
+  border: 1px solid #ffffff25;
+  border-radius: 13px;
+  padding: 10px 13px;
+  background: #17141be8;
+}
+.train-strip > div[data-pivot='true'] {
+  border-color: var(--gold);
+  background: #3c3024f5;
+}
+.train-strip > div[data-pivot='true'] small,
+.train-strip span {
+  color: var(--gold);
+}
+.train-strip strong,
+.train-strip span {
+  display: block;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+}
+.train-strip span {
+  font-size: 15px;
+}
+.training .pf-cover small:not(.pf-label) {
+  color: #dfd9d4;
+}
+.training .train-cover {
+  background:
+    linear-gradient(100deg, #191721 15%, #211c26ed 44%, #211c267a 90%),
+    var(--song-art) center/cover;
+}
+.train-tempo label {
+  width: min(100%, 360px);
+}
+.train-wave {
+  display: flex;
+  align-items: end;
+  height: 54px;
+  gap: 3px;
+  border-bottom: 1px solid var(--glass-line);
+}
+.train-wave i {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--gold);
+}
+.train-analysis {
+  padding: 12px 0 18px;
+}
+.training audio {
+  max-width: 100%;
+  height: 42px;
+  color-scheme: dark;
+}
+.training .mu-upload {
+  color: var(--ink);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .train-modes button {
+    flex-direction: column;
+    line-height: 1.25;
+    padding: 8px 4px;
+    font-size: 13px;
+    min-width: 0;
+  }
+  .train-strip > div {
+    min-width: 45px;
+    padding: 7px;
+    flex: 1;
+  }
+  .train-strip strong {
+    font-size: 15px;
+  }
+  .training .pf-cover {
+    padding: 20px 16px;
+  }
+  .training .pf-cover h2 {
+    font-size: 36px;
+  }
+  .training .train-strip small {
+    font-size: 12px;
+  }
+  .training .pf-cover button {
+    padding-inline: 12px;
+  }
+}
+.train-comparison {
+  padding: 16px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+}
+.train-comparison strong {
+  color: var(--gold);
+}
+.train-comparison p {
+  margin: 8px 0 0;
+}
+.train-choose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.train-choose select {
+  max-width: 100%;
+}
+.train-counter {
+  font-variant-numeric: tabular-nums;
+}

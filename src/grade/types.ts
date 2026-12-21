@@ -189,6 +189,8 @@ export interface PassCriteria {
  * the node's.
  */
 export interface LegatoCriteria {
+  /** Detached single-note patterns measure key-down time within each interval. */
+  articulation?: 'short';
   /** Share of melodic transitions that must fall inside the band. */
   inBandShare: number;
 }
@@ -291,6 +293,7 @@ export interface GradeResult {
   latencyMs: number | null;
   timingErrorMs: TimingStats | null;
   noteOverlapMs: { hand: Hand; transitions: number[] }[] | null;
+  release?: { matched: number; total: number; trouble?: number };
   noteErrors: NoteErrors;
   /** Worst rolled-chord spread this rep. Recorded, never punished. */
   spreadMsMax: number | null;

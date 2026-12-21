@@ -321,7 +321,7 @@ export class SessionPlanner {
    * introduced from nodes already underway; only opening a node that has not
    * been started is withheld.
    */
-  private pickNew(): PlannedItem | null {
+  private freshItems(): DrillItem[] {
     const guard =
       this.opts.yesterdayAccuracy !== null &&
       this.opts.yesterdayAccuracy < LOAD_GUARD_ACCURACY;
@@ -335,12 +335,21 @@ export class SessionPlanner {
       }
     }
 
-    const fresh = this.opts.pool.filter((item) => {
+    return this.opts.pool.filter((item) => {
       if (inSchedule(this.opts.states.get(item.itemId))) return false;
       if (this.servesOf(item.itemId) > 0) return false;
       if (guard && !item.nodeIds.some((id) => started.has(id))) return false;
       return true;
     });
+  }
+
+  /** The allowance alone can overstate what remains in the active decks. */
+  get availableNew(): number {
+    return Math.min(this.newItemsLeft, this.freshItems().length);
+  }
+
+  private pickNew(): PlannedItem | null {
+    const fresh = this.freshItems();
     if (fresh.length === 0) return null;
 
     const item = fresh[Math.floor(this.rng() * fresh.length)]!;

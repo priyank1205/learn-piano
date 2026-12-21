@@ -20,7 +20,7 @@
  * nothing the app plays can influence a grade.
  */
 
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { midi } from '../midi.ts';
 import { noteNameOf } from '../theory.ts';
@@ -121,6 +121,14 @@ export interface BankStats {
   megabytes: number;
 }
 
+/** Relative seconds. Playback never passes through the MIDI input or the grader. */
+export interface ClipNote {
+  pitch: number;
+  at: number;
+  duration: number;
+  gain?: number;
+}
+
 class AudioSession {
   status: AudioStatus = 'idle';
   error: string | null = null;
@@ -132,6 +140,13 @@ class AudioSession {
   pulse: PulsePlan | null = null;
 
   private sampler: Tone.Sampler | null = null;
+  // A separate voice shares the rendered buffers. Releasing a preview key must
+  // never damp a note held on the USB instrument.
+  private preview: Tone.Sampler | null = null;
+  private makeClipVoice?: () => Tone.Sampler;
+  private clip?: Tone.Sampler;
+  private clipFrame?: number;
+  private ownsPulse = false;
   private volumeNode: Tone.Volume | null = null;
   private click: Tone.Synth | null = null;
   private unsubscribeMidi: (() => void) | null = null;
@@ -165,23 +180,37 @@ class AudioSession {
     return context?.sampleRate ?? null;
   }
 
-  /** Must be called from a user gesture. Chrome will not start a context otherwise. */
+  /** MIDI permission and the sound engine can be retried independently. */
   async start(): Promise<void> {
-    if (this.status === 'starting' || this.status === 'ready') return;
+    await Promise.all([midi.enable(), this.startSound()]);
+  }
+
+  private starting?: Promise<void>;
+
+  /** Auditioning the piano does not require access to MIDI devices. */
+  startSound(): Promise<void> {
+    if (this.status === 'ready') return Promise.resolve();
+    this.starting ??= this.preparePiano().finally(() => {
+      this.starting = undefined;
+    });
+    return this.starting;
+  }
+
+  private async preparePiano(): Promise<void> {
     this.status = 'starting';
     this.error = null;
     this.bump();
 
+    let raw: AudioContext | undefined;
     try {
-      // The keyboard is the input; starting audio without it is pointless, and
-      // asking for both behind one button keeps the start flow to one click.
-      void midi.enable();
-
-      const raw = new AudioContext({ latencyHint: 'interactive' });
-      const ctx = new Tone.Context(raw);
+      // Unlock Web Audio on this gesture. Only fetch Tone when sound is requested.
+      raw = new AudioContext({ latencyHint: 'interactive' });
+      const [{ Context, setContext, Volume, Sampler, Limiter, Synth }] =
+        await Promise.all([import('./tone.ts'), raw.resume()]);
+      const ctx = new Context(raw);
       // See the header note: Tone's 100ms default would be audible as lag.
       ctx.lookAhead = 0;
-      Tone.setContext(ctx);
+      setContext(ctx);
       context = ctx;
       await ctx.resume();
 
@@ -210,18 +239,31 @@ class AudioSession {
 
       // The limiter is a safety net, not an effect. In sustained mode note-offs
       // are ignored, so a dense passage can stack many ringing voices.
-      const limiter = new Tone.Limiter(-2).toDestination();
-      this.volumeNode = new Tone.Volume(this.volumeDb).connect(limiter);
-      this.sampler = new Tone.Sampler({
+      const limiter = new Limiter(-2).toDestination();
+      this.volumeNode = new Volume(this.volumeDb).connect(limiter);
+      this.sampler = new Sampler({
         urls,
         attack: 0,
+        curve: 'exponential',
+      }).connect(this.volumeNode);
+
+      // Each part gets a disconnectable output, sharing the rendered sample bank.
+      // Cancelling a future bar must not release the learner's own held keys.
+      this.makeClipVoice = () =>
+        new Sampler({ urls, attack: 0, release: 0.18, curve: 'exponential' }).connect(
+          this.volumeNode!
+        );
+      this.preview = new Sampler({
+        urls,
+        attack: 0,
+        release: 0.16,
         curve: 'exponential',
       }).connect(this.volumeNode);
 
       // The metronome. A sine blip rather than a sampled woodblock: it has to be
       // heard through a chord without being part of it, and a short high tick is
       // the least musical thing available.
-      this.click = new Tone.Synth({
+      this.click = new Synth({
         oscillator: { type: 'sine' },
         envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.01 },
         volume: -10,
@@ -231,11 +273,15 @@ class AudioSession {
 
       audio.attachVoice(new SamplerVoice(this.sampler));
       this.unsubscribeMidi ??= midi.subscribe((event) => audio.handleEvent(event));
+      midi.onDisconnect(() => audio.panic());
 
       this.progress = null;
       this.status = 'ready';
       this.bump();
     } catch (err) {
+      if (raw && raw.state !== 'closed') void raw.close();
+      context = null;
+      this.progress = null;
       this.status = 'error';
       this.error = err instanceof Error ? err.message : String(err);
       this.bump();
@@ -249,6 +295,7 @@ class AudioSession {
   }
 
   setMode(mode: SustainMode): void {
+    if (mode === 'dry' && mode !== audio.mode) this.stopPreview();
     audio.setMode(mode);
     this.bump();
   }
@@ -346,13 +393,15 @@ class AudioSession {
     bpm: number;
     countInBeats: number;
     beats: number;
+    beatsPerBar?: number;
+    pickupBeats?: number;
   }): PulsePlan | null {
     if (!this.click || !context) return null;
     const offsetMs = calibration?.offsetMs;
     if (offsetMs === undefined) return null;
     void context.resume();
 
-    const transport = Tone.getTransport();
+    const transport = context.transport;
     transport.stop();
     transport.cancel();
     transport.position = 0;
@@ -368,7 +417,9 @@ class AudioSession {
 
     transport.start(plan.startSec);
     plan.clickTimesSec.forEach((time, i) => {
-      const down = i === plan.gridStartIndex || (i - plan.gridStartIndex) % 4 === 0;
+      const down =
+        (i - plan.gridStartIndex - (opts.pickupBeats ?? 0)) % (opts.beatsPerBar ?? 4) ===
+        0;
       this.click?.triggerAttackRelease(
         down ? CLICK_HZ.down : CLICK_HZ.beat,
         CLICK_SEC,
@@ -391,7 +442,7 @@ class AudioSession {
    */
   stopPulse(): void {
     if (!context) return;
-    const transport = Tone.getTransport();
+    const transport = context.transport;
     transport.stop();
     transport.cancel();
     this.click?.envelope.cancel(context.currentTime);
@@ -401,12 +452,99 @@ class AudioSession {
     }
   }
 
-  /** A C major arpeggio, for checking the speakers without touching the keyboard. */
+  /** Book the next bar ahead on the audio clock. Animation frames only refill
+   * the queue. The Transport plan supplies beat zero on both clocks. */
+  playClip(
+    notes: readonly ClipNote[],
+    loop?: { bpm: number; beats: number; countIn: number; once?: boolean; meter?: number }
+  ) {
+    this.stopClip();
+    if ((!notes.length && !loop?.once) || !this.makeClipVoice || !context || !calibration)
+      return null;
+    const ctx = context;
+    void ctx.resume();
+    const plan = loop
+      ? this.startPulse({
+          bpm: loop.bpm,
+          beats: 0,
+          countInBeats: loop.countIn,
+          beatsPerBar: loop.meter,
+        })
+      : null;
+    if (loop && !plan) return null;
+    this.ownsPulse = !!plan;
+    const start = plan?.gridStartSec ?? ctx.currentTime + PULSE_LEAD_SEC;
+    const voice = this.makeClipVoice();
+    this.clip = voice;
+    const book = (at: number) => {
+      for (const n of notes)
+        voice.triggerAttackRelease(
+          noteNameOf(n.pitch),
+          n.duration,
+          at + n.at,
+          n.gain ?? 0.9
+        );
+    };
+    book(start);
+    if (loop && plan && !loop.once) {
+      const period = loop.beats * plan.beatSec;
+      let next = start + period;
+      const fill = () => {
+        if (this.clip !== voice) return;
+        if (next < ctx.currentTime)
+          next += Math.ceil((ctx.currentTime - next) / period) * period;
+        if (next <= ctx.currentTime + 1) {
+          book(next);
+          next += period;
+        }
+        this.clipFrame = requestAnimationFrame(fill);
+      };
+      fill();
+    }
+    const startsAtMs = contextTimeToMidiTs(start, calibration.offsetMs);
+    return {
+      startsAtMs,
+      endsAtMs:
+        startsAtMs + 1000 * notes.reduce((end, n) => Math.max(end, n.at + n.duration), 0),
+    };
+  }
+
+  setClipMuted(muted: boolean) {
+    this.clip?.volume.rampTo(muted ? -100 : 0, 0.04);
+  }
+
+  stopClip() {
+    if (this.clipFrame !== undefined) cancelAnimationFrame(this.clipFrame);
+    this.clipFrame = undefined;
+    this.clip?.dispose();
+    this.clip = undefined;
+    if (this.ownsPulse) this.stopPulse();
+    this.ownsPulse = false;
+  }
+
+  previewKey(pitch: number, down: boolean): void {
+    const name = noteNameOf(pitch);
+    if (down) {
+      void context?.resume();
+      this.preview?.triggerAttack(name);
+    } else if (audio.mode === 'dry') this.preview?.triggerRelease(name);
+  }
+
+  tapPreview(pitch: number): void {
+    this.preview?.triggerAttackRelease(noteNameOf(pitch), 0.35);
+  }
+
+  stopPreview(): void {
+    this.preview?.releaseAll();
+  }
+
   testChord(): void {
     this.play([60, 64, 67, 72]);
   }
 
   panic(): void {
+    this.stopClip();
+    this.stopPreview();
     audio.panic();
     this.bump();
   }

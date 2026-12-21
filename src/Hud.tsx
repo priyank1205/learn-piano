@@ -27,14 +27,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { midi, useHeldNotes, useMidiState } from './midi.ts';
+import { midi, useMidiState } from './midi.ts';
 import { detectChordNames, noteNameOf } from './theory.ts';
-import { store, useProgressStore } from './store/index.ts';
+import { store } from './store/index.ts';
 import { ChordWatcher, Harvest, HARVEST_MIN_OBSERVATIONS } from './hud/index.ts';
 import type { ChordChange, HarvestRow } from './hud/index.ts';
 import { attributableShapes } from './hud/index.ts';
 import { latencyBand, latencyBandLabel } from './grade/index.ts';
-import { session, useAudioSession } from './audio/index.ts';
+import ConnectButton from './ConnectButton.tsx';
+import Piano from './Piano.tsx';
 
 const ms = (v: number) => `${Math.round(v)}ms`;
 
@@ -77,6 +78,7 @@ function useChordHud(sharps: boolean, harvesting: boolean) {
   useEffect(() => {
     const w = watcher.current;
     const unsubscribe = midi.subscribe((event) => w.handle(event));
+    const disconnect = midi.onDisconnect(() => w.reset());
 
     const record = (change: ChordChange) => {
       const { sharps: useSharps, harvesting: harvestOn } = options.current;
@@ -125,6 +127,7 @@ function useChordHud(sharps: boolean, harvesting: boolean) {
 
     return () => {
       unsubscribe();
+      disconnect();
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -140,43 +143,17 @@ function useChordHud(sharps: boolean, harvesting: boolean) {
   return { log, rows, nudges, clear };
 }
 
-/** What is under the hands, right now. The only thing on screen that moves. */
-function NowSounding({ sharps }: { sharps: boolean }) {
-  const held = useHeldNotes();
-  const names = detectChordNames(held, { sharps });
-
-  return (
-    <div className="prompt-card hud-now">
-      <div className="prompt-symbol">
-        {names[0] ?? (held.length === 0 ? '-' : `${held.length} notes`)}
-      </div>
-      <div className="prompt-sub">
-        {held.length === 0
-          ? 'nothing sounding'
-          : held.map((p) => noteNameOf(p, { sharps })).join(' ')}
-      </div>
-      <div className="prompt-state">
-        {names.length > 1 ? (
-          <span className="muted">also reads as {names.slice(1, 4).join(', ')}</span>
-        ) : (
-          <span className="muted">named by tonal, never graded</span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 function ChangeLog({ log }: { log: readonly LoggedChange[] }) {
   return (
-    <div className="panel wide">
+    <div className="panel">
       <h2>
-        What you played
+        MIDI chord history
         <span className="h2-note">newest first</span>
       </h2>
       {log.length === 0 ? (
         <p className="note muted">
-          Play a chord. Three notes held still for a moment is a chord; the app names it
-          and times how long the hand took to get there.
+          Hold three or more keys on your MIDI keyboard to log a chord. On-screen notes
+          stay out of your history.
         </p>
       ) : (
         <div className="table-scroll">
@@ -218,12 +195,12 @@ function ChangeLog({ log }: { log: readonly LoggedChange[] }) {
           </table>
         </div>
       )}
-      <p className="note muted">
-        &quot;Change&quot; is the gap from the previous chord coming apart to this one
-        being complete: the hand in transit. A chord you held through the change has no
-        gap to measure and says so, which is the blind spot in this number and the reason
-        section 8 calls it low-trust.
-      </p>
+      {log.length > 0 && (
+        <p className="note muted">
+          Change time runs from releasing the previous chord to completing the next one.
+          Overlapping chords have no measurable gap.
+        </p>
+      )}
     </div>
   );
 }
@@ -240,14 +217,14 @@ function HarvestPanel({
   return (
     <div className="panel">
       <h2>
-        What this told the scheduler
-        <span className="h2-note">latency only, never scheduling</span>
+        Chord changes
+        <span className="h2-note">median time</span>
       </h2>
       {rows.length === 0 ? (
         <p className="note muted">
           {harvesting
-            ? `Nothing yet. A chord has to be seen ${HARVEST_MIN_OBSERVATIONS} times before one slow change counts as a slow chord.`
-            : 'Harvesting is off. The HUD still names what you play and nothing is written down.'}
+            ? `Play the same chord in ${HARVEST_MIN_OBSERVATIONS} changes to establish a baseline. Only slower changes can adjust your practice estimates.`
+            : 'Timing updates are off. Your chord history is still visible here.'}
         </p>
       ) : (
         <>
@@ -266,10 +243,8 @@ function HarvestPanel({
             })}
           </ul>
           <p className="note muted">
-            {nudges} nudge{nudges === 1 ? '' : 's'} written. Only the median goes in, only
-            if it is slower than what the item already claims, and only to{' '}
-            <code>latEMA</code>. No rep is logged, nothing becomes due, and nothing counts
-            against today&apos;s new-item allowance.
+            Updated {nudges} timing {nudges === 1 ? 'estimate' : 'estimates'}. Your review
+            dates and daily limit stay the same.
           </p>
         </>
       )}
@@ -279,8 +254,7 @@ function HarvestPanel({
 
 export default function HudScreen() {
   const midiState = useMidiState();
-  const audio = useAudioSession();
-  const s = useProgressStore();
+
   const [sharps, setSharps] = useState(true);
   const [harvesting, setHarvesting] = useState(true);
   const { log, rows, nudges, clear } = useChordHud(sharps, harvesting);
@@ -289,49 +263,28 @@ export default function HudScreen() {
     void store.load();
   }, []);
 
-  const ready = midiState.status === 'ready';
-
   return (
     <div className="screen hud">
-      {!ready && (
-        <div className="banner start">
-          <div>
-            <strong>MIDI is not enabled.</strong> The HUD watches the keyboard and asks
-            for nothing. Starting audio enables both and gives you the app piano to play
-            through, which is the point: the keyboard&apos;s own volume is meant to be at
-            zero.
-          </div>
-          <button className="primary" onClick={() => void session.start()}>
-            Start audio and MIDI
-          </button>
-        </div>
-      )}
-
-      <div className="banner">
-        <div>
-          <strong>Free play.</strong> No prompts, nothing graded, nothing to get wrong.
-          Play a chart the way you already do; the app names the chords and times the
-          changes. Chords it recognises and finds you consistently slow on get a slower
-          starting assumption in the deck, and that is the whole of what it does with
-          this.
-        </div>
+      <div className="section-head">
+        <h1 className="page-title">Free play</h1>
+        {!midiState.connectedInput && <ConnectButton />}
       </div>
-
-      <NowSounding sharps={sharps} />
-
+      <Piano sharps={sharps} />
       <div className="toolbar">
         <div className="segmented">
           <button
             className={sharps ? 'active' : undefined}
+            aria-pressed={sharps}
             onClick={() => setSharps(true)}
           >
-            sharps
+            ♯ Sharps
           </button>
           <button
             className={!sharps ? 'active' : undefined}
+            aria-pressed={!sharps}
             onClick={() => setSharps(false)}
           >
-            flats
+            ♭ Flats
           </button>
         </div>
         <label>
@@ -340,44 +293,26 @@ export default function HudScreen() {
             checked={harvesting}
             onChange={(e) => setHarvesting(e.target.checked)}
           />
-          harvest latencies
+          Use MIDI change times in practice
         </label>
-        <button onClick={clear}>Clear</button>
         <span className="grow" />
-        <span className="muted">
-          {attributableShapes()} chords recognised
-          {audio.status === 'ready'
-            ? ''
-            : ' - audio is off, so you are hearing the keyboard'}
-        </span>
+        <button onClick={clear} disabled={!log.length && !rows.length}>
+          Clear history
+        </button>
       </div>
-
-      <ChangeLog log={log} />
-
-      <div className="panels">
+      <div className="play-history">
+        <ChangeLog log={log} />
         <HarvestPanel rows={rows} nudges={nudges} harvesting={harvesting} />
-        <div className="panel">
-          <h2>Why this is not a drill</h2>
-          <p className="note muted">
-            It has no items, no prompts and no grader, so there is nothing for the drill
-            schema to hold. What it has is a mode: the app watching instead of asking. A
-            rep here would be a rep you never agreed to, which is why none is written - a
-            harvested chord updates one number, <code>latEMA</code>, with a tenth of the
-            weight a real answer carries.
-          </p>
-          <p className="note muted">
-            Attribution is deterministic and never uses chord detection. The names above
-            are tonal&apos;s best guesses and are for your eyes; which item a chord counts
-            as comes from the same expected-pitch calculation the grader uses. The two
-            never touch.
-          </p>
-          <p className="note muted">
-            {s.itemState.size} items tracked. The decks themselves are on{' '}
-            <a href="#/train">train</a>, and what all of this adds up to is on{' '}
-            <a href="#/progress">progress</a>.
-          </p>
-        </div>
       </div>
+      <details className="footnote">
+        <summary>How chord recognition works</summary>
+        <p className="note muted">
+          Play any notes to see their names. Chords can have several names, depending on
+          the bass and spelling. For {attributableShapes()} recognised shapes, repeated
+          MIDI changes can update your estimated response time. Free play never records a
+          grade or schedules a review.
+        </p>
+      </details>
     </div>
   );
 }

@@ -37,7 +37,7 @@
 
 import { runner } from '../grade/index.ts';
 import type { ExpectedPerformance, PendingPrompt, Tolerances } from '../grade/index.ts';
-import { COUNT_IN_BEATS, session } from '../audio/index.ts';
+import { COUNT_IN_BEATS, EAR_NOTE_SEC, session } from '../audio/index.ts';
 import { nodeById } from '../tree.ts';
 import { instantiate } from './types.ts';
 import type { DrillItem, DrillParams, Rng } from './types.ts';
@@ -129,7 +129,13 @@ export function isSustainSensitive(nodeIds: readonly string[]): boolean {
  */
 function audioPresenter(pitches: readonly number[]) {
   return async (paintedAt: number): Promise<number> => {
-    const played = session.playSequence(pitches);
+    const played = session.playClip(
+      pitches.map((pitch, i) => ({
+        pitch,
+        at: i * EAR_NOTE_SEC,
+        duration: EAR_NOTE_SEC,
+      }))
+    );
     if (!played) return paintedAt;
     await waitUntil(played.endsAtMs);
     return played.endsAtMs;
@@ -191,5 +197,6 @@ function withGrid(prompt: PendingPrompt): PendingPrompt {
  * session ends, so a metronome can never outlive the rep it was counting.
  */
 export function stopPresentation(): void {
+  session.stopClip();
   session.stopPulse();
 }
