@@ -171,8 +171,9 @@ export function repertoireTarget(
     selected = { song: place.song, bar: 1, compact: true, full: false };
     why = 'Start with the short arrangement of your goal.';
   }
-  const visited = past.findLast((r) => r.daily?.coach?.applied || r.daily?.coach?.outcome)
-    ?.daily?.coach;
+  const visited = past.findLast(
+    ({ daily }) => !daily?.coach?.tune && (daily?.coach?.applied || daily?.coach?.outcome)
+  )?.daily?.coach;
   const apply =
     !gentle &&
     !visited?.applied &&

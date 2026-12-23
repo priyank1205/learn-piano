@@ -17,6 +17,7 @@ export default function Keyboard({
   caption,
   reference,
   noteLabelsOnly = false,
+  fixed = false,
 }: {
   preview: boolean;
   play: (input: KeyInput) => void;
@@ -29,6 +30,8 @@ export default function Keyboard({
   sharps?: boolean;
   disabled: boolean;
   caption?: string;
+  /** The input was chosen before this screen opened. */
+  fixed?: boolean;
 }) {
   const daily = useDailyLesson();
   const [shortcuts, show] = useState(!noteLabelsOnly);
@@ -58,7 +61,7 @@ export default function Keyboard({
             Typing keys
           </button>
         )}
-        {!daily && (
+        {!daily && !fixed && (
           <button disabled={disabled} onClick={connect}>
             {preview
               ? device.connectedInput

@@ -32,7 +32,9 @@ import { useSyncExternalStore } from 'react';
 import { LATENCY_BANDS, runner } from '../grade/index.ts';
 import type { LatencyBands, Rep } from '../grade/index.ts';
 import { median } from '../stats.ts';
+import { journey } from '../curriculum/progress.ts';
 import { ItemQueue } from './queue.ts';
+import { taught } from './taught.ts';
 import type { DrillItem } from './types.ts';
 import { itemById, itemsForNodes } from './registry.ts';
 import { presentItem, stopPresentation } from './present.ts';
@@ -185,7 +187,9 @@ export function scheduledPool(
 export function planSession(
   now: number = Date.now(),
   budgetMin?: number,
-  reviewOnly = false
+  reviewOnly = false,
+  /** The daily session follows the learning path, so it waits for its lessons. */
+  daily = false
 ) {
   const { progress, active } = deriveProgress(store.itemState, {
     bands: store.settings.latencyBandsMs,
@@ -206,9 +210,15 @@ export function planSession(
       ? store.defaultBudgetMin(now)
       : store.settings.lateBudgetMin);
 
+  let pool = scheduledPool(nodeIds, store.itemState.keys());
+  if (daily) {
+    const stage = journey(store.settings, store.sessions, now).active.number;
+    const run = store.settings.firstSession?.profile;
+    pool = pool.filter(taught(stage, run, pool, store.itemState));
+  }
   const planner = new SessionPlanner({
     now,
-    pool: scheduledPool(nodeIds, store.itemState.keys()),
+    pool,
     states: store.itemState,
     progress,
     returnMode,
@@ -370,7 +380,8 @@ class Practice {
     const { active, nodeIds, budget, returnMode, planner } = planSession(
       now,
       budgetMin,
-      reviewOnly
+      reviewOnly,
+      guided
     );
 
     // The backlog compressor pushed these out. Written before the session

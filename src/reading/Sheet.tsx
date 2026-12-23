@@ -167,7 +167,7 @@ function Bar({
                   strokeWidth="4.2"
                 />
               ))}
-            {group.map(({ heads, tick, length, tie }) => {
+            {group.map(({ heads, tick, length, tie, fingers }) => {
               const time = (bar - score.start) * page.meter + tick / page.unit;
               const current =
                 !tie && active !== undefined && Math.abs(time - active) < 0.001;
@@ -175,6 +175,13 @@ function Bar({
               const whole = length === 16;
               const tied = events.find((n) => n.tick === tick + length && n.tie);
               const filled = current ? '#9b4a0a' : 'currentColor';
+              const fingerY =
+                staff === 'treble'
+                  ? Math.min(-9, (up ? end : top) - 9)
+                  : Math.max(57, (up ? bottom : end) + 17);
+              // The marker grows to hold a finger number beyond a high or low beam.
+              const from = Math.min(-26, fingers ? fingerY - 14 : 0);
+              const to = Math.max(68, fingers ? fingerY + 6 : 0);
               return (
                 <g
                   key={tick}
@@ -186,14 +193,26 @@ function Bar({
                       <rect
                         x="-13"
                         width="26"
-                        y="-26"
-                        height="94"
+                        y={from}
+                        height={to - from}
                         rx="8"
                         fill="#f6bd51"
                         opacity=".34"
                       />
-                      <path d="M-4 -32h8l-4 5z" fill="#a95d19" />
+                      {from === -26 && <path d="M-4 -32h8l-4 5z" fill="#a95d19" />}
                     </g>
+                  )}
+                  {fingers && (
+                    <text
+                      y={fingerY}
+                      textAnchor="middle"
+                      fontSize="12.5"
+                      fontWeight="600"
+                      letterSpacing=".09em"
+                      fill="#8c5313"
+                    >
+                      {fingers}
+                    </text>
                   )}
                   {heads.map(({ symbol, y }) => (
                     <g key={y}>

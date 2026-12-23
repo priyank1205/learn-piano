@@ -173,9 +173,11 @@ export function Welcome({
 export function Warmup({
   preview,
   done,
+  isNew,
 }: {
   preview: boolean;
   done: (value?: Observation) => void;
+  isNew: () => void;
 }) {
   const seen = useRef<Observation | undefined>(undefined);
   const [watcher] = useState(() => new ChordWatcher());
@@ -239,17 +241,25 @@ export function Warmup({
               : 'A few notes or a familiar tune will help me choose where to start.'}
         </p>
         <div className="first-actions">
-          {last !== undefined && (
-            <button className="primary" onClick={() => done(seen.current)}>
-              I’m ready <Icon name="arrow" />
-            </button>
+          {last === undefined ? (
+            <>
+              <button className="primary" onClick={isNew}>
+                I’m new to piano <Icon name="arrow" />
+              </button>
+              <button className="plain" onClick={() => done()}>
+                I’ve played before
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="primary" onClick={() => done(seen.current)}>
+                I’m ready <Icon name="arrow" />
+              </button>
+              <button className="plain" onClick={isNew}>
+                I’m new to piano
+              </button>
+            </>
           )}
-          <button
-            className={last === undefined ? 'primary' : 'plain'}
-            onClick={() => done()}
-          >
-            {last === undefined ? 'I’m new, skip this' : 'Skip free play'}
-          </button>
         </div>
       </section>
       <Instrument

@@ -86,13 +86,20 @@ export function musicalityPlan(
     progress.find((p) => p.pianoDays === 1 && daysBetween(p.reviews[0]!.ts, now) > 0) ??
     progress.find((p) => p.done && !p.reviews.length) ??
     progress.find((p) => !p.reviews.length);
-  const reviewed = progress.some(
-    (p) =>
-      p.days > 1 &&
-      p.last &&
-      daysBetween(p.last.ts, now) === 0 &&
-      independent(p.lesson, p.last)
-  );
+  // One look back, then a step forward while there is something new to hear.
+  const latest = progress.find((p) => p.last && p.last === all[0]);
+  const reviewed =
+    progress.some(
+      (p) =>
+        p.days > 1 &&
+        p.last &&
+        daysBetween(p.last.ts, now) === 0 &&
+        independent(p.lesson, p.last)
+    ) ||
+    (!!latest &&
+      latest.days > 1 &&
+      independent(latest.lesson, latest.last!) &&
+      progress.some((p) => !p.last));
   const review = progress.filter((p) => p.due >= 0).sort((a, b) => b.due - a.due)[0];
   const retry = progress
     .filter((p) => p.retry)

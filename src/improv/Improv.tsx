@@ -2,7 +2,7 @@ import { Guide } from '../teaching/Classroom.tsx';
 import { improvLesson } from '../teaching/improv.ts';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { useProgressStore } from '../store/index.ts';
-import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
 import { midi } from '../midi.ts';
 import Keyboard from '../ear/Keyboard.tsx';
 import { useLessonSaving, useDailyLesson, useLessonPause } from '../daily/lesson.ts';
@@ -625,7 +625,7 @@ function Room({
 
 export default function Improv({ query }: { query: URLSearchParams }) {
   const store = useProgressStore();
-  const now = usePracticeTime();
+  const now = asOf(usePracticeTime(), store.sessions);
   const plan = improvPlan(store.settings.improv, store.sessions, now);
   const visit = useRef<string | undefined>(undefined);
   const daily = useDailyLesson();

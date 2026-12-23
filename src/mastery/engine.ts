@@ -163,7 +163,29 @@ export function warmUps(
         path.latest.get(studyKey(b.lesson, b.index))!.ts -
         path.latest.get(studyKey(a.lesson, a.index))!.ts
     )[0];
-  const target = lastPath ?? path.due ?? path.active.next;
+  // The first three stages lay the ground for everything else, so the path takes
+  // two warm-ups in three there. A course that needs a repair can still step in.
+  const ground = path.active.number < 3 && !!(lastPath || path.active.next);
+  const early =
+    ground &&
+    turns.length > 0 &&
+    !(turns.length > 1 && turns.slice(-2).every((t) => t === 'path'));
+  const passedBefore = (key: string, ts: number) =>
+    past.some(
+      (r) =>
+        r.startTs < ts &&
+        r.studies?.some((a) => isPathAttempt(a) && a.key === key && a.result === 'pass')
+    );
+  // At every stage, a look back is followed by a step forward. Otherwise reviews
+  // pile up until there is always one due and the next lesson never comes.
+  const lookedBack = recent
+    .filter((r) => r.studies?.some(isPathAttempt))
+    .slice(-2)
+    .some((r) =>
+      r.studies!.filter(isPathAttempt).every((a) => passedBefore(a.key, r.startTs))
+    );
+  const due = lookedBack && path.active.next ? undefined : path.due;
+  const target = lastPath ?? due ?? path.active.next;
   const next = recent.length > 0;
   const wanted = settings.firstSession?.profile?.goals.includes('technique');
   const since = (ts?: number) => (ts === undefined ? Infinity : daysBetween(ts, now));
@@ -180,23 +202,27 @@ export function warmUps(
     const wait = gap(kind);
     if (turns.length && wait === 0) return -1;
     return (
-      (wait >= 3 ? 150 + wait : wait * 12) + (retry ? 70 : due ? 45 : started ? 15 : 0)
+      (wait >= (ground ? 5 : 3) ? 150 + wait : wait * 12) +
+      (retry ? 70 : due ? 45 : started ? 15 : 0)
     );
   }
   const options = [
     {
       kind: 'path' as const,
-      weight: score(
-        'path',
-        !!target && !!(plan.study || lastPath || path.due || gap('path') >= 3),
-        false,
-        !!lastPath,
-        !!path.due,
-        !!plan.study
-      ),
+      weight:
+        early && target
+          ? 100
+          : score(
+              'path',
+              !!target && !!(plan.study || lastPath || due || gap('path') >= 3),
+              false,
+              !!lastPath,
+              !!due,
+              !!plan.study
+            ),
       reason: lastPath
         ? 'Retry a tricky path exercise.'
-        : path.due
+        : due
           ? 'Recall a familiar exercise.'
           : 'Build the next skill on your path.',
     },

@@ -1,6 +1,5 @@
 import {
-  focusSeconds,
-  longSeconds,
+  timing,
   handoff,
   type CoachPlan,
   type DailyWork,
@@ -58,6 +57,8 @@ export class DailyFlow {
   technique?: CoachPlan['technique'];
   study?: Target;
   mastery?: Attempt;
+  /** Time spent on earlier studies in this warm-up. */
+  private studyMs = 0;
   private usedHelp = false;
   stage = 0;
   activeMs = 0;
@@ -131,7 +132,8 @@ export class DailyFlow {
     coach?: CoachPlan
   ) {
     this.coach = coach;
-    this.work.lesson = coach?.pick;
+    if (coach?.tune) this.work.tune = coach.tune;
+    else this.work.lesson = coach?.pick;
     this.minutes = minutes;
     this.focus = focus;
     this.preview = preview;
@@ -149,10 +151,11 @@ export class DailyFlow {
     return (this.alternate ? variations : music)[this.focus];
   }
   get budget() {
-    if (this.inLesson) return focusSeconds * 1000;
+    const { focus, stages } = timing(this.coach);
+    if (this.inLesson) return focus * 1000;
     if (this.coach?.pick)
       return (
-        longSeconds[this.stage]! *
+        stages[this.stage]! *
         1000 *
         (this.stage >= 2 && this.stage <= 4 ? this.adjustment : 1)
       );
@@ -207,6 +210,8 @@ export class DailyFlow {
       !this.work.applied
     )
       return 'You practised “' + this.work.technique.title + '”.';
+    if (!this.first && !this.latest && this.work.outcome && this.work.tune)
+      return 'You played “' + this.work.tune.title + '”.';
     if (!this.first && !this.latest && this.work.outcome && this.work.lesson)
       return 'You worked on “' + this.work.lesson.title + '”.';
     if (!this.first && !this.latest && this.work.applied) {
@@ -223,6 +228,10 @@ export class DailyFlow {
   get nextTip() {
     if (this.work.technique?.rest)
       return 'Return when comfortable. Seek professional advice if pain persists.';
+    if (this.work.outcome && this.work.tune)
+      return this.work.outcome === 'pass'
+        ? 'Play “' + this.work.tune.title + '” for someone, or just for yourself.'
+        : 'Pick “' + this.work.tune.title + '” up again where you stopped.';
     if (this.work.outcome === 'retry' && this.work.lesson)
       return (
         'Revisit “' + this.work.lesson.title + '” slowly before trying a fresh example.'
@@ -277,14 +286,13 @@ export class DailyFlow {
     this.clock = this.lastAction = now;
     // Keep time for a final take even if a course activity went long.
     // Never stretch the later stages to penalise a manual skip.
+    const { focus, stages } = timing(this.coach);
     const unused =
       this.work.outcome || this.work.applied || this.work.rehearsal
-        ? Math.max(0, focusSeconds * 1000 - this.elapsed)
+        ? Math.max(0, focus * 1000 - this.elapsed)
         : 0;
-    const phraseMs = longSeconds
-      .slice(2, 5)
-      .reduce((sum, seconds) => sum + seconds * 1000, 0);
-    const timeLeft = this.minutes * 60000 - longSeconds[5]! * 1000 - this.activeMs;
+    const phraseMs = stages.slice(2, 5).reduce((sum, seconds) => sum + seconds * 1000, 0);
+    const timeLeft = this.minutes * 60000 - stages[5]! * 1000 - this.activeMs;
     this.adjustment = Math.max(
       0.25,
       Math.min(1 + unused / phraseMs, timeLeft / phraseMs)
@@ -351,9 +359,22 @@ export class DailyFlow {
     if (rest) this.finish();
     else if (!this.preview && ms > 0) practice.saveDaily(this.details());
   }
+  /** A short study often passes in under a minute. The next one in the same
+   * lesson can follow while the warm-up still has room. */
+  get following(): Target | undefined {
+    if (!this.study || this.gentle || this.studyMs > 60000) return;
+    const { lesson, index } = this.study;
+    return index + 1 < lesson.studies.length ? { lesson, index: index + 1 } : undefined;
+  }
+  nextStudy(ms: number) {
+    const next = this.following;
+    if (!next) return;
+    this.studyMs += ms;
+    this.study = next;
+  }
   continueAfterStudy(now: number, ms: number) {
     this.study = undefined;
-    this.activeMs = this.elapsed = ms;
+    this.activeMs = this.elapsed = this.studyMs + ms;
     // Let the warm-up release the piano before arming a timed review.
     this.clock = this.lastAction = now;
     this.pendingReview = !!this.coach;
@@ -490,7 +511,7 @@ export class DailyFlow {
     }
     this.saveVariation();
     this.stopSound();
-    if (this.stage === 1 && this.work.lesson && !this.lessonDone) {
+    if (this.stage === 1 && (this.work.lesson || this.work.tune) && !this.lessonDone) {
       this.inLesson = true;
       this.review = null;
       this.elapsed = 0;

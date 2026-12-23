@@ -24,6 +24,7 @@ const Theory = lazy(() => import('./theory/Theory.tsx'));
 const Ear = lazy(() => import('./ear/Ear.tsx'));
 const Reading = lazy(() => import('./reading/Reading.tsx'));
 const Path = lazy(() => import('./curriculum/Path.tsx'));
+const Book = lazy(() => import('./book/Book.tsx'));
 const Song = lazy(() => import('./song/Song.tsx'));
 const Daily = lazy(() => import('./daily/Daily.tsx'));
 const GraderScreen = lazy(() => import('./Grader.tsx'));
@@ -173,7 +174,8 @@ export default function App() {
                 route === '/improv' ||
                 route === '/roadmap' ||
                 route === '/exam' ||
-                route === '/planner'
+                route === '/planner' ||
+                route === '/tunes'
               ? '/path'
               : route)
     ) ??
@@ -203,11 +205,13 @@ export default function App() {
                         ? 'Stage exams'
                         : route === '/reading'
                           ? 'Sight-reading'
-                          : route === '/theory'
-                            ? 'Music theory'
-                            : route === '/ear'
-                              ? 'Ear training'
-                              : current.label) + ' · Learn Piano';
+                          : route === '/tunes'
+                            ? 'Tune book'
+                            : route === '/theory'
+                              ? 'Music theory'
+                              : route === '/ear'
+                                ? 'Ear training'
+                                : current.label) + ' · Learn Piano';
   }, [current, first, route]);
   if (
     welcome ||
@@ -328,6 +332,14 @@ export default function App() {
                 <Reading />
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t open sight-reading. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/tunes' ? (
+            <Suspense fallback={<p aria-busy="true">Opening the tune book…</p>}>
+              {s.status === 'ready' ? (
+                <Book query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open the tune book. Reload to try again.</p>
               ) : null}
             </Suspense>
           ) : route === '/path' ? (

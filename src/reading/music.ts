@@ -10,6 +10,8 @@ export type Mark = {
   length: number;
   names: string[];
   tie: boolean;
+  /** Printed fingering, lowest note first. */
+  fingers?: string;
 };
 export type Page = {
   seed: number;

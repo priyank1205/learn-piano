@@ -14,7 +14,17 @@ import {
   type PathSettings,
   type StudyAttempt,
 } from './progress.ts';
-import { checkNotes, checkTime, keyboardFor, specification } from './check.ts';
+import { tunesFor, tuneUrl } from '../book/tunes.ts';
+import { buildGrid } from '../grade/sequence.ts';
+import { withTolerances } from '../grade/types.ts';
+import {
+  allowance,
+  checkNotes,
+  checkStudy,
+  checkTime,
+  keyboardFor,
+  specification,
+} from './check.ts';
 import { demonstration, names, repair, type Study } from './patterns.ts';
 import { lessons, stageOf, studyKey, syllabus } from './syllabus.ts';
 
@@ -91,6 +101,27 @@ describe.each(lessons)('$title', (lesson) => {
       expect(checkTime(spec, events, study).result).toBe('pass');
       expect(checkTime(spec, events.slice(1), study).result).toBe('retry');
       expect(checkTime(spec, [], study).result).toBe('retry');
+      expect(checkStudy(spec, events, study)).toEqual(checkTime(spec, events, study));
+      // The path forgives as many late changes as it says it does, and no more.
+      const { notes, slips } = allowance(study.steps.length);
+      const grid = buildGrid(spec, withTolerances(spec.grading.tolerances));
+      const by = (grid.windowMs + grid.reachMs) / 2;
+      const late = (count: number) => {
+        const from =
+          zero + (study.steps[study.steps.length - count]!.at * 60000) / bpm - 1;
+        return events.map((e) => (e.ts >= from ? { ...e, ts: e.ts + by } : e));
+      };
+      if (lesson.kind !== 'legato') {
+        if (slips) {
+          const forgiven = checkStudy(spec, late(slips), study);
+          expect(forgiven.result).toBe('pass');
+          expect(forgiven.message).toContain('One to watch');
+          expect(forgiven.trouble).toBeDefined();
+        }
+        expect(checkStudy(spec, late(slips + 1), study).result).toBe('retry');
+      }
+      expect(notes).toBeLessThanOrEqual(slips);
+      expect(checkStudy(spec, [], study).result).toBe('retry');
       const slow = specification(lesson, index, bpm - 6, zero, DEFAULT_SETTINGS);
       expect(
         checkTime(slow, play(study, bpm - 6, lesson.kind === 'legato'), study).result
@@ -100,6 +131,24 @@ describe.each(lessons)('$title', (lesson) => {
     }
   );
 });
+it('stays exact for short studies and matches the exams for longer ones', () => {
+  expect(allowance(4)).toEqual({ notes: 0, slips: 0 });
+  expect(allowance(5)).toEqual({ notes: 0, slips: 1 });
+  expect(allowance(9)).toEqual({ notes: 0, slips: 1 });
+  expect(allowance(10)).toEqual({ notes: 1, slips: 1 });
+  expect(allowance(20)).toEqual({ notes: 2, slips: 3 });
+});
+it('needs the right notes even when the timing is forgiven', () => {
+  const lesson = syllabus
+    .flatMap((s) => s.lessons)
+    .find((l) => l.studies[0]!.bpm && l.studies[0]!.steps.length === 8)!;
+  const study = lesson.studies[0]!;
+  const spec = specification(lesson, 0, study.bpm!, zero, DEFAULT_SETTINGS);
+  const events = play(study, study.bpm!, lesson.kind === 'legato');
+  const pitch = events[0]!.pitch;
+  const wrong = events.map((e) => (e.pitch === pitch ? { ...e, pitch: pitch + 1 } : e));
+  expect(checkStudy(spec, wrong, study).result).toBe('retry');
+});
 const first = 'middle-c/0';
 function attempt(
   key = first,
@@ -108,6 +157,12 @@ function attempt(
 ): StudyAttempt {
   return { key, ts, mode: 'independent', result, ms: 2700 };
 }
+const tunePass = (id: string, ts = now): StudyAttempt => ({
+  ...attempt('tune/' + id, 'pass', ts),
+  mode: 'timed',
+  bpm: 200,
+  tune: { id, part: 'both', accuracy: 1, pulse: 1 },
+});
 function row(studies: StudyAttempt[] = [], song?: SessionRow['song']): SessionRow {
   return {
     studies,
@@ -172,11 +227,17 @@ it('requires real song and reflection milestones through the last stage', () => 
     for (const lesson of stage.lessons) {
       for (const index of lesson.studies.keys()) {
         expect(map().active.next).toMatchObject({ index, lesson: { id: lesson.id } });
+        expect(map().active.tune).toBeUndefined();
         rows.push(row([attempt(studyKey(lesson, index))]));
+      }
+      for (const tune of tunesFor(stage.id).filter((t) => t.lesson === lesson.id)) {
+        expect(map().active).toMatchObject({ title: tune.title, url: tuneUrl(tune) });
+        rows.push(row([tunePass(tune.id)]));
       }
     }
     expect(map().active.number).toBe(number);
     expect(map().active.next).toBeUndefined();
+    expect(map().active.tune).toBeUndefined();
     for (const id of stage.pieces) {
       const course = number > 2;
       if (course) {
@@ -216,6 +277,24 @@ it('requires real song and reflection milestones through the last stage', () => 
     expect(map().stages[number]!.done).toBe(true);
   }
   expect(journey({ path }, rows, now).finished).toBe(true);
+});
+it('never sends a player back for the tunes of a stage they have left', () => {
+  const later = syllabus[2]!.lessons[0]!;
+  const before = journey({}, [], now);
+  const after = journey({}, [row([attempt(studyKey(later, 0))])], now);
+  expect(before.stages[0]!.optional).toBe(false);
+  expect(before.stages[0]!.total - after.stages[0]!.total).toBe(
+    tunesFor(syllabus[0]!.id).length
+  );
+  expect(after.stages.map((s) => s.optional).slice(0, 4)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
+  expect(after.stages[0]!.tune).toBeUndefined();
+  // A tune is not a study, so it never counts as one.
+  expect(journey({}, [row([tunePass('mary')])], now).completed.size).toBe(0);
 });
 it('integrates one study into the daily warm-up and leaves a short session alone', () => {
   const plan = dailyPlan(undefined, [], [], now);

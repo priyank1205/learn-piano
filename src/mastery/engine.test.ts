@@ -73,9 +73,23 @@ function lesson(track: Track, ago = 1) {
   return row;
 }
 
+/** A session led by a tune. The next one can go to something else. */
+function tuneDay(ago: number) {
+  const row = visit(ago);
+  row.daily!.coach = {
+    tune: { id: 'mary', title: '', reason: '', review: false },
+    outcome: 'practice',
+    attempts: 1,
+  };
+  return row;
+}
+
 it('links a recurring pulse error to a slower phrase and clears the repair after a pass', () => {
   const past = [visit(1, [reading(1), reading(-1, 'pass')]), visit(2, [reading(2)])];
+  expect(coachedPlan(assessed, [], past, now).tune).toBeDefined();
+  past.push(tuneDay(0.8));
   const p = coachedPlan(assessed, [], past, now);
+  expect(p.tune).toBeUndefined();
   expect(p.pick).toMatchObject({ track: 'reading', id: 'middle' });
   expect(p.adaptation?.why).toContain('pulse');
   expect(p.adaptation?.pace).toBe(60);
@@ -89,11 +103,14 @@ it('links a recurring pulse error to a slower phrase and clears the repair after
 });
 
 it('carries the passed skill into one bar, then rotates and honours a manual choice', () => {
-  const prior = lesson('ear');
-  const auto = coachedPlan(assessed, [], [prior], now);
+  const prior = lesson('ear', 3);
+  const tunes = [tuneDay(2), tuneDay(1)];
+  expect(coachedPlan(assessed, [], [prior, tunes[0]!], now).tune).toBeDefined();
+  const auto = coachedPlan(assessed, [], [prior, ...tunes], now);
+  expect(auto.tune).toBeUndefined();
   expect(auto.pick?.track).toBe('ear');
   expect(auto.adaptation?.apply).toBe(true);
-  const changed = coachedPlan(assessed, [], [prior], now, 10, 'improv');
+  const changed = coachedPlan(assessed, [], [prior, ...tunes], now, 10, 'improv');
   expect(changed.options).toEqual(auto.options);
   expect(changed.pick?.track).toBe('improv');
   expect(changed.adaptation?.apply).toBe(false);
@@ -127,7 +144,8 @@ it('leaves room for less recent courses even when the same check stays tricky', 
 it('rotates warm-ups without setup, respects preferences, returns gently and does not crowd three minutes', () => {
   const start = coachedPlan(settings, [], [], now);
   expect(start.study).toBeDefined();
-  expect(start.adaptation?.evidence).toHaveLength(8);
+  expect(start.adaptation?.evidence).toHaveLength(9);
+  expect(start.tune?.id).toBe('up-the-stairs');
   const path = visit(2, [
     {
       key: 'middle-c/0',
@@ -137,19 +155,26 @@ it('rotates warm-ups without setup, respects preferences, returns gently and doe
       ts: now - 2 * day,
     },
   ]);
-  const tech = coachedPlan(settings, [], [path], now);
+  // In the first stages the path takes two warm-ups before another course.
+  expect(coachedPlan(settings, [], [path], now).study).toBeDefined();
+  const next = visit(1.5, [
+    { ...path.studies![0]!, key: 'middle-c/1', ts: now - 1.5 * day },
+  ]);
+  const both = [path, next];
+  const tech = coachedPlan(settings, [], both, now);
   expect(tech.technique).toBeDefined();
   expect(tech.study).toBeUndefined();
   const turn = visit(1);
   turn.daily!.coach!.technique = { id: tech.technique!.id, title: '', rest: false };
-  const review = coachedPlan(settings, [], [path, turn], now);
+  const review = coachedPlan(settings, [], [...both, turn], now);
   expect(review.study?.lesson.title).toBe(start.study?.lesson.title);
   const checked = visit(0.5, [{ ...path.studies![0]!, ts: now - day / 2 }]);
-  const music = coachedPlan(settings, [], [path, turn, checked], now);
+  const again = visit(0.4, [{ ...path.studies![0]!, ts: now - 0.4 * day }]);
+  const music = coachedPlan(settings, [], [...both, turn, checked, again], now);
   expect(music.musicality).toBeDefined();
   expect(music.technique).toBeUndefined();
   expect(
-    coachedPlan({ ...settings, technique: { daily: false } }, [], [path], now).technique
+    coachedPlan({ ...settings, technique: { daily: false } }, [], both, now).technique
   ).toBeUndefined();
   expect(
     coachedPlan({ ...settings, technique: { daily: true } }, [], [visit(20)], now)
@@ -243,6 +268,7 @@ function recorded(ago: number, fault = true, source: Performance['source'] = 'mi
 }
 it('prioritises recurring MIDI errors in the same conditions and retires them after a clean take', () => {
   const history = [recorded(3), recorded(2), recorded(1, false, 'screen')];
+  history.push(tuneDay(0.8));
   const p = coachedPlan(assessed, [], history, now);
   expect(p.place).toMatchObject({ song: 'fur-elise', bar: 4, full: true, side: 'right' });
   expect(p.focus).toBe('rhythm');
@@ -397,16 +423,24 @@ it('indexes every real bar by hand so the coach can suggest a manageable line be
 
 it('points back to the required piece once the current stage studies are clear', () => {
   const path = journey(settings, [], now);
-  const cleared = visit(
-    1,
-    path.active.targets.map(({ lesson, index }) => ({
+  const cleared = visit(1, [
+    ...path.active.targets.map(({ lesson, index }): StudyAttempt => ({
       key: studyKey(lesson, index),
       result: 'pass',
       mode: 'independent',
       ms: 1200,
       ts: now - day,
-    }))
-  );
+    })),
+    ...path.active.tunes.map(({ tune }): StudyAttempt => ({
+      key: 'tune/' + tune.id,
+      result: 'pass',
+      mode: 'timed',
+      bpm: tune.bpm,
+      ms: 1200,
+      ts: now - day,
+      tune: { id: tune.id, part: 'both', accuracy: 1, pulse: 1 },
+    })),
+  ]);
   const next = coachedPlan(settings, [], [cleared], now);
   expect(next.place?.song).toBe('first-snow');
   expect(next.adaptation?.evidence.find((e) => e.name === 'Piano path')?.title).toBe(

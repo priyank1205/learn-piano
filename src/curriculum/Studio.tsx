@@ -1,3 +1,4 @@
+import { tuneUrl } from '../book/tunes.ts';
 import { Guide } from '../teaching/Classroom.tsx';
 import { coaching, pathLesson } from '../teaching/path.ts';
 import { correction } from '../teaching/lesson.ts';
@@ -22,7 +23,8 @@ import { stageOf, studyKey, studyUrl, stageUrl, subjects } from './syllabus.ts';
 import { journey, type Target, type StudyAttempt } from './progress.ts';
 import { names, repair, demonstration, beatLabel } from './patterns.ts';
 import {
-  checkTime,
+  allowance,
+  checkStudy,
   checkNotes,
   keyboardFor,
   specification,
@@ -34,7 +36,12 @@ import './studio.css';
 
 interface Props extends Target {
   visitRef?: RefObject<string | undefined>;
-  daily?: { preview: boolean; leave: (elapsed: number) => void };
+  daily?: {
+    preview: boolean;
+    leave: (elapsed: number) => void;
+    /** The next study of this lesson, while the warm-up has room for it. */
+    more?: Target & { start: (elapsed: number) => void };
+  };
 }
 type Clock = { kind: 'listen' | 'test'; start: number; end: number };
 type Saved = { attempt: StudyAttempt; events: NormalizedEvent[]; origin: number };
@@ -124,21 +131,34 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
         : guided
           ? 'Guided practice'
           : 'Independent';
+  const spare = allowance(study.steps.length).slips;
+  const more =
+    daily?.more &&
+    !review &&
+    !atStart.completed.has(studyKey(daily.more.lesson, daily.more.index))
+      ? daily.more
+      : undefined;
   const next = stage.lessons[stage.lessons.indexOf(lesson) + 1];
+  const here = atStart.stages.find((p) => p.stage === stage)!;
+  const tune = here.optional
+    ? undefined
+    : here.tunes.find((t) => !t.passed && t.tune.lesson === lesson.id)?.tune;
   const nextUrl =
     review && !preview
       ? '#/path'
       : index + 1 < lesson.studies.length
         ? studyUrl(lesson, index + 1)
-        : next
-          ? studyUrl(next, 0)
-          : stageUrl(stage);
+        : tune
+          ? tuneUrl(tune)
+          : next
+            ? studyUrl(next, 0)
+            : stageUrl(stage);
   const nextTitle =
     review && !preview
       ? 'Your learning path'
       : index + 1 < lesson.studies.length
         ? lesson.studies[index + 1]!.title
-        : (next?.title ?? 'Stage project');
+        : (tune?.title ?? next?.title ?? 'Stage project');
   const pending = target.keys.filter((k) => !hand.selected.includes(k));
   const targetNames = names(target.keys, study);
 
@@ -215,7 +235,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
       return;
     }
     const spec = specification(lesson, index, bpm, clock.start, s.settings);
-    report(checkTime(spec, events.current, study), clock.end - clock.start, clock);
+    report(checkStudy(spec, events.current, study), clock.end - clock.start, clock);
   }
   const onEnd = useEffectEvent(end);
   useEffect(() => {
@@ -486,14 +506,25 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
           </p>
           {progressError}
           <div className="study-actions">
-            {daily ? (
-              <button
-                className="primary"
-                disabled={saving}
-                onClick={() => daily.leave(elapsed.current.total)}
-              >
-                Continue daily <Icon name="arrow" />
-              </button>
+            {daily && (result.result === 'pass' || preview) ? (
+              <>
+                {more && !preview && (
+                  <button
+                    className="primary"
+                    disabled={saving || !!failed}
+                    onClick={() => more.start(elapsed.current.total)}
+                  >
+                    Next · {more.lesson.studies[more.index]!.title} <Icon name="arrow" />
+                  </button>
+                )}
+                <button
+                  className={more && !preview ? '' : 'primary'}
+                  disabled={saving}
+                  onClick={() => daily.leave(elapsed.current.total)}
+                >
+                  Continue daily <Icon name="arrow" />
+                </button>
+              </>
             ) : result.result === 'pass' || preview ? (
               <a className="action primary" href={saving || failed ? undefined : nextUrl}>
                 {preview ? 'Preview' : 'Next'} · {nextTitle} <Icon name="arrow" />
@@ -514,8 +545,11 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               </button>
             )}
             {daily && result.result !== 'pass' && !preview && (
-              <button disabled={saving || busy} onClick={nextCheck}>
-                {pace ? 'Play with beat' : 'Try without lights'}
+              <button
+                disabled={saving}
+                onClick={() => daily.leave(elapsed.current.total)}
+              >
+                Continue daily <Icon name="arrow" />
               </button>
             )}
             {preview && result.trouble !== undefined && total > 3 && (
@@ -722,9 +756,13 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
           </div>
           <div className="study-rule">
             {pace
-              ? 'Pass with every change on time at ' +
-                pace +
-                ' bpm.' +
+              ? (spare
+                  ? 'Pass with the right notes in time at ' +
+                    pace +
+                    ' bpm. ' +
+                    (spare === 1 ? 'One slip is' : spare + ' slips are') +
+                    ' fine.'
+                  : 'Pass with every change on time at ' + pace + ' bpm.') +
                 (lesson.kind === 'legato'
                   ? ' Briefly overlap at least half the changes.'
                   : '')

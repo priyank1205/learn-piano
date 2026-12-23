@@ -158,7 +158,17 @@ export function techniquePlan(
       p.days > 1 && p.history.some((a) => comfortable(a) && daysBetween(a.ts, now) === 0)
   );
   const latest = all[0];
-  const review = alreadyReviewed ? undefined : due[0];
+  // One look back, then a step forward while there is something new to learn.
+  const lookedBack =
+    !!latest &&
+    progress.some((p) => !p.done) &&
+    all.some(
+      (a) =>
+        a.technique.lesson === latest.technique.lesson &&
+        comfortable(a) &&
+        dayStart(a.ts) < dayStart(latest.ts)
+    );
+  const review = alreadyReviewed || lookedBack ? undefined : due[0];
   const focus = settings?.focus;
   const pinned =
     focus && focus.since <= now

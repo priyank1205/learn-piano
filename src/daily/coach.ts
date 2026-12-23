@@ -8,6 +8,7 @@ import {
   phraseSpeed,
   type Signal,
 } from '../mastery/engine.ts';
+import { dailyTune, type TunePick } from '../book/today.ts';
 import { examNeed } from '../exam/plan.ts';
 import { dailyRehearsal, type RehearsalLog, type Request } from '../performance/plan.ts';
 import { repertoireTarget } from '../mastery/repertoire.ts';
@@ -44,6 +45,8 @@ export type DailyWork = {
   musicality?: { title: string; id: string };
   technique?: { title: string; id: string; rest: boolean };
   lesson?: LessonPick;
+  /** A tune takes the place of the course lesson. */
+  tune?: TunePick;
   applied?: { point: Point; tracks: Track[] };
   outcome?: Outcome;
   attempts: number;
@@ -56,6 +59,8 @@ export type CoachPlan = DailyPlan & {
   rehearsal?: Request;
   options: LessonPick[];
   pick?: LessonPick;
+  /** Set when a tune leads today. The pick is what would have. */
+  tune?: TunePick;
   place?: Place;
   adaptation?: {
     stage: number;
@@ -149,23 +154,39 @@ export function coachedPlan(
   const tr = theory.progress
     .filter((p) => p.last && !independent(p.last) && daysBetween(p.last.ts, now) <= 14)
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
+  // One look back, then two steps forward. With every review first, the due
+  // list never empties and the next lesson never comes.
+  const forward = (track: Track, finished: boolean) =>
+    !plan.gentle &&
+    !finished &&
+    past
+      .flatMap(({ daily }) => {
+        const work = daily?.coach;
+        return work?.outcome && !work.tune && work.lesson?.track === track
+          ? [work.lesson]
+          : [];
+      })
+      .slice(-2)
+      .some((l) => l.review);
   const r =
     (plan.gentle ? reading.progress.find((p) => p.done) : rr) ??
-    reading.due ??
+    (forward('reading', reading.finished) ? undefined : reading.due) ??
     reading.next;
   const e =
-    (plan.gentle ? ear.progress.find((p) => p.done) : er) ?? ear.review ?? ear.next;
+    (plan.gentle ? ear.progress.find((p) => p.done) : er) ??
+    (forward('ear', ear.finished) ? undefined : ear.review) ??
+    ear.next;
   const t =
     (plan.gentle
       ? theory.progress.find((p) => p.passed)
       : theory.next.pending
         ? theory.next
         : tr) ??
-    theory.review ??
+    (forward('theory', theory.finished) ? undefined : theory.review) ??
     theory.next;
   const i =
     (plan.gentle ? improv.progress.find((p) => p.done) : undefined) ??
-    improv.review ??
+    (forward('improv', improv.finished) ? undefined : improv.review) ??
     improv.next;
   const signals: Partial<Record<Track, Signal | undefined>> = plan.gentle
     ? {}
@@ -294,8 +315,9 @@ export function coachedPlan(
     }));
   // After a successful check, use the same skill once in the piece.
   // An overdue skill, unresolved exercise or two turns in a row win instead.
+  // A tune day in between doesn’t use up the last lesson.
   const previous = past.findLast(
-    (r) => r.daily?.coach?.applied || r.daily?.coach?.outcome
+    ({ daily }) => !daily?.coach?.tune && (daily?.coach?.applied || daily?.coach?.outcome)
   )?.daily?.coach;
   const top = options[0]!;
   const carry = options.find((p) => p.track === previous?.lesson?.track);
@@ -343,6 +365,16 @@ export function coachedPlan(
           target.place.bar === consider.bar
         ? consider
         : undefined;
+  const lead =
+    choice || warm.rest
+      ? undefined
+      : dailyTune(
+          past,
+          now,
+          warm.path,
+          plan.gentle,
+          !!signal || !!rehearsal || target.repair
+        );
   const place = rehearsal
     ? {
         song: rehearsal.selection.song,
@@ -353,10 +385,31 @@ export function coachedPlan(
           rehearsal.selection.part === 'together' ? undefined : rehearsal.selection.part,
       }
     : target.place;
+  // When the stage’s own piece is all that’s left, it leads whenever it can.
+  const pieceOnly =
+    !warm.path.next &&
+    !warm.path.tune &&
+    warm.path.pieces.some((p) => !p.done && p.id === place.song);
+  // A skill has its first lesson before a piece asks for it.
+  const begun = { reading, ear, theory, improv }[pick.track].progress;
+  const met =
+    begun.some((p) => p.attempts.length) ||
+    past.some(({ daily }) => {
+      const work = daily?.coach;
+      return !!work?.outcome && work.lesson?.track === pick.track;
+    });
   const apply =
-    !!rehearsal || (target.apply && !choice && !signal && !pick.review && !beginner);
-  const reason =
-    rehearsal?.kind === 'memory'
+    !lead &&
+    (!!rehearsal ||
+      (met &&
+        (pieceOnly || (target.apply && !pick.review)) &&
+        !choice &&
+        !signal &&
+        !beginner &&
+        !plan.gentle));
+  const reason = lead
+    ? lead.reason
+    : rehearsal?.kind === 'memory'
       ? 'Time to recall this passage without prompts.'
       : rehearsal
         ? 'The same change came up in multiple takes. Connect it twice, slowly.'
@@ -391,6 +444,16 @@ export function coachedPlan(
       label: warm.path.cleared + ' / ' + warm.path.total,
       reason: warm.path.stage.goal,
     },
+    ...(lead
+      ? [
+          {
+            name: 'Tune book',
+            title: lead.title,
+            label: lead.review ? 'Review' : 'Next',
+            reason: lead.reason,
+          },
+        ]
+      : []),
     {
       name: 'Technique',
       title: warm.technique.lesson.title,
@@ -451,8 +514,9 @@ export function coachedPlan(
     ...plan,
     options,
     pick,
+    tune: lead,
     place,
-    rehearsal,
+    rehearsal: lead ? undefined : rehearsal,
     adaptation: {
       stage: warm.stage,
       warm: warm.why,
@@ -470,6 +534,8 @@ export function todayText(plan: CoachPlan) {
   const warm = introduction(plan);
   const pick = plan.pick;
   if (!pick) return warm ?? 'Hear one phrase, play it and give it your own ending.';
+  if (plan.tune)
+    return [warm, 'Then play “' + plan.tune.title + '”.'].filter(Boolean).join(' ');
   if (plan.rehearsal && plan.adaptation)
     return plan.adaptation.work + '. ' + plan.adaptation.why;
   if (plan.adaptation?.apply)
@@ -488,6 +554,11 @@ export function todayText(plan: CoachPlan) {
 
 export const focusSeconds = 120;
 export const longSeconds = [60, 60, 120, 120, 90, 30];
+/** A tune needs a longer turn, so the phrase work around it gets shorter. */
+export const timing = (plan?: Pick<CoachPlan, 'tune'>) =>
+  plan?.tune
+    ? { focus: 240, stages: [60, 60, 75, 75, 60, 30] }
+    : { focus: focusSeconds, stages: longSeconds };
 export const outcomeText: Record<Outcome, string> = {
   practice: 'Practised',
   retry: 'Worth revisiting',

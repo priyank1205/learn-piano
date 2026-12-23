@@ -18,6 +18,7 @@ import {
   nextProbe,
   skills,
   stages,
+  startNew,
   type Finding,
   type FirstRun,
   type FirstSession,
@@ -150,7 +151,7 @@ function Plan({
 }) {
   const s = useProgressStore();
   const now = usePracticeTime();
-  const { focus, pick } = coachedPlan(
+  const { focus, pick, tune } = coachedPlan(
     { ...s.settings, firstSession: { profile: run } },
     s.recentReps,
     s.sessions,
@@ -158,12 +159,18 @@ function Plan({
   );
   const steps = [
     { label: 'Warm-up & review', minutes: 2, skill: 'keys' },
+    tune
+      ? { label: 'A tune · ' + tune.title, skill: 'tune', minutes: 4 }
+      : {
+          label: tracks[pick!.track].name + ' · ' + pick!.title,
+          skill: pick!.track,
+          minutes: 2,
+        },
     {
-      label: tracks[pick!.track].name + ' · ' + pick!.title,
-      skill: pick!.track,
-      minutes: 2,
+      label: skills[focus] + ' · Play, vary & compare',
+      skill: focus,
+      minutes: tune ? 4 : 6,
     },
-    { label: skills[focus] + ' · Play, vary & compare', skill: focus, minutes: 6 },
   ];
   const device = useMidiState();
   const sound = useAudioSession();
@@ -192,7 +199,7 @@ function Plan({
             <span className="plan-symbol">
               <Icon
                 name={
-                  i === 1
+                  i === 1 && !tune
                     ? tracks[pick!.track].icon
                     : block.skill === 'ear'
                       ? 'ear'
@@ -392,6 +399,7 @@ export default function FirstSessionPage({ route }: { route: string }) {
             <Warmup
               preview={run.preview}
               done={(observation) => move({ ...run, observation, stage: 'check' })}
+              isNew={() => move(startNew(run, Date.now()))}
             />
           ) : step === 'check' && probe ? (
             <Challenge

@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useProgressStore } from '../store/index.ts';
-import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useDailyLesson } from '../daily/lesson.ts';
 import { midi } from '../midi.ts';
 import Icon from '../Icon.tsx';
@@ -120,10 +120,7 @@ export default function Reading() {
   const daily = useDailyLesson();
   const { sessions } = useProgressStore();
   const now = usePracticeTime();
-  const plan = useMemo(
-    () => readingPlan(sessions, Math.max(now, sessions.at(-1)?.endTs ?? 0)),
-    [sessions, now]
-  );
+  const plan = useMemo(() => readingPlan(sessions, asOf(now, sessions)), [sessions, now]);
   const visit = useRef<string>(undefined);
   const [seen] = useState(
     () =>

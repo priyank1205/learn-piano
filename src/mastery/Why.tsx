@@ -6,12 +6,14 @@ import './mastery.css';
 export default function Why({ plan }: { plan: CoachPlan }) {
   const a = plan.adaptation;
   if (!a || !plan.pick || !plan.place) return null;
-  const track = plan.rehearsal
-    ? plan.rehearsal.kind === 'memory'
-      ? 'From memory'
-      : 'Practice loop'
-    : tracks[plan.pick.track].name;
-  const focus = a.apply ? 'Repertoire' : track;
+  const track = plan.tune
+    ? 'Tune'
+    : plan.rehearsal
+      ? plan.rehearsal.kind === 'memory'
+        ? 'From memory'
+        : 'Practice loop'
+      : tracks[plan.pick.track].name;
+  const focus = plan.tune ? 'Tune book' : a.apply ? 'Repertoire' : track;
   const order = (name: string) => (name === focus ? -1 : 0);
   return (
     <details className="mastery-why">

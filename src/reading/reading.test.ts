@@ -105,6 +105,15 @@ it('preserves first attempts, separates timing from pitch and checks releases', 
   });
   const late = assess(play().map((e) => ({ ...e, ts: e.ts + 155 })));
   expect(late).toMatchObject({ focus: 'pulse', accuracy: 1, pulse: 0, clear: false });
+  // Right keys, a third of a beat behind. That is a timing problem, and like
+  // any other late note, one is a slip and two are not a pass.
+  const behind = (...on: number[]) =>
+    assess(play().map((e, i) => (on.includes(i) ? { ...e, ts: e.ts + 330 } : e)));
+  expect(behind(2)).toMatchObject({ focus: 'pulse', accuracy: 1, trouble: 1 });
+  expect(behind(2).cue).toContain('330 ms late');
+  expect(behind(2, 6)).toMatchObject({ focus: 'pulse', accuracy: 1, clear: false });
+  const lost = assess(play().map((e, i) => (i === 2 ? { ...e, ts: e.ts + 700 } : e)));
+  expect(lost).toMatchObject({ focus: 'notes', clear: false });
   const miss = assess(play().slice(2));
   expect(miss).toMatchObject({ focus: 'notes', trouble: 0, clear: false });
   const notes = scoreFor('hold');

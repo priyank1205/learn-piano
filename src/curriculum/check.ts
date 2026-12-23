@@ -126,6 +126,51 @@ export function checkTime(
   };
 }
 
+/** Slips a path study forgives. Short studies have to be exact. Longer ones
+ * follow the stage exams: 90% of the notes right and 85% on time. */
+export function allowance(changes: number) {
+  return {
+    notes: changes >= 10 ? Math.floor(changes * 0.1) : 0,
+    slips: changes >= 5 ? Math.max(1, Math.floor(changes * 0.15)) : 0,
+  };
+}
+
+/** The path’s own check. One late note in a long study shouldn’t cost the
+ * whole pass, but it’s still named so it can be worked on. */
+export function checkStudy(
+  spec: DrillInstance,
+  events: NormalizedEvent[],
+  study: Study
+): Feedback {
+  const grade = graderFor(spec.grading.graderId).grade(events, spec);
+  const strict = checkTime(spec, events, study, grade);
+  if (strict.result !== 'retry') return strict;
+  const slips = grade.perEvent.filter((e) => e.status !== 'on-time');
+  const wrong = slips.filter((e) => e.status !== 'early' && e.status !== 'late');
+  const allowed = allowance(study.steps.length);
+  // Joining the notes is the point of a legato study, so it has to be met.
+  const joined = spec.grading.graderId !== 'legato' || grade.correct;
+  if (
+    !slips.length ||
+    !joined ||
+    wrong.length > allowed.notes ||
+    slips.length > allowed.slips
+  )
+    return strict;
+  const bpm = spec.expected.tempoBpm!;
+  const slow = bpm < (study.bpm ?? 0);
+  return {
+    ...strict,
+    result: slow ? 'practice' : 'pass',
+    message:
+      (slow
+        ? 'Good at ' + bpm + ' bpm. Build up to ' + study.bpm + ' bpm to pass. '
+        : 'A pass at ' + bpm + ' bpm. ') +
+      'One to watch: ' +
+      strict.message,
+  };
+}
+
 export function checkNotes(
   study: Study,
   guided: boolean,
