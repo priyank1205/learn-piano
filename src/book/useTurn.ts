@@ -5,7 +5,7 @@ import { previewEvent } from '../ear/check.ts';
 import type { KeyInput } from '../first/Instrument.tsx';
 import { midi, type NormalizedEvent } from '../midi.ts';
 import { notesFeedback, timedFeedback, type Feedback } from '../reading/check.ts';
-import { example, type Score } from '../reading/music.ts';
+import { decorates, example, type Score } from '../reading/music.ts';
 import { useAudition } from '../song/useAudition.ts';
 import { store } from '../store/index.ts';
 
@@ -157,7 +157,12 @@ export function useTurn(
     if (t.last) t.ms += Math.min(10000, Math.max(0, input.ts - t.last));
     t.last = input.ts;
     if (input.down) {
-      const right = target.keys.includes(input.pitch);
+      // Small notes before this one, and a trill still going, are welcome.
+      const before = score.steps[hand.cursor - 1]?.at ?? target.at;
+      const right =
+        target.keys.includes(input.pitch) ||
+        decorates(score, input.pitch, target.at) ||
+        decorates(score, input.pitch, before);
       if (!right) misses.current.add(hand.cursor);
       miss(right ? undefined : input.pitch);
     }

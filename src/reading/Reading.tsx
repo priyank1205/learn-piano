@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { useMemo, useRef, useState } from 'react';
 import { useProgressStore } from '../store/index.ts';
 import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -118,9 +119,13 @@ function Levels({
 
 export default function Reading() {
   const daily = useDailyLesson();
-  const { sessions } = useProgressStore();
+  const { sessions, settings } = useProgressStore();
   const now = usePracticeTime();
-  const plan = useMemo(() => readingPlan(sessions, asOf(now, sessions)), [sessions, now]);
+  const from = entryFor(settings, 'reading');
+  const plan = useMemo(
+    () => readingPlan(sessions, asOf(now, sessions), from),
+    [sessions, now, from]
+  );
   const visit = useRef<string>(undefined);
   const [seen] = useState(
     () =>

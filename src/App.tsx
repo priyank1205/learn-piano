@@ -25,6 +25,7 @@ const Ear = lazy(() => import('./ear/Ear.tsx'));
 const Reading = lazy(() => import('./reading/Reading.tsx'));
 const Path = lazy(() => import('./curriculum/Path.tsx'));
 const Book = lazy(() => import('./book/Book.tsx'));
+const Piece = lazy(() => import('./lesson/Piece.tsx'));
 const Song = lazy(() => import('./song/Song.tsx'));
 const Daily = lazy(() => import('./daily/Daily.tsx'));
 const GraderScreen = lazy(() => import('./Grader.tsx'));
@@ -69,6 +70,8 @@ function useHashRoute() {
     raw,
     query: params,
     minutes: params.get('minutes') === '3' ? (3 as const) : (10 as const),
+    // A longer session is the daily ten minutes, then set pieces.
+    total: Math.min(60, Number(params.get('minutes')) || 0),
     launch: params.has('start'),
     opening: !hash,
     route: ALIASES[raw] ?? raw,
@@ -142,7 +145,7 @@ function Workshop({ route }: { route: string }) {
 }
 
 export default function App() {
-  const { raw, route, query, deck, piece, view, easy, opening, minutes, launch } =
+  const { raw, route, query, deck, piece, view, easy, opening, minutes, total, launch } =
     useHashRoute();
   const s = useProgressStore();
   const first = ['/first', '/fingerprint', '/plan'].includes(route);
@@ -175,7 +178,8 @@ export default function App() {
                 route === '/roadmap' ||
                 route === '/exam' ||
                 route === '/planner' ||
-                route === '/tunes'
+                route === '/tunes' ||
+                route === '/piece'
               ? '/path'
               : route)
     ) ??
@@ -205,8 +209,10 @@ export default function App() {
                         ? 'Stage exams'
                         : route === '/reading'
                           ? 'Sight-reading'
-                          : route === '/tunes'
-                            ? 'Tune book'
+                          : route === '/tunes' || route === '/piece'
+                            ? route === '/tunes'
+                              ? 'Tune book'
+                              : 'Set pieces'
                             : route === '/theory'
                               ? 'Music theory'
                               : route === '/ear'
@@ -222,7 +228,7 @@ export default function App() {
   if (route === '/daily' && s.status === 'ready')
     return (
       <Suspense fallback={<main aria-busy="true" />}>
-        <Daily key={minutes} minutes={minutes} launch={launch} />
+        <Daily key={minutes} minutes={minutes} total={total} launch={launch} />
       </Suspense>
     );
   if (first && s.status === 'ready')
@@ -340,6 +346,14 @@ export default function App() {
                 <Book query={query} />
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t open the tune book. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/piece' ? (
+            <Suspense fallback={<p aria-busy="true">Opening the piece…</p>}>
+              {s.status === 'ready' ? (
+                <Piece query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open your pieces. Reload to try again.</p>
               ) : null}
             </Suspense>
           ) : route === '/path' ? (

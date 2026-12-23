@@ -1,3 +1,4 @@
+import { entryFor, nextFrom } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { Settings, SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -107,7 +108,7 @@ export function musicalityPlan(
   const next =
     retry ??
     (!reviewed ? review : undefined) ??
-    progress.find((p) => !p.last) ??
+    nextFrom(progress, entryFor(settings, 'musicality'), (p) => !p.last) ??
     progress.filter((p) => !p.done).sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
     review ??
     progress.toSorted((a, b) => a.last!.ts - b.last!.ts)[0]!;

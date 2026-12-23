@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useDailyLesson } from '../daily/lesson.ts';
 import { midi } from '../midi.ts';
@@ -15,9 +16,13 @@ const Lab = lazy(() => import('./Lab.tsx'));
 
 function Guided() {
   const daily = useDailyLesson();
-  const { sessions } = useProgressStore();
+  const { sessions, settings } = useProgressStore();
   const now = usePracticeTime();
-  const plan = useMemo(() => earPlan(sessions, asOf(now, sessions)), [sessions, now]);
+  const from = entryFor(settings, 'ear');
+  const plan = useMemo(
+    () => earPlan(sessions, asOf(now, sessions), from),
+    [sessions, now, from]
+  );
   const visitRef = useRef<string>(undefined);
   const [round, setRound] = useState<Round>(() => {
     const { lesson, heard, last } = daily ? plan.progress[daily.pick.index]! : plan.next;

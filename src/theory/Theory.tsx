@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLessonSaving, useDailyLesson } from '../daily/lesson.ts';
 import Icon from '../Icon.tsx';
@@ -314,9 +315,10 @@ function Course({ requested }: { requested: string | null }) {
   const daily = useDailyLesson();
   const state = useProgressStore();
   const now = asOf(usePracticeTime(), state.sessions);
+  const from = entryFor(state.settings, 'theory');
   const plan = useMemo(
-    () => theoryPlan(state.settings.theory, state.sessions, now),
-    [state.settings.theory, state.sessions, now]
+    () => theoryPlan(state.settings.theory, state.sessions, now, from),
+    [state.settings.theory, state.sessions, now, from]
   );
   const [loc, locate] = useState<Location>(() => {
     const p = plan.progress.find((p) => p.topic.id === requested) ?? plan.next;

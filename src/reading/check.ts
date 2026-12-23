@@ -7,7 +7,7 @@ import { withTolerances, type EventGrade } from '../grade/types.ts';
 import type { NormalizedEvent } from '../midi.ts';
 import type { Settings } from '../store/types.ts';
 import type { ReadingEvidence } from './levels.ts';
-import type { Score } from './music.ts';
+import { decorates, type Score } from './music.ts';
 
 export interface Feedback {
   accuracy: number;
@@ -122,11 +122,35 @@ function settle(
   return events.filter((e) => !used.has(e));
 }
 
+/** Take out small notes and trills, which the page asks for but no beat counts.
+ * The written note itself always stays in, the first time it is played. */
+function counted(score: Score, events: NormalizedEvent[], start: number, beat: number) {
+  if (!score.graces.length && !score.ornaments.length) return events;
+  const skipped = new Set<number>();
+  const used = new Set<string>();
+  return events.filter((e) => {
+    if (e.type !== 'on' && e.type !== 'off') return true;
+    if (e.type === 'off') return !skipped.delete(e.pitch);
+    const at = (e.ts - start) / beat;
+    const step = score.steps.find(
+      (s) => s.keys.includes(e.pitch) && Math.abs(s.at - at) * beat < 160
+    );
+    const key = step && step.at + '/' + e.pitch;
+    if (key && !used.has(key)) {
+      used.add(key);
+      return true;
+    }
+    if (!decorates(score, e.pitch, at, 320 / beat)) return true;
+    skipped.add(e.pitch);
+    return false;
+  });
+}
+
 export function timedFeedback(
   score: Score,
   bpm: number,
   start: number,
-  events: NormalizedEvent[],
+  raw: NormalizedEvent[],
   settings: Pick<Settings, 'splitPoint' | 'legatoBandMs'>
 ): Feedback {
   const spec = timedSpecification(
@@ -138,6 +162,7 @@ export function timedFeedback(
     settings
   );
   const beat = 60000 / bpm;
+  const events = counted(score, raw, start, beat);
   const perEvent = settle(gradeSequence(events, spec).perEvent, score, start, beat);
   const hits = perEvent.filter(
     (e) => e.status === 'on-time' || e.status === 'early' || e.status === 'late'

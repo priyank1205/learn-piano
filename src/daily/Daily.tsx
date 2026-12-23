@@ -27,6 +27,10 @@ import { useGradeRunner } from '../grade/runner.ts';
 import { music, variations, seconds, stages, type Minutes } from './music.ts';
 import { DailyFlow, names } from './flow.ts';
 import Recap from './Recap.tsx';
+import { syllabus } from '../curriculum/syllabus.ts';
+import { stageOf, UPPER } from '../lesson/stages.ts';
+import { preferences } from '../planner/plan.ts';
+import { longPlan } from '../lesson/today.ts';
 import '../first/first.css';
 import './daily.css';
 
@@ -48,7 +52,9 @@ function Ribbon({
       2,
       0,
       plan?.tune
-        ? 'Tune'
+        ? plan.tune.section
+          ? 'Set piece'
+          : 'Tune'
         : plan?.rehearsal
           ? plan.rehearsal.kind === 'memory'
             ? 'Memory'
@@ -90,7 +96,11 @@ function Ribbon({
             <span>{label}</span>
             {!flow && (
               <small>
-                {duration % 60 === 0 ? duration / 60 + ' min' : duration + ' sec'}
+                {duration % 60 === 0
+                  ? duration / 60 + ' min'
+                  : duration % 60 === 30 && duration > 120
+                    ? Math.floor(duration / 60) + '½ min'
+                    : duration + ' sec'}
               </small>
             )}
           </li>
@@ -617,27 +627,30 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
 
 function Live({
   minutes,
+  total,
   preview,
   plan,
 }: {
   minutes: Minutes;
+  total: number;
   preview: boolean;
   plan: CoachPlan;
 }) {
-  const [flow] = useState(
-    () =>
-      new DailyFlow(
-        minutes,
-        plan.focus,
-        preview,
-        plan.gentle,
-        plan.alternate,
-        plan.recall,
-        plan.assignment,
-        plan.study,
-        plan
-      )
-  );
+  const [flow] = useState(() => {
+    const flow = new DailyFlow(
+      minutes,
+      plan.focus,
+      preview,
+      plan.gentle,
+      plan.alternate,
+      plan.recall,
+      plan.assignment,
+      plan.study,
+      plan
+    );
+    flow.after = Math.max(0, total - minutes);
+    return flow;
+  });
   const teaching = useRef(false);
   const [guiding, setGuiding] = useState(false);
   const [started, setStarted] = useState(false);
@@ -869,9 +882,11 @@ function Live({
 
 export default function Daily({
   minutes,
+  total: asked = 0,
   launch,
 }: {
   minutes: Minutes;
+  total?: number;
   launch: boolean;
 }) {
   const device = useMidiState();
@@ -879,7 +894,30 @@ export default function Daily({
   const s = useProgressStore();
   const now = usePracticeTime();
   const [choice, pick] = useState<Track>();
-  const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now, minutes, choice);
+  const upper = stageOf(s.settings, s.sessions, now) >= UPPER;
+  // Without a length in the link, the plan’s own applies.
+  const total =
+    upper && minutes === 10
+      ? Math.max(10, asked || preferences(s.settings.planner, UPPER).minutes)
+      : minutes;
+  const long = total > 10;
+  const plan = coachedPlan(
+    s.settings,
+    s.recentReps,
+    s.sessions,
+    now,
+    minutes,
+    choice,
+    long
+  );
+  const pieces = long
+    ? longPlan(
+        s.sessions,
+        now,
+        syllabus[stageOf(s.settings, s.sessions, now)]!.id,
+        total - 10
+      )
+    : [];
   const { focus, gentle, alternate } = plan;
   // Something other than one of the four courses is today’s suggestion.
   const lead = plan.tune || plan.rehearsal;
@@ -895,7 +933,9 @@ export default function Daily({
     return () => cancelAnimationFrame(frame);
   }, [requested, ready, active]);
   if (active)
-    return <Live minutes={minutes} preview={active === 'preview'} plan={plan} />;
+    return (
+      <Live minutes={minutes} total={total} preview={active === 'preview'} plan={plan} />
+    );
   function start(preview = false) {
     setRequested(preview ? 'preview' : 'midi');
     if (preview) void session.startSound();
@@ -922,7 +962,7 @@ export default function Daily({
           <div className="hero-content">
             <div className="date-line">
               <Icon name="moon" />
-              {gentle ? 'Welcome back' : 'Your daily coach'} · {minutes} min
+              {gentle ? 'Welcome back' : 'Your daily coach'} · {total} min
             </div>
             <h1>{(alternate ? variations : music)[focus].title}</h1>
             <p role="status">
@@ -932,6 +972,11 @@ export default function Daily({
                   plan.tune
                     ? 'Then play ' + plan.tune.title + ' and make up a short ending.'
                     : 'Hear one phrase, play it and give it your own ending.',
+                  pieces.length
+                    ? 'After that, ' +
+                      pieces.map((p) => p.pick.title).join(', then ') +
+                      '.'
+                    : '',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -966,13 +1011,31 @@ export default function Daily({
         <section className="daily-outline">
           <div className="section-head">
             <h2>Today’s session</h2>
-            <a
-              className="text-link"
-              href={minutes === 10 ? '#/daily?minutes=3' : '#/daily'}
-            >
-              <Icon name="clock" size={16} />{' '}
-              {minutes === 10 ? 'Short on time? Try 3 min' : 'Switch to 10 min'}
-            </a>
+            {upper ? (
+              <nav className="segmented daily-lengths" aria-label="Session length">
+                {[...new Set([3, 10, 30, 45, 60, total])]
+                  .sort((a, b) => a - b)
+                  .map((n) => (
+                    <a
+                      key={n}
+                      href={'#/daily?minutes=' + n}
+                      className={n === total ? 'active' : ''}
+                      aria-current={n === total ? 'true' : undefined}
+                    >
+                      {n}
+                      <span> min</span>
+                    </a>
+                  ))}
+              </nav>
+            ) : (
+              <a
+                className="text-link"
+                href={minutes === 10 ? '#/daily?minutes=3' : '#/daily'}
+              >
+                <Icon name="clock" size={16} />{' '}
+                {minutes === 10 ? 'Short on time? Try 3 min' : 'Switch to 10 min'}
+              </a>
+            )}
           </div>
           {plan.pick && (
             <div className="coach-pick">
@@ -992,7 +1055,9 @@ export default function Daily({
                 <small>
                   {(plan.tune ?? plan.pick).review ? 'Due for review' : 'Today’s focus'} ·{' '}
                   {plan.tune
-                    ? 'Tune'
+                    ? plan.tune.section
+                      ? 'Set piece'
+                      : 'Tune'
                     : plan.rehearsal
                       ? plan.rehearsal.kind === 'memory'
                         ? 'From memory'
@@ -1053,6 +1118,20 @@ export default function Daily({
             </div>
           )}
           <Ribbon minutes={minutes} plan={plan} />
+          {pieces.length > 0 && (
+            <ol className="daily-pieces" aria-label="Then your pieces">
+              {pieces.map(({ pick, minutes }) => (
+                <li key={pick.id}>
+                  <Icon name="song" size={18} />
+                  <span>
+                    <strong>{pick.title}</strong>
+                    <small>{pick.reason}</small>
+                  </span>
+                  <small>{minutes} min</small>
+                </li>
+              ))}
+            </ol>
+          )}
           <Why plan={plan} />
         </section>
         <details className="coach-more">

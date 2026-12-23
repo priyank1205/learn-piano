@@ -9,8 +9,9 @@ import { store } from '../store/index.ts';
 import type { DailyFlow } from './flow.ts';
 
 const Player = lazy(() => import('../book/Player.tsx'));
+const PieceSpot = lazy(() => import('../lesson/PieceSpot.tsx'));
 
-/** Today’s tune, inside the daily session. */
+/** Today’s tune or set piece, inside the daily session. */
 export default function TuneSpot({
   flow,
   update,
@@ -19,10 +20,10 @@ export default function TuneSpot({
   update: () => void;
 }) {
   const [pick] = useState(() => flow.work.tune!);
-  const tune = tuneById(pick.id)!;
+  const tune = tuneById(pick.id);
   // Where the tune stood when it opened. The player tracks the rest.
   const [progress] = useState(() =>
-    bookPlan(store.sessions, Date.now()).progress.find((p) => p.tune === tune)!
+    bookPlan(store.sessions, Date.now()).progress.find((p) => p.tune === tune)
   );
   const [daily] = useState<DailyTune>(() => ({
     write: practice.saveLesson,
@@ -53,38 +54,53 @@ export default function TuneSpot({
     window.scrollTo(0, 0);
   }
   const over = flow.elapsed >= flow.budget;
+  const { section } = pick;
+  const after = (
+    <button className="primary" disabled={flow.lessonSaving} onClick={leave}>
+      Continue daily <Icon name="arrow" size={16} />
+    </button>
+  );
   return (
     <>
       <div className="coach-bridge">
         <span>
           <Icon name="song" />
-          {pick.review ? 'A tune you know' : 'Today’s tune'} ·{' '}
+          {section ? pick.title : pick.review ? 'A tune you know' : 'Today’s tune'} ·{' '}
           {flow.preview
             ? 'Unsaved preview'
             : over
               ? 'Finish this turn when ready'
-              : 'About 4 min'}
+              : 'About ' + (section ? 5 : 4) + ' min'}
         </span>
         <button disabled={flow.lessonSaving} onClick={leave}>
           {flow.work.outcome || over ? 'Move on' : 'Skip for now'}
           <Icon name="arrow" size={15} />
         </button>
       </div>
-      <Suspense fallback={<p role="status">Opening {tune.title}…</p>}>
-        <div className="reading tune">
-          <Player
-            tune={tune}
-            progress={progress}
+      <Suspense fallback={<p role="status">Opening {pick.title}…</p>}>
+        {section ? (
+          <PieceSpot
+            pick={{ ...pick, section }}
             preview={flow.preview}
             setPreview={() => {}}
             daily={daily}
-            after={
-              <button className="primary" disabled={flow.lessonSaving} onClick={leave}>
-                Continue daily <Icon name="arrow" size={16} />
-              </button>
-            }
+            after={after}
           />
-        </div>
+        ) : (
+          tune &&
+          progress && (
+            <div className="reading tune">
+              <Player
+                tune={tune}
+                progress={progress}
+                preview={flow.preview}
+                setPreview={() => {}}
+                daily={daily}
+                after={after}
+              />
+            </div>
+          )
+        )}
       </Suspense>
     </>
   );

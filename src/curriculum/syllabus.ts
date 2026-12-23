@@ -1,3 +1,4 @@
+import { setPieces } from '../lesson/pieces/index.ts';
 import type { SongId } from '../song/catalog.ts';
 import { arpeggios, crossRhythm, line, scales, type Study } from './patterns.ts';
 
@@ -22,12 +23,16 @@ export interface Lesson {
 export interface Stage {
   id: string;
   level: string;
+  /** What someone who should start here can already do. */
+  fits: string;
   title: string;
   goal: string;
   lessons: Lesson[];
   pieces: SongId[];
   brief: string;
-  // Music that needs another pair of ears. Each entry is a separate review.
+  /** The picture behind the title. The first piece’s, unless one is named. */
+  art?: SongId;
+  // Music that needs another pair of ears. Worth doing, never required.
   projects?: { title: string; task: string; listen: string }[];
 }
 const lesson = (
@@ -45,6 +50,7 @@ export const syllabus: Stage[] = [
   {
     id: 'notes',
     level: 'Beginner',
+    fits: 'New to the piano, or starting over.',
     title: 'First notes',
     goal: 'Find middle C, keep a pulse and play a phrase with three fingers.',
     lessons: [
@@ -99,7 +105,8 @@ export const syllabus: Stage[] = [
   },
   {
     id: 'hands',
-    level: 'Elementary',
+    level: 'Late beginner',
+    fits: 'You can find the notes and play a short tune with each hand.',
     title: 'Both hands',
     goal: 'Read the bass clef, connect five notes and bring both hands in together.',
     lessons: [
@@ -160,7 +167,8 @@ export const syllabus: Stage[] = [
   },
   {
     id: 'shapes',
-    level: 'Late elementary',
+    level: 'Early elementary',
+    fits: 'You play simple tunes with both hands, like Ode to Joy.',
     title: 'Chords and motion',
     goal: 'Build chords, cross the thumb and feel two or three beats at a time.',
     lessons: [
@@ -221,7 +229,8 @@ export const syllabus: Stage[] = [
   },
   {
     id: 'patterns',
-    level: 'Early intermediate',
+    level: 'Elementary',
+    fits: 'You can play the Minuet in G and change between simple chords.',
     title: 'Flow and balance',
     goal: 'Turn a chord into a flowing pattern and keep a steady bass underneath.',
     lessons: [
@@ -280,13 +289,14 @@ export const syllabus: Stage[] = [
         'pr-lh-patterns'
       ),
     ],
-    pieces: ['prelude-in-c'],
+    pieces: ['mutopia-76'],
     brief:
-      'Join the full Bach prelude. Listen for a steady flow through every change of harmony.',
+      'Play the whole Minuet in G minor. Keep the left hand walking evenly under the tune.',
   },
   {
     id: 'independence',
-    level: 'Intermediate',
+    level: 'Late elementary',
+    fits: 'You play short pieces with a moving left hand, like the Minuet in G minor.',
     title: 'Independent hands',
     goal: 'Keep one line moving while the other changes shape, rhythm or direction.',
     lessons: [
@@ -344,13 +354,14 @@ export const syllabus: Stage[] = [
         ]
       ),
     ],
-    pieces: ['gymnopedie'],
+    pieces: ['arabesque'],
     brief:
-      'Play the complete Gymnopédie. Listen for even space between each low note and its chord.',
+      'Play the full Arabesque. Keep the short chords crisp as the running notes switch hands.',
   },
   {
     id: 'fluency',
-    level: 'Upper intermediate',
+    level: 'Early intermediate · Levels 4 and 5',
+    fits: 'You can play Burgmüller’s Arabesque at a steady speed.',
     title: 'Classical fluency',
     goal: 'Keep fast runs even, hear the harmony and bring out two separate melodies.',
     lessons: [
@@ -419,13 +430,15 @@ export const syllabus: Stage[] = [
         'pr-subdivisions'
       ),
     ],
-    pieces: ['arabesque'],
+    pieces: setPieces.fluency.map((p) => p.id),
     brief:
-      'Play the full Arabesque. Keep the short chords crisp as the running notes switch hands.',
+      'Six pieces, taught section by section. Two Baroque, two from the 1800s and two studies.',
+    art: 'gymnopedie',
   },
   {
     id: 'control',
-    level: 'Advanced',
+    level: 'Intermediate · Levels 6 and 7',
+    fits: 'You can play Gymnopédie No. 1 from the full score.',
     title: 'Precision at speed',
     goal: 'Navigate awkward keys, split a beat in two ways and recover cleanly from leaps.',
     lessons: [
@@ -484,9 +497,10 @@ export const syllabus: Stage[] = [
         'pr-lh-patterns'
       ),
     ],
-    pieces: ['sonatina-in-c'],
+    pieces: setPieces.control.map((p) => p.id),
     brief:
-      'Perform the full first movement of the sonatina. Make the return of the opening recognisable.',
+      'Seven pieces, from a sonatina to a two-part invention. Für Elise is here because this is its real level.',
+    art: 'sonatina-in-c',
     projects: [
       {
         title: 'Shape a classical movement',
@@ -498,7 +512,8 @@ export const syllabus: Stage[] = [
   },
   {
     id: 'interpretation',
-    level: 'Advanced performance',
+    level: 'Advanced · Levels 8 and 9',
+    fits: 'You can play all of Für Elise, not only the opening.',
     title: 'Musical direction',
     goal: 'Carry a singing line through changing textures and prepare reliable memory cues.',
     lessons: [
@@ -574,18 +589,19 @@ export const syllabus: Stage[] = [
         ]
       ),
     ],
-    pieces: ['fur-elise', 'prelude-in-e-minor'],
+    pieces: setPieces.interpretation.map((p) => p.id),
     brief:
-      'Perform Für Elise and the E minor prelude. Plan a recovery point for each contrasting section.',
+      'Two Beethoven movements, a Chopin waltz, a Schubert favourite and two studies.',
+    art: 'lantern-lake',
     projects: [
       {
         title: 'Test three memory starts',
-        task: 'Choose three entrances in Für Elise, including the F major episode. Ask someone to call them in a different order. Start each one without a run-up.',
+        task: 'Choose three entrances in the B minor waltz, including the B major middle. Ask someone to call them in a different order. Start each one without a run-up.',
         listen: 'Which entrance needed help? Name the bass note and chord that cue it.',
       },
       {
         title: 'Bring out a singing voice',
-        task: 'Play the Chopin melody alone. On a touch-sensitive instrument, keep its sound above the chords and try two pedal changes with a teacher. On the Casio, compare the timing of the line alone and together.',
+        task: 'Play the melody of the waltz alone. On a touch-sensitive instrument, keep its sound above the chords and try two pedal changes with a teacher. On the Casio, compare the timing of the line alone and together.',
         listen:
           'Which note led the phrase? Record the feedback and the instrument you used.',
       },
@@ -593,9 +609,10 @@ export const syllabus: Stage[] = [
   },
   {
     id: 'virtuoso',
-    level: 'Virtuoso studies',
-    title: 'The recital',
-    goal: 'Build a contrasting programme. Test endurance, recovery, sound and interpretation with a teacher.',
+    level: 'Advanced · Level 10',
+    fits: 'You can play a Chopin waltz or a movement of a Beethoven sonata.',
+    title: 'Ready for a diploma',
+    goal: 'Learn a full Level 10 programme, then take it to a teacher and a real piano. That is where this path ends and diploma study begins.',
     lessons: [
       lesson(
         'double-notes',
@@ -684,9 +701,10 @@ export const syllabus: Stage[] = [
         ]
       ),
     ],
-    pieces: [],
+    pieces: setPieces.virtuoso.map((p) => p.id),
     brief:
-      'Prepare three contrasting works with a teacher. Choose repertoire suited to your instrument. Keep one specific observation after each performance.',
+      'Bach’s first prelude and fugue, Clair de lune and a Scriabin étude. The Royal Conservatory recommends at least two years between this level and its diploma.',
+    art: 'after-hours',
     projects: [
       {
         title: 'Counterpoint',

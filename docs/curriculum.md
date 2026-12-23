@@ -8,19 +8,25 @@ Open [Musicality](musicality.md) for 32 studies in dynamics, phrasing, voicing a
 
 Stages 1 to 5 include short tunes from the [Tune book](tunes.md). Each lesson leads into the tunes that use it.
 
-| Stage | Focus | Musical project |
+| Stage | Focus | Pieces |
 | --- | --- | --- |
 | 1 · Beginner | Middle C, pulse, treble clef, short echoes | First Snow, opening right hand |
-| 2 · Elementary | Five fingers, bass clef, releases, coordination | Ode to Joy, eight bars |
-| 3 · Late elementary | Triads, thumb turns, waltz rhythm, two staves | Minuet in G, eight bars |
-| 4 · Early intermediate | Inversions, arpeggios, subdivisions | Bach, Prelude in C |
-| 5 · Intermediate | Scales together, accompaniment, accidentals | Satie, Gymnopédie No. 1 |
-| 6 · Upper intermediate | Minor scales, voice leading, counterpoint | Burgmüller, Arabesque |
-| 7 · Advanced | Leaps, two octaves, three against two | Clementi, Sonatina in C, first movement and a review |
-| 8 · Advanced performance | Four against three, memory starts, voicing | Beethoven, Für Elise and Chopin, Prelude in E minor with two reviews |
-| 9 · Virtuoso studies | Double notes, all major keys, four voices, concert study | A contrasting recital programme and three reviews |
+| 2 · Late beginner | Five fingers, bass clef, releases, coordination | Ode to Joy, eight bars |
+| 3 · Early elementary | Triads, thumb turns, waltz rhythm, two staves | Minuet in G, eight bars |
+| 4 · Elementary | Inversions, arpeggios, subdivisions | Minuet in G minor |
+| 5 · Late elementary | Scales together, accompaniment, accidentals | Burgmüller, Arabesque |
+| 6 · Early intermediate, Levels 4 and 5 | Minor scales, voice leading, counterpoint | Six [set pieces](set-pieces.md) |
+| 7 · Intermediate, Levels 6 and 7 | Leaps, two octaves, three against two | Seven set pieces |
+| 8 · Advanced, Levels 8 and 9 | Four against three, memory starts, voicing | Six set pieces |
+| 9 · Advanced, Level 10 | Double notes, all major keys, four voices | Four set pieces |
 
-The last stage uses your own scores for a contrapuntal work, a sonata movement and a concert étude. Choose these with a teacher. The [classical library](classical.md) covers the assigned scores in stages 2–8.
+Levels are those of the Royal Conservatory. The path ends at Level 10, ready to start diploma study with a teacher on a real piano.
+
+From stage 6 every piece is [taught section by section](set-pieces.md), with fingering, its hard spots and short exercises. **With a listener** holds the written reviews. They are optional, because the daily session can't ask for them.
+
+## Starting further along
+
+**Where are you now?** (`#/path?choose`) lists the nine stages by what you can already play. Reach it from the first screen of setup, from the first plan or from Home. Sight-reading, ear training, theory, improvisation, musicality and technique then start at a matching lesson, and everything earlier stays open. `src/curriculum/entry.ts` holds the matches.
 
 ## Practice
 
@@ -48,7 +54,7 @@ Use **Adjust today’s plan** on the home screen to see the suggestion or change
 | 90 sec | Return to the original. A clean first take lets you try it from memory with help available. |
 | 30 sec | Compare your takes, replay your variation and read one next step. |
 
-On a tune day, the tune takes the place of the course lesson and gets 4 minutes. Hear and play and Play along take 75 seconds each, and the return takes 1 minute.
+On a tune day, the tune takes the place of the course lesson and gets 4 minutes. Hear and play and Play along take 75 seconds each, and the return takes 1 minute. In stages 6 to 9 a set piece can lead instead, for 5½ minutes. **30, 45 and 60 minutes** add [longer blocks on your pieces](set-pieces.md#in-the-daily-session) after the recap.
 
 These times are guides. Finish your turn without a cutoff. The coach adjusts the remaining time and leaves room for a last take. The 3-minute session keeps the phrase activities and omits the separate course lesson. Both versions allow skips, pauses and an early finish.
 
@@ -56,7 +62,7 @@ A connected session keeps its course evidence, drills and daily takes in one vis
 
 ## Progress and limits
 
-The initial assessment can suggest stages 1–3. It has no evidence about advanced technique. A stage completes when all its studies, tunes, assigned repertoire and any performance reviews are recorded. Reaching the end means you have completed the selected programme. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
+The initial assessment can suggest stages 1–3. It has no evidence about advanced technique, so choose a later stage yourself. A stage completes when all its studies, tunes and pieces are passed. Reaching the end means you have completed the selected programme. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
 
 [Lesson definitions](../src/curriculum/syllabus.ts) use stable lesson IDs and zero-based study positions. Append variations without reordering existing ones. Studies use the shared rehearsal engine and sequence and legato graders. A lesson can reference a skill in [the tree](skill-tree.json) and offer extra drills. Study passes are independent of item mastery, so they never unlock drills or modify spaced-repetition accuracy.
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { beatIndexAt, session, type PulsePlan } from '../audio/index.ts';
 import type { NormalizedEvent } from '../midi.ts';
 import { store } from '../store/index.ts';
-import { noteNameOf } from '../theory.ts';
+import { keyName } from '../theory.ts';
 import Icon from '../Icon.tsx';
 import Instrument, { type KeyInput } from './Instrument.tsx';
 import { skills, type Probe, type Finding, type Level } from './profile.ts';
@@ -208,7 +208,7 @@ function Attempt({
   }
   const feedback = result?.message;
   const finding = result?.matched && (guided || repeated) ? 'Developing' : result?.level;
-  const labels = q.targets.map((keys) => keys.map((n) => noteNameOf(n)).join(' '));
+  const labels = q.targets.map((keys) => keys.map((n) => keyName(n)).join(' '));
   const active = beat < 0 ? beat + 4 : beat;
   const displayGuide =
     (!q.bpm && result && !result.matched) || guided
@@ -377,9 +377,9 @@ function Attempt({
         }
       >
         {selection.length
-          ? selection.map((n) => noteNameOf(n)).join('  ·  ')
+          ? selection.map((n) => keyName(n)).join('  ·  ')
           : last.length
-            ? last.map((n) => noteNameOf(n)).join('  ·  ')
+            ? last.map((n) => keyName(n)).join('  ·  ')
             : undefined}
       </Instrument>
       {!lesson && (

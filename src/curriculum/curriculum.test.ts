@@ -27,6 +27,9 @@ import {
 } from './check.ts';
 import { demonstration, names, repair, type Study } from './patterns.ts';
 import { lessons, stageOf, studyKey, syllabus } from './syllabus.ts';
+import { nextFrom } from './entry.ts';
+import { taughtPiece } from '../lesson/pieces/index.ts';
+import { coachedPlan } from '../daily/coach.ts';
 
 const now = new Date(2026, 10, 10, 10, 30).getTime();
 const zero = 5000;
@@ -218,7 +221,37 @@ it('spaces successful checks by distinct days and keeps a return familiar', () =
   expect(warmupFor(journey({}, rows, now), true)?.index).toBe(0);
   expect(warmupFor(journey({}, [], now), true)).toBeUndefined();
 });
-it('requires real song and reflection milestones through the last stage', () => {
+const wholeTake = (id: string): StudyAttempt => ({
+  key: 'piece/' + id + '/whole',
+  result: 'pass',
+  mode: 'timed',
+  ms: 60000,
+  ts: now,
+  piece: { id, section: 'whole', step: 'beat', accuracy: 1, pulse: 1, good: true },
+});
+it('starts every course near the stage a pianist picked', () => {
+  const at = (start?: string) => {
+    const settings = { ...DEFAULT_SETTINGS, firstRunAt: now, path: { start } };
+    const plan = coachedPlan(settings, [], [], now);
+    return Object.fromEntries(plan.options.map((o) => [o.track, o.index]));
+  };
+  expect(Object.values(at())).toEqual([0, 0, 0, 0]);
+  expect(at('fluency')).toEqual({ reading: 17, ear: 17, theory: 24, improv: 16 });
+  const plan = coachedPlan(
+    { ...DEFAULT_SETTINGS, firstRunAt: now, path: { start: 'fluency' } },
+    [],
+    [],
+    now
+  );
+  expect(plan.focus).not.toBe('keys');
+  // What was skipped comes back once the rest is done, the nearest first.
+  const done = new Set([3, 4, 5]);
+  const next = () => nextFrom([0, 1, 2, 3, 4, 5], 3, (n) => !done.has(n));
+  expect(next()).toBe(2);
+  done.delete(4);
+  expect(next()).toBe(4);
+});
+it('requires every piece through the last stage and never waits for a written review', () => {
   const path: PathSettings = { reflections: {} };
   const rows: SessionRow[] = [];
   for (const [number, stage] of syllabus.entries()) {
@@ -239,6 +272,16 @@ it('requires real song and reflection milestones through the last stage', () => 
     expect(map().active.next).toBeUndefined();
     expect(map().active.tune).toBeUndefined();
     for (const id of stage.pieces) {
+      const set = taughtPiece(id);
+      if (set) {
+        const done = () => map().stages[number]!.pieces.find((p) => p.id === id)!.done;
+        // One clean take isn’t enough, and neither is a full score played in Songs.
+        rows.push(row([wholeTake(id)]), row([], { id, completed: [0, 1, 2], bpm: 60 }));
+        expect(done()).toBe(false);
+        rows.push(row([wholeTake(id)]));
+        expect(done()).toBe(true);
+        continue;
+      }
       const course = number > 2;
       if (course) {
         rows.push(row([], { id, completed: [0, 1, 2], bpm: 60 }));
@@ -264,15 +307,6 @@ it('requires real song and reflection milestones through the last stage', () => 
                 },
         })
       );
-    }
-    for (const p of map().stages[number]!.projects) {
-      expect(map().finished).toBe(false);
-      expect(map().active.number).toBe(number);
-      path.reflections![p.key] = {
-        ts: now,
-        source: 'teacher',
-        text: 'Try another balance.',
-      };
     }
     expect(map().stages[number]!.done).toBe(true);
   }

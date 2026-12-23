@@ -15,7 +15,7 @@ export function fingersAt(score: Score, at: number) {
 }
 
 export function tuneLesson(
-  tune: Tune,
+  tune: Pick<Tune, 'title' | 'idea' | 'tip'>,
   score: Score,
   bpm: number,
   focus?: number

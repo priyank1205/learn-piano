@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { session, useAudioSession } from '../audio/index.ts';
 import { midi, useMidiState } from '../midi.ts';
 import { ChordWatcher } from '../hud/chords.ts';
-import { noteNameOf } from '../theory.ts';
+import { keyName } from '../theory.ts';
 import { store } from '../store/index.ts';
 import Icon from '../Icon.tsx';
 import Instrument, { type KeyInput } from './Instrument.tsx';
@@ -123,6 +123,11 @@ export function Welcome({
                     Try on screen
                   </button>
                 )}
+                {!resume && (
+                  <a className="text-link" href="#/path?choose">
+                    Already play? Choose your stage <Icon name="arrow" size={15} />
+                  </a>
+                )}
               </>
             ) : (
               <>
@@ -156,7 +161,7 @@ export function Welcome({
           <span className="sound-check" aria-live="polite">
             {[0, 1, 2].map((i) => (
               <span key={i} className={notes[i] != null ? 'heard' : ''}>
-                {notes[i] != null ? noteNameOf(notes[i]) : i + 1}
+                {notes[i] != null ? keyName(notes[i]) : i + 1}
               </span>
             ))}
           </span>

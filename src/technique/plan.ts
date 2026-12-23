@@ -1,3 +1,4 @@
+import { nextFrom } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -142,7 +143,8 @@ export type Progress = ReturnType<typeof progressFor>;
 export function techniquePlan(
   rows: readonly SessionRow[],
   now: number,
-  settings?: TechniqueState
+  settings?: TechniqueState,
+  from = 0
 ) {
   const all = attempts(rows, now);
   const progress = lessons.map((l) => progressFor(l, all, now));
@@ -183,7 +185,7 @@ export function techniquePlan(
     pinned ??
     resume ??
     review ??
-    progress.find((p) => !p.done) ??
+    nextFrom(progress, from, (p) => !p.done) ??
     due[0] ??
     progress.toSorted((a, b) => a.last!.ts - b.last!.ts)[0]!;
   const lab = all.find((a) => a.technique.lesson.startsWith('keys.'));

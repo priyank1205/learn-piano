@@ -4,6 +4,7 @@ import { trainingUrl } from '../../performance/plan.ts';
 import type { Performance } from '../../portfolio/capture.ts';
 import { store } from '../../store/index.ts';
 import Icon from '../../Icon.tsx';
+import { isTaught, pieceUrl } from '../../lesson/pieces/index.ts';
 import { piece, shelfUrl, songUrl, type Shelf } from '../catalog.ts';
 import { useScore } from '../editions/useScore.ts';
 import { isEdition } from '../editions/index.ts';
@@ -264,6 +265,12 @@ export default function CoursePage({
           </span>
         )}
       </section>
+      {isTaught(id) && (
+        <a className="song-portfolio text-link" href={pieceUrl(id)}>
+          <Icon name="piano" size={17} /> Learn it section by section, with fingering{' '}
+          <Icon name="arrow" size={15} />
+        </a>
+      )}
       <BarLink
         place={{
           song: id,

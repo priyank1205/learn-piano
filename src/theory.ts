@@ -96,6 +96,9 @@ export function noteNameOf(pitch: number, opts: { sharps?: boolean } = {}): stri
   return table[pitch] ?? `midi${pitch}`;
 }
 
+/** The same name with a printed sharp sign, for reading rather than matching. */
+export const keyName = (pitch: number) => noteNameOf(pitch).replace('#', '♯');
+
 /** MIDI number to pitch class 0..11. Negative pitches never occur, but wrap safely. */
 export function pitchClassOf(pitch: number): number {
   return ((pitch % 12) + 12) % 12;

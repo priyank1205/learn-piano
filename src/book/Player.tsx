@@ -39,7 +39,7 @@ export interface Result extends Played {
   pass: boolean;
 }
 interface TurnProps {
-  tune: Tune;
+  tune: Omit<Tune, 'from' | 'lesson'>;
   page: Page;
   part: Part;
   bar?: number;
@@ -49,9 +49,13 @@ interface TurnProps {
   daily: boolean;
   band: boolean;
   startLit: boolean;
+  /** Written for practice, so its bars aren’t bars of the piece. */
+  exercise?: boolean;
   setPreview: (preview: boolean) => void;
   done: (turn: Played) => Result;
   next: (result: Result) => ReactNode;
+  /** What to call the result, when a passed tune isn’t the point. */
+  say?: (result: Result) => string[];
 }
 
 function verdict(
@@ -74,7 +78,7 @@ function verdict(
   ];
 }
 
-function Turn(props: TurnProps) {
+export function Turn(props: TurnProps) {
   const { tune, page, part, bar, bpm, timed, preview, daily } = props;
   const score = useMemo(() => scoreOf(page, part, bar), [page, part, bar]);
   const band = useMemo(
@@ -96,6 +100,7 @@ function Turn(props: TurnProps) {
     const keys = scoreOf(page).sounds.map((n) => n.pitch);
     return [Math.min(...keys), Math.max(...keys)];
   }, [page]);
+  const first = page.first ?? 1;
   const step = score.steps[turn.cursor]!;
   const waiting = timed && !moving;
   const at = result || waiting || turn.count ? undefined : step.at;
@@ -105,7 +110,7 @@ function Turn(props: TurnProps) {
     show && !turn.taking ? step.keys.filter((k) => !turn.selected.includes(k)) : [];
   const finger = fingersAt(score, step.at);
   const [title, detail] = result
-    ? verdict(result, props)
+    ? (props.say ?? ((r) => verdict(r, props)))(result)
     : turn.busy
       ? ['Preparing the piano…', '']
       : turn.count
@@ -117,7 +122,7 @@ function Turn(props: TurnProps) {
             : timed
               ? [
                   page.meter + ' clicks, then play',
-                  bpm + ' bpm · Full speed is ' + tune.bpm,
+                  bpm + ' bpm' + (bpm < tune.bpm ? ' · Full speed is ' + tune.bpm : ''),
                 ]
               : turn.wrong !== undefined
                 ? ['Not that one', correction(turn.wrong, step.keys, score.study)]
@@ -162,9 +167,16 @@ function Turn(props: TurnProps) {
               {page.key} · {tune.meter}
             </span>
             <span>
-              {bar === undefined
-                ? 'Bar ' + (place + 1) + ' of ' + page.level.bars
-                : 'Bar ' + (bar + 1) + ' on its own'}
+              {bar !== undefined
+                ? 'Bar ' + (bar + first) + ' on its own'
+                : page.first === undefined
+                  ? (props.exercise ? 'Exercise · bar ' : 'Bar ') +
+                    (place + 1) +
+                    ' of ' +
+                    page.level.bars
+                  : place + first
+                    ? 'Bar ' + (place + first)
+                    : 'Pickup'}
             </span>
           </div>
           <Sheet score={score} bar={place} active={at} />

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { Keybed } from '../Piano.tsx';
 import { usePreview, type Bindings } from '../usePreview.ts';
 import { midi, useHeldNotes, type NormalizedEvent } from '../midi.ts';
-import { noteNameOf, detectChordNames } from '../theory.ts';
+import { keyName, detectChordNames } from '../theory.ts';
 import Icon from '../Icon.tsx';
 
 export interface KeyInput {
@@ -62,7 +62,7 @@ export default function Instrument({
         <span className="board-notes">
           {children ??
             (held.length
-              ? [name, ...held.map((n) => noteNameOf(n))].filter(Boolean).join('  ·  ')
+              ? [name, ...held.map((n) => keyName(n))].filter(Boolean).join('  ·  ')
               : preview
                 ? 'Tap a key or type A to K'
                 : 'MIDI connected')}
