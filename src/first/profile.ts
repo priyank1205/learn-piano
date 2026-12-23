@@ -49,6 +49,8 @@ export interface FirstRun {
   /** A simpler follow-up keeps the original attempt, even if this one is skipped. */
   followUp?: Skill;
   measuredAt?: number;
+  /** They told us they are new, so there was nothing to assess. */
+  novice?: boolean;
 }
 export interface FirstSession {
   draft?: FirstRun;
@@ -56,6 +58,19 @@ export interface FirstSession {
 }
 export function freshRun(selected: Goal[] = []): FirstRun {
   return { stage: 'connect', preview: false, goals: selected, answers: {} };
+}
+
+/** A test someone cannot pass is a poor welcome. A new player starts by learning. */
+export function startNew(run: FirstRun, now: number): FirstRun {
+  return {
+    ...run,
+    observation: undefined,
+    answers: { keys: 'Exploring' },
+    followUp: undefined,
+    novice: true,
+    stage: 'lesson',
+    measuredAt: now,
+  };
 }
 
 const independent = (finding?: Finding) => finding === 'Strong' || finding === 'Fluent';
@@ -197,6 +212,7 @@ export function practicePlan(
 }
 
 export function lessonFor(run: FirstRun): Skill {
+  if (run.novice) return 'keys';
   const levels = fingerprint(run);
   if (levels.keys && !independent(levels.keys)) return 'keys';
   if (levels.chords === 'Exploring') return 'chords';

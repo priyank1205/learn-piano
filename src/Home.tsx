@@ -175,7 +175,11 @@ export default function Home() {
               <span>
                 <Icon name="sparkle" />
                 {skills[plan.focus]}
-                {plan.pick ? ' + ' + tracks[plan.pick.track].name : ''}
+                {plan.tune
+                  ? ' + a tune'
+                  : plan.pick
+                    ? ' + ' + tracks[plan.pick.track].name
+                    : ''}
               </span>
             </div>
           )}

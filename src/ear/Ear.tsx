@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useDailyLesson } from '../daily/lesson.ts';
 import { midi } from '../midi.ts';
 import { useProgressStore } from '../store/index.ts';
-import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
 import { earPlan, lessons } from './lessons.ts';
 import { draw, generate } from './music.ts';
 import type { Round } from './useEar.ts';
@@ -17,10 +17,7 @@ function Guided() {
   const daily = useDailyLesson();
   const { sessions } = useProgressStore();
   const now = usePracticeTime();
-  const plan = useMemo(
-    () => earPlan(sessions, Math.max(now, sessions.at(-1)?.endTs ?? 0)),
-    [sessions, now]
-  );
+  const plan = useMemo(() => earPlan(sessions, asOf(now, sessions)), [sessions, now]);
   const visitRef = useRef<string>(undefined);
   const [round, setRound] = useState<Round>(() => {
     const { lesson, heard, last } = daily ? plan.progress[daily.pick.index]! : plan.next;

@@ -1,3 +1,4 @@
+import { tuneById } from '../book/tunes.ts';
 import { journey, stageNumber } from '../curriculum/progress.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
 import { coachedPlan, tracks, type Track } from '../daily/coach.ts';
@@ -142,23 +143,25 @@ const taskName = (row: SessionRow) => {
     names.add(
       a.exam
         ? 'Exam · ' + paperNames[a.exam.paper]
-        : a.technique
-          ? 'Technique'
-          : a.reading
-            ? 'Sight-reading'
-            : a.ear
-              ? 'Ear training'
-              : a.theory
-                ? 'Music theory'
-                : a.improv
-                  ? 'Improvisation'
-                  : a.performance
-                    ? 'Performance'
-                    : a.rehearsal
-                      ? 'Practice loop'
-                      : a.musicality
-                        ? 'Musicality'
-                        : 'Learning path'
+        : a.tune
+          ? (tuneById(a.tune.id)?.title ?? 'Tune book')
+          : a.technique
+            ? 'Technique'
+            : a.reading
+              ? 'Sight-reading'
+              : a.ear
+                ? 'Ear training'
+                : a.theory
+                  ? 'Music theory'
+                  : a.improv
+                    ? 'Improvisation'
+                    : a.performance
+                      ? 'Performance'
+                      : a.rehearsal
+                        ? 'Practice loop'
+                        : a.musicality
+                          ? 'Musicality'
+                          : 'Learning path'
     );
   if (row.song) names.add(piece(row.song.id as SongId).title);
   if (row.reps) names.add('Drills');

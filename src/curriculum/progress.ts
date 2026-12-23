@@ -1,3 +1,5 @@
+import { tuneAttempts, tuneProgress } from '../book/progress.ts';
+import { tunesFor, tuneUrl } from '../book/tunes.ts';
 import { courseProgress, isCourse } from '../song/course/plan.ts';
 import { piece, songUrl, type SongId } from '../song/catalog.ts';
 import { repertoire } from '../song/score.ts';
@@ -30,9 +32,11 @@ export interface StudyAttempt {
   theory?: import('../theory/course.ts').Check;
   ear?: import('../ear/lessons.ts').EarEvidence;
   exam?: import('../exam/plan.ts').ExamEvidence;
+  tune?: import('../book/progress.ts').TuneEvidence;
 }
 export const isPathAttempt = (a: StudyAttempt) =>
   !a.exam &&
+  !a.tune &&
   !a.reading &&
   !a.ear &&
   !a.theory &&
@@ -110,6 +114,12 @@ export function journey(
     reviews.set(attempt.key, days);
   }
 
+  const played = tuneAttempts(rows);
+  // Tunes joined the path later than the studies. Anyone already working in a
+  // later stage keeps their place, and earlier tunes are there for the fun of it.
+  const reached = syllabus.findLastIndex((stage) =>
+    stage.lessons.some((l) => l.studies.some((_, i) => completed.has(studyKey(l, i))))
+  );
   const stages = syllabus.map((stage, number) => {
     const targets = stage.lessons.flatMap((lesson) =>
       lesson.studies.map((_, index) => ({ lesson, index }))
@@ -121,19 +131,38 @@ export function journey(
       const note = settings.path?.reflections?.[key];
       return { ...p, key, note, done: !!note?.text.trim() };
     });
+    const tunes = tunesFor(stage.id).map((tune) => tuneProgress(tune, played, now));
+    const optional = number < reached;
+    const waiting = optional ? [] : tunes.filter((t) => !t.passed);
     const remaining =
       pending.length +
+      waiting.length +
       pieces.filter((p) => !p.done).length +
       projects.filter((p) => !p.done).length;
-    const total = targets.length + pieces.length + projects.length;
+    const total =
+      targets.length + (optional ? 0 : tunes.length) + pieces.length + projects.length;
     const next = pending[0];
+    // A lesson leads into the tunes that use it, then the next lesson.
+    const order = (id: string) => stage.lessons.findIndex((l) => l.id === id);
+    const first = waiting[0];
+    const tune =
+      first && (!next || order(first.tune.lesson) < order(next.lesson.id))
+        ? first
+        : undefined;
     const song = pieces.find((p) => !p.done);
     const project = projects.find((p) => !p.done);
-    const title = next?.lesson.title ?? song?.title ?? project?.title ?? 'Stage complete';
-    const url = next
-      ? studyUrl(next.lesson, next.index)
-      : (song?.url ??
-        stageUrl(stage) + (project ? '&review=' + projects.indexOf(project) : ''));
+    const title =
+      tune?.tune.title ??
+      next?.lesson.title ??
+      song?.title ??
+      project?.title ??
+      'Stage complete';
+    const url = tune
+      ? tuneUrl(tune.tune)
+      : next
+        ? studyUrl(next.lesson, next.index)
+        : (song?.url ??
+          stageUrl(stage) + (project ? '&review=' + projects.indexOf(project) : ''));
     return {
       stage,
       number,
@@ -142,7 +171,11 @@ export function journey(
       pending,
       pieces,
       projects,
+      tunes,
+      optional,
       next,
+      /** Set when a tune comes before the next study. */
+      tune,
       title,
       url,
       cleared: total - remaining,

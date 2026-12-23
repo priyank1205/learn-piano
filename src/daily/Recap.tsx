@@ -1,3 +1,6 @@
+import { journey } from '../curriculum/progress.ts';
+import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { useProgressStore } from '../store/index.ts';
 import { outcomeText, tracks } from './coach.ts';
 import { barUrl } from '../song/skills/progress.ts';
 import { piece } from '../song/catalog.ts';
@@ -8,8 +11,11 @@ import type { DailyFlow } from './flow.ts';
 
 export default function Recap({ flow }: { flow: DailyFlow }) {
   const { first, latest, preview, focus } = flow;
+  const s = useProgressStore();
+  const now = usePracticeTime();
+  const path = journey(s.settings, s.sessions, now).active;
   const pair = first && latest;
-  const { lesson, outcome, variation, read, insight, applied } = flow.work;
+  const { lesson, tune, outcome, variation, read, insight, applied } = flow.work;
   return (
     <section className="daily-recap">
       <div className="date-line">
@@ -40,6 +46,13 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         >
           <Icon name="piano" />
           Technique · {flow.work.technique.title}
+          <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {tune && outcome && (
+        <a className="coach-evidence text-link" href={'#/tunes?tune=' + tune.id}>
+          <Icon name="song" />
+          {tune.title} · {outcome === 'pass' ? 'Tune passed' : outcomeText[outcome]}
           <Icon name="arrow" size={15} />
         </a>
       )}
@@ -87,6 +100,7 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         <span>
           <strong>Next time</strong> {flow.nextTip}
           {!applied &&
+            !flow.work.tune &&
             flow.coach?.place &&
             (outcome === 'pass' || outcome === 'kept') && (
               <a className="text-link" href={barUrl(flow.coach.place)}>
@@ -100,8 +114,8 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         <a className="primary action" href="#/">
           Finish for today <Icon name="check" />
         </a>
-        <a className="action" href="#/roadmap">
-          My roadmap
+        <a className="action" href={path.url}>
+          On your path · {path.title}
         </a>
         {!flow.work.technique?.rest && (
           <a className="action" href="#/play">

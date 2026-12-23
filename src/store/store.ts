@@ -388,23 +388,25 @@ class ProgressStore {
           itemId: attempt.key,
           drillId: attempt.rehearsal
             ? 'piece-' + attempt.rehearsal.kind
-            : attempt.exam
-              ? 'examination'
-              : attempt.musicality
-                ? 'musicality'
-                : attempt.technique
-                  ? 'technique'
-                  : attempt.performance
-                    ? 'portfolio'
-                    : attempt.improv
-                      ? 'improvisation'
-                      : attempt.theory
-                        ? 'music-theory'
-                        : attempt.ear
-                          ? 'ear-training'
-                          : attempt.reading
-                            ? 'sight-reading'
-                            : 'curriculum',
+            : attempt.tune
+              ? 'tune-book'
+              : attempt.exam
+                ? 'examination'
+                : attempt.musicality
+                  ? 'musicality'
+                  : attempt.technique
+                    ? 'technique'
+                    : attempt.performance
+                      ? 'portfolio'
+                      : attempt.improv
+                        ? 'improvisation'
+                        : attempt.theory
+                          ? 'music-theory'
+                          : attempt.ear
+                            ? 'ear-training'
+                            : attempt.reading
+                              ? 'sight-reading'
+                              : 'curriculum',
           from: previous?.events.length ?? 0,
           to: (previous?.events.length ?? 0) + events.length,
           promptReadyAt,

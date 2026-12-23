@@ -235,6 +235,9 @@
   font-size: 16px;
   color: var(--ink);
 }
+.daily-outline .mastery-why {
+  margin-top: 24px;
+}
 .daily-outline small,
 .daily-recap small {
   color: var(--ink-46);

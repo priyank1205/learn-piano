@@ -220,17 +220,35 @@ it('puts recurring trouble or a due recall in the daily focus, respecting overri
     bar: 2,
     step: 1,
   });
-  expect(coachedPlan(settings, [], rows, now).rehearsal).toMatchObject({
+  // A tune and a repair take turns, so neither crowds the other out.
+  expect(coachedPlan(settings, [], rows, now).tune).toBeDefined();
+  const led = row(perf(0));
+  led.studies = [];
+  led.daily = {
+    focus: '',
+    phrases: 1,
+    activeMs: 0,
+    takeaway: '',
+    next: '',
+    coach: {
+      tune: { id: 'mary', title: '', reason: '', review: false },
+      outcome: 'practice',
+      attempts: 1,
+    },
+  };
+  expect(coachedPlan(settings, [], [...rows, led], now).rehearsal).toMatchObject({
     kind: 'repair',
     bar: 2,
   });
-  expect(coachedPlan(settings, [], rows, now, 10, 'ear').rehearsal).toBeUndefined();
+  expect(
+    coachedPlan(settings, [], [...rows, led], now, 10, 'ear').rehearsal
+  ).toBeUndefined();
   expect(coachedPlan(settings, [], rows, now, 3).rehearsal).toBeUndefined();
   expect(
     dailyRehearsal({ ...settings, songGoal: 'first-snow' }, rows, now)
   ).toBeUndefined();
   const due = [row(undefined, { ...turn, ts: now - 2 * DAY_MS })];
-  expect(coachedPlan(settings, [], due, now).rehearsal).toMatchObject({
+  expect(coachedPlan(settings, [], [...due, led], now).rehearsal).toMatchObject({
     kind: 'memory',
     selection: s,
   });

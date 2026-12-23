@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_SETTINGS as calibration, type RepRow } from '../store/types.ts';
 import { decodeMessage } from '../midi.ts';
+import { placement } from '../curriculum/progress.ts';
 import { itemsForNode } from '../drills/registry.ts';
 import { question, checkGroup, checkTimed, timedSpec, previewShape } from './check.ts';
 import {
@@ -11,6 +12,7 @@ import {
   lessonFor,
   nextProbe,
   practicePlan,
+  startNew,
   type FirstRun,
   type Probe,
   type Finding,
@@ -35,6 +37,14 @@ describe('First session paths', () => {
     expect(practicePlan(third)[1]?.skill).toBe('keys');
     expect(answer(second, 'Skipped', 2).answers.keys).toBe('Exploring');
     expect(answer(second, 'Fluent', 2).answers.keys).toBe('Developing');
+  });
+  it('teaches a new player before testing them', () => {
+    for (const preview of [true, false]) {
+      const run = startNew({ ...freshRun(['ear', 'theory']), preview }, 5);
+      expect(run.stage).toBe('lesson');
+      expect(lessonFor(run)).toBe('keys');
+      expect(placement(run)).toBe(0);
+    }
   });
   it('adapts to interest, without letting free play count as a grade', () => {
     const musical: FirstRun = {

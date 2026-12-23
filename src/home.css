@@ -304,10 +304,12 @@ a.focus-row {
     width: 100%;
   }
   .hero-actions {
+    flex-wrap: wrap;
     gap: 10px;
     margin-top: 24px;
   }
   .hero-actions .action {
+    white-space: nowrap;
     padding: 11px 14px;
     min-height: 44px;
     font-size: 14px;

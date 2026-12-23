@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLessonSaving, useDailyLesson } from '../daily/lesson.ts';
 import Icon from '../Icon.tsx';
-import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useProgressStore } from '../store/index.ts';
 import { songUrl } from '../song/catalog.ts';
 import { build, keep, updateTheory, type Work } from './check.ts';
@@ -313,7 +313,7 @@ function Result({
 function Course({ requested }: { requested: string | null }) {
   const daily = useDailyLesson();
   const state = useProgressStore();
-  const now = usePracticeTime();
+  const now = asOf(usePracticeTime(), state.sessions);
   const plan = useMemo(
     () => theoryPlan(state.settings.theory, state.sessions, now),
     [state.settings.theory, state.sessions, now]

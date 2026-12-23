@@ -133,7 +133,8 @@ it('feeds a missed phrase question into tomorrow’s plan without awarding a the
 });
 
 function start(minutes: Minutes = 10) {
-  const p = coachedPlan(settings, [], [], now, minutes);
+  // A chosen focus opens its lesson. Otherwise a tune would lead.
+  const p = coachedPlan(settings, [], [], now, minutes, 'reading');
   const flow = new DailyFlow(
     minutes,
     p.focus,

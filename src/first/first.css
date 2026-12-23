@@ -367,6 +367,7 @@
   margin-left: auto;
   color: var(--ink-60);
   font-size: 14px;
+  white-space: nowrap;
 }
 .plan-symbol {
   color: var(--gold);

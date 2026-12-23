@@ -6,6 +6,8 @@ Choose [Technique](technique.md) alongside the path for 60 guided movement lesso
 
 Open [Musicality](musicality.md) for 32 studies in dynamics, phrasing, voicing and pedalling. Compare two readings, shape one yourself and try it in a score. You can also choose it as your 10-minute warm-up.
 
+Stages 1 to 5 include short tunes from the [Tune book](tunes.md). Each lesson leads into the tunes that use it.
+
 | Stage | Focus | Musical project |
 | --- | --- | --- |
 | 1 · Beginner | Middle C, pulse, treble clef, short echoes | First Snow, opening right hand |
@@ -23,10 +25,10 @@ The last stage uses your own scores for a contrapuntal work, a sonata movement a
 ## Practice
 
 - **Hear it** plays a demonstration. Play one change at a time with lights or work from the staff. Ear studies start with the answer hidden.
-- **Hide lights** starts an independent attempt. Untimed checks require the entire phrase in order without corrections. Timed checks use the count-in, correct pitches and on-time changes at the target tempo. Legato also asks for at least half the transitions in the calibrated overlap band.
+- **Hide lights** starts an independent attempt. Untimed checks require the entire phrase in order without corrections. Timed checks use the count-in, correct pitches and on-time changes at the target tempo. Studies of five or more changes allow a slip or two: up to 15% of changes can slip, and from ten changes up to 10% can be wrong notes. The message still names the one to watch. Shorter studies have to be exact. Legato also asks for at least half the transitions in the calibrated overlap band.
 - After a slip, loop three nearby changes. Return to the study for a complete attempt. Slow attempts and guided repetitions count as practice. After a take you can compare your performance to the example.
 - Connect MIDI to save. On-screen playing is a temporary preview. Saved passes stay earned if a later review needs work. The path recognises plays recorded in Songs, including earlier performances. Reflections are your own notes and include the source of feedback.
-- The ten-minute practice can start with a study or a review. Song assignments have priority. The three-minute practice keeps the short routine. Reviews return after 1, 3, 7, 14 and 30 days of increasing separation, with at most one offered at a time.
+- The ten-minute practice can start with a study or a review. When you pass a short one, the next study in that lesson can follow while the warm-up has room. Song assignments have priority. The three-minute practice keeps the short routine. Reviews return after 1, 3, 7, 14 and 30 days of increasing separation, with at most one offered at a time.
 
 ## Daily coach
 
@@ -46,13 +48,15 @@ Use **Adjust today’s plan** on the home screen to see the suggestion or change
 | 90 sec | Return to the original. A clean first take lets you try it from memory with help available. |
 | 30 sec | Compare your takes, replay your variation and read one next step. |
 
+On a tune day, the tune takes the place of the course lesson and gets 4 minutes. Hear and play and Play along take 75 seconds each, and the return takes 1 minute.
+
 These times are guides. Finish your turn without a cutoff. The coach adjusts the remaining time and leaves room for a last take. The 3-minute session keeps the phrase activities and omits the separate course lesson. Both versions allow skips, pauses and an early finish.
 
 A connected session keeps its course evidence, drills and daily takes in one visit. Each course applies its usual rules for progress. The short pattern question and free variations inform practice without awarding course passes. Daily on-screen previews leave both session history and course progress untouched.
 
 ## Progress and limits
 
-The initial assessment can suggest stages 1–3. It has no evidence about advanced technique. A stage completes when all its studies, assigned repertoire and any performance reviews are recorded. Reaching the end means you have completed the selected programme. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
+The initial assessment can suggest stages 1–3. It has no evidence about advanced technique. A stage completes when all its studies, tunes, assigned repertoire and any performance reviews are recorded. Reaching the end means you have completed the selected programme. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
 
 [Lesson definitions](../src/curriculum/syllabus.ts) use stable lesson IDs and zero-based study positions. Append variations without reordering existing ones. Studies use the shared rehearsal engine and sequence and legato graders. A lesson can reference a skill in [the tree](skill-tree.json) and offer extra drills. Study passes are independent of item mastery, so they never unlock drills or modify spaced-repetition accuracy.
 

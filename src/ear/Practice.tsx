@@ -69,6 +69,8 @@ function Recap({
   const progress = plan.progress[index]!;
   const passed = attempt.result === 'pass';
   const clear = passed && progress.done;
+  // In a daily session, a passed sound leads straight into the next one.
+  const onward = passed && !progress.done;
   const full = exercise.part === 'full' && exercise.bar === undefined;
   const move =
     clear ||
@@ -192,12 +194,23 @@ function Recap({
       )}
       {daily ? (
         <div className="read-buttons">
-          <button disabled={saving} className="primary" onClick={daily.leave}>
-            Continue daily <Icon name="arrow" />
+          {onward && (
+            <button disabled={saving} className="primary" onClick={() => choose(index)}>
+              Hear another <Icon name="arrow" />
+            </button>
+          )}
+          <button
+            disabled={saving}
+            className={onward ? '' : 'primary'}
+            onClick={daily.leave}
+          >
+            Continue daily {!onward && <Icon name="arrow" />}
           </button>
-          <button disabled={saving} onClick={() => choose(index)}>
-            New challenge
-          </button>
+          {!onward && (
+            <button disabled={saving} onClick={() => choose(index)}>
+              New challenge
+            </button>
+          )}
           {practice && (
             <button disabled={saving} onClick={retry}>
               Try it slowly

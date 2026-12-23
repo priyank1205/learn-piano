@@ -4,6 +4,8 @@ import { improvPlan } from '../improv/path.ts';
 import { theoryPlan } from '../theory/course.ts';
 import { earPlan } from '../ear/lessons.ts';
 import { readingPlan } from '../reading/levels.ts';
+import { bookPlan } from '../book/progress.ts';
+import { tunes } from '../book/tunes.ts';
 import Icon from '../Icon.tsx';
 import { useProgressStore } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -13,6 +15,12 @@ export default function PathLink() {
   const s = useProgressStore();
   const now = usePracticeTime();
   const { active, finished } = journey(s.settings, s.sessions, now);
+  const book = bookPlan(s.sessions, now);
+  const tune =
+    active.tunes.find((t) => !t.passed) ??
+    book.due[0] ??
+    book.progress.find((t) => !t.passed) ??
+    book.progress[0]!;
   const reading = readingPlan(s.sessions, now);
   const theory = theoryPlan(s.settings.theory, s.sessions, now);
   const improv = improvPlan(s.settings.improv, s.sessions, now);
@@ -32,6 +40,16 @@ export default function PathLink() {
         </span>
         <span className="curriculum-link-meter">
           {active.cleared} / {active.total}
+        </span>
+        <Icon name="arrow" size={18} />
+      </a>
+      <a className="curriculum-link" href="#/tunes">
+        <Icon name="song" size={23} />
+        <span>
+          <small>
+            Tune book · {book.passed} / {tunes.length}
+          </small>
+          <strong>{tune.tune.title}</strong>
         </span>
         <Icon name="arrow" size={18} />
       </a>

@@ -13,14 +13,9 @@ import { finale, songKeys } from '../song/score.ts';
 import { piece } from '../song/catalog.ts';
 import Instrument from '../first/Instrument.tsx';
 import { skills } from '../first/profile.ts';
-import {
-  coachedPlan,
-  tracks,
-  longSeconds,
-  focusSeconds,
-  type CoachPlan,
-  type Track,
-} from './coach.ts';
+import { coachedPlan, tracks, timing, type CoachPlan, type Track } from './coach.ts';
+import { studyKey } from '../curriculum/syllabus.ts';
+import TuneSpot from './TuneSpot.tsx';
 import Spotlight from './Spotlight.tsx';
 import Staff from '../curriculum/Staff.tsx';
 import { audio, session, useAudioSession, beatIndexAt } from '../audio/index.ts';
@@ -46,18 +41,21 @@ function Ribbon({
 }) {
   const pick = plan?.pick;
   const labels = ['Warm-up', 'Review', 'Learn', 'Play & vary', 'Recall', 'Recap'];
-  const lengths = [...(pick ? longSeconds : seconds[minutes])];
+  const long = timing(plan);
+  const lengths = [...(pick ? long.stages : seconds[minutes])];
   if (pick) {
     labels.splice(
       2,
       0,
-      plan?.rehearsal
-        ? plan.rehearsal.kind === 'memory'
-          ? 'Memory'
-          : 'Practice loop'
-        : tracks[pick.track].name
+      plan?.tune
+        ? 'Tune'
+        : plan?.rehearsal
+          ? plan.rehearsal.kind === 'memory'
+            ? 'Memory'
+            : 'Practice loop'
+          : tracks[pick.track].name
     );
-    lengths.splice(2, 0, focusSeconds);
+    lengths.splice(2, 0, long.focus);
   }
   const at = flow
     ? flow.inLesson
@@ -416,7 +414,11 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
     <>
       <Ribbon minutes={flow.minutes} flow={flow} />
       {flow.inLesson ? (
-        <Spotlight flow={flow} update={update} />
+        flow.work.tune ? (
+          <TuneSpot flow={flow} update={update} />
+        ) : (
+          <Spotlight flow={flow} update={update} />
+        )
       ) : flow.paused ? (
         <section className="daily-stage daily-paused">
           <div className="date-line">
@@ -789,9 +791,17 @@ function Live({
         <main>
           <Classroom daily>
             <Studio
+              key={studyKey(flow.study.lesson, flow.study.index)}
               {...flow.study}
               daily={{
                 preview,
+                more: flow.following && {
+                  ...flow.following,
+                  start: (ms) => {
+                    flow.nextStudy(ms);
+                    update();
+                  },
+                },
                 leave: (ms) => {
                   flow.continueAfterStudy(performance.now(), ms);
                   update();
@@ -871,6 +881,8 @@ export default function Daily({
   const [choice, pick] = useState<Track>();
   const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now, minutes, choice);
   const { focus, gentle, alternate } = plan;
+  // Something other than one of the four courses is today’s suggestion.
+  const lead = plan.tune || plan.rehearsal;
   const [requested, setRequested] = useState<'preview' | 'midi' | null>(
     launch ? 'midi' : null
   );
@@ -917,7 +929,9 @@ export default function Daily({
               {message ??
                 [
                   introduction(plan),
-                  'Hear one phrase, play it and give it your own ending.',
+                  plan.tune
+                    ? 'Then play ' + plan.tune.title + ' and make up a short ending.'
+                    : 'Hear one phrase, play it and give it your own ending.',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -964,26 +978,37 @@ export default function Daily({
             <div className="coach-pick">
               <div className="coach-mark">
                 <Icon
-                  name={plan.rehearsal ? 'piano' : tracks[plan.pick.track].icon}
+                  name={
+                    plan.tune
+                      ? 'song'
+                      : plan.rehearsal
+                        ? 'piano'
+                        : tracks[plan.pick.track].icon
+                  }
                   size={24}
                 />
               </div>
               <div>
                 <small>
-                  {plan.pick.review ? 'Due for review' : 'Today’s focus'} ·{' '}
-                  {plan.rehearsal
-                    ? plan.rehearsal.kind === 'memory'
-                      ? 'From memory'
-                      : 'Practice loop'
-                    : tracks[plan.pick.track].name}
+                  {(plan.tune ?? plan.pick).review ? 'Due for review' : 'Today’s focus'} ·{' '}
+                  {plan.tune
+                    ? 'Tune'
+                    : plan.rehearsal
+                      ? plan.rehearsal.kind === 'memory'
+                        ? 'From memory'
+                        : 'Practice loop'
+                      : tracks[plan.pick.track].name}
                 </small>
-                <h3>{plan.adaptation?.apply ? plan.adaptation.work : plan.pick.title}</h3>
+                <h3>
+                  {plan.tune?.title ??
+                    (plan.adaptation?.apply ? plan.adaptation.work : plan.pick.title)}
+                </h3>
                 <p>
                   {choice
                     ? 'Your choice for this session.'
                     : (plan.adaptation?.why ?? plan.pick.reason)}
                 </p>
-                {plan.place && !plan.adaptation?.apply && (
+                {plan.place && !plan.tune && !plan.adaptation?.apply && (
                   <small>
                     Try it in {piece(plan.place.song).title} · Bar {plan.place.bar}
                   </small>
@@ -1006,7 +1031,7 @@ export default function Daily({
                   {plan.options.map((p) => (
                     <button
                       key={p.track}
-                      aria-pressed={!plan.rehearsal && p.track === plan.pick?.track}
+                      aria-pressed={!lead && p.track === plan.pick?.track}
                       onClick={(e) => {
                         pick(p.track);
                         e.currentTarget.closest('details')?.removeAttribute('open');
@@ -1015,14 +1040,12 @@ export default function Daily({
                       <Icon name={tracks[p.track].icon} />
                       <span>
                         {tracks[p.track].name}
-                        {!choice && !plan.rehearsal && p.track === plan.pick?.track
+                        {!choice && !lead && p.track === plan.pick?.track
                           ? ' · Suggested'
                           : ''}
                         <small>{p.title}</small>
                       </span>
-                      {!plan.rehearsal && p.track === plan.pick?.track && (
-                        <Icon name="check" />
-                      )}
+                      {!lead && p.track === plan.pick?.track && <Icon name="check" />}
                     </button>
                   ))}
                 </div>

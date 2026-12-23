@@ -112,6 +112,8 @@ function Recap({
   const { trouble, clear } = feedback;
   const progress = plan.progress[index]!;
   const cleared = pass && progress.done;
+  // In a daily session, a passed page leads straight into the next one.
+  const onward = pass && !progress.done;
   const reviewComplete = cleared && plan.next.index !== index + 1 && !plan.finished;
   const canAdvance = cleared || (preview && fresh && clear);
   const slow = timed && bpm < level.bpm;
@@ -200,12 +202,27 @@ function Recap({
       )}
       {daily ? (
         <div className="read-buttons">
-          <button className="primary" disabled={saving} onClick={daily.leave}>
-            Continue daily <Icon name="arrow" />
+          {onward && (
+            <button
+              className="primary"
+              disabled={saving}
+              onClick={() => choose(index, true, nextSpeed)}
+            >
+              Read another <Icon name="arrow" />
+            </button>
+          )}
+          <button
+            className={onward ? '' : 'primary'}
+            disabled={saving}
+            onClick={daily.leave}
+          >
+            Continue daily {!onward && <Icon name="arrow" />}
           </button>
-          <button disabled={saving} onClick={() => choose(index, true, nextSpeed)}>
-            New score
-          </button>
+          {!onward && (
+            <button disabled={saving} onClick={() => choose(index, true, nextSpeed)}>
+              New score
+            </button>
+          )}
           {bar !== undefined && !silent && (
             <button
               disabled={saving}

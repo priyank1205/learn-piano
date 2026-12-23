@@ -3,7 +3,7 @@ import { names } from '../curriculum/patterns.ts';
 import { gradeSequence } from '../grade/sequence.ts';
 import { tendency, tendencyCue } from '../grade/tendency.ts';
 import { pairNotes } from '../grade/legato.ts';
-import { withTolerances } from '../grade/types.ts';
+import { withTolerances, type EventGrade } from '../grade/types.ts';
 import type { NormalizedEvent } from '../midi.ts';
 import type { Settings } from '../store/types.ts';
 import type { ReadingEvidence } from './levels.ts';
@@ -60,6 +60,68 @@ export function notesFeedback(score: Score, misses: Set<number>): Feedback {
   };
 }
 
+/** Part of a chord is a different problem from a wrong note. Either the rest
+ * came a moment later, or it never came. */
+function partial(slip: EventGrade, perEvent: readonly EventGrade[], score: Score) {
+  const rest = slip.expected.filter((p) => !slip.played.includes(p));
+  if (!slip.played.length || !slip.played.every((p) => slip.expected.includes(p))) return;
+  const later = perEvent.some(
+    (e) =>
+      e.status === 'extra' &&
+      e.onsetTs !== null &&
+      Math.abs(e.onsetTs - slip.onsetTs!) < 300 &&
+      rest.every((p) => e.played.includes(p))
+  );
+  return later
+    ? names(slip.expected, score.study) +
+        ' came one after the other. Drop them at the same moment.'
+    : names(rest, score.study) +
+        ' was missing. Play it together with ' +
+        names(slip.played, score.study) +
+        '.';
+}
+
+/** The grader calls a note outside its window missing, and the late key an
+ * extra. To a beginner at a slow tempo that reads as a wrong note. When the
+ * right keys came less than halfway to the next note, say they were late. */
+function settle(
+  perEvent: readonly EventGrade[],
+  score: Score,
+  start: number,
+  beat: number
+) {
+  const spare = perEvent.filter((e) => e.status === 'extra' && e.onsetTs !== null);
+  const used = new Set<EventGrade>();
+  const events = perEvent.map((e): EventGrade => {
+    if (e.status !== 'missing') return e;
+    const { at } = score.steps[e.index]!;
+    const room = (n: number) => {
+      const step = score.steps[e.index + n];
+      return (Math.min(1, step ? Math.abs(step.at - at) : 1) / 2) * beat;
+    };
+    const error = (x: EventGrade) => x.onsetTs! - (start + at * beat);
+    const found = spare.find(
+      (x) =>
+        !used.has(x) &&
+        x.played.length === e.expected.length &&
+        e.expected.every((p) => x.played.includes(p)) &&
+        error(x) < room(1) &&
+        error(x) > -room(-1)
+    );
+    if (!found) return e;
+    used.add(found);
+    const timingErrorMs = error(found);
+    return {
+      ...found,
+      index: e.index,
+      expected: e.expected,
+      status: timingErrorMs < 0 ? 'early' : 'late',
+      timingErrorMs,
+    };
+  });
+  return events.filter((e) => !used.has(e));
+}
+
 export function timedFeedback(
   score: Score,
   bpm: number,
@@ -75,7 +137,8 @@ export function timedFeedback(
     start,
     settings
   );
-  const { perEvent } = gradeSequence(events, spec);
+  const beat = 60000 / bpm;
+  const perEvent = settle(gradeSequence(events, spec).perEvent, score, start, beat);
   const hits = perEvent.filter(
     (e) => e.status === 'on-time' || e.status === 'early' || e.status === 'late'
   );
@@ -88,7 +151,6 @@ export function timedFeedback(
     errors.find(
       (e) => accuracy < 0.9 && ['wrong', 'missing', 'extra'].includes(e.status)
     ) ?? errors[0];
-  const beat = 60000 / bpm;
   const at = (ts: number) => (ts - start) / beat;
   const tolerances = withTolerances(spec.grading.tolerances);
   // Check the written long values and the silence before the next attack
@@ -144,11 +206,16 @@ export function timedFeedback(
       ' ms ' +
       slip.status +
       '. ' +
-      (habit ? tendencyCue(habit) : 'Count the subdivisions aloud.')
+      (habit
+        ? tendencyCue(habit)
+        : score.steps.every((s) => Number.isInteger(s.at))
+          ? 'Count the beats aloud as you play.'
+          : 'Count “one and two and” aloud as you play.')
     : slip.status === 'extra'
       ? 'An extra ' + playedNames + ' sounded. Keep going without going back.'
       : slip.status === 'missing'
         ? 'Look ahead to ' + expected + ' before the beat.'
-        : 'You played ' + playedNames + '. Look for ' + expected + ' here.';
+        : (partial(slip, perEvent, score) ??
+          'You played ' + playedNames + '. Look for ' + expected + ' here.');
   return { accuracy, pulse, focus: timing ? 'pulse' : 'notes', trouble, clear, cue };
 }

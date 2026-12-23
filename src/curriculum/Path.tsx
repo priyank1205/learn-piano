@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { TuneRow } from '../book/Book.tsx';
 import Icon from '../Icon.tsx';
 import { store, useProgressStore } from '../store/index.ts';
 import { artwork } from '../song/catalog.ts';
@@ -107,7 +108,7 @@ function LessonRow({
     map.completed.has(studyKey(lesson, i))
   ).length;
   const done = count === lesson.studies.length;
-  const focused = stage.next?.lesson === lesson;
+  const focused = !stage.tune && stage.next?.lesson === lesson;
   const index = studyAt(stage, lesson);
   return (
     <div className="path-lesson" data-next={focused} data-done={done}>
@@ -190,7 +191,7 @@ function Overview({
   selected: StageProgress;
   review?: number;
 }) {
-  const { stage, number, next, done, cleared, total } = selected;
+  const { stage, number, next, tune, done, cleared, total } = selected;
   const current = map.active === selected;
   const [error, fail] = useState(false);
   const [busy, save] = useState(false);
@@ -223,8 +224,8 @@ function Overview({
     : selected.title;
   const cta = done
     ? title
-    : next
-      ? (previous ? 'Resume' : 'Start') + ' · ' + title
+    : next || tune
+      ? ((tune ? tune.attempts.length : previous) ? 'Resume' : 'Start') + ' · ' + title
       : title;
   const isProject = review !== undefined && selected.projects[review];
   return (
@@ -263,9 +264,9 @@ function Overview({
                   : 'Start at the beginning or pick a stage.'}
             </strong>
             <p>
-              Play a study with guides, then pass its check on MIDI. Complete the stage’s
-              music and reflections to move on. Your next study and reviews appear in
-              daily warm-ups.
+              Play a study with guides, then pass its check on MIDI. Each lesson leads
+              into a tune or two. Complete the stage’s music and reflections to move on.
+              Your next study and reviews appear in daily warm-ups.
             </p>
             <p>
               Browse any stage. Changing your starting point keeps every saved take. Your
@@ -357,6 +358,28 @@ function Overview({
               <LessonRow key={lesson.id} lesson={lesson} stage={selected} map={map} />
             ))}
           </section>
+          {selected.tunes.length > 0 && (
+            <section className="path-box path-tunes">
+              <div className="section-head">
+                <h2>Tunes</h2>
+                <a className="text-link" href="#/tunes">
+                  Tune book <Icon name="arrow" size={15} />
+                </a>
+              </div>
+              <p>
+                {selected.optional
+                  ? 'You’re past this stage. Play these for fun or for practice.'
+                  : 'Each one puts a lesson to use. Learn them in order or pick a favourite.'}
+              </p>
+              {selected.tunes.map((t) => (
+                <TuneRow
+                  key={t.tune.id}
+                  progress={t}
+                  next={t === (tune ?? selected.tunes.find((p) => !p.passed))}
+                />
+              ))}
+            </section>
+          )}
           <section className="path-box">
             <div className="section-head">
               <h2>{stage.pieces.length ? 'Play it in music' : 'Recital portfolio'}</h2>
