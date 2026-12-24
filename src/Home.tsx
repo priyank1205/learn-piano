@@ -1,4 +1,4 @@
-import { preferences } from './planner/plan.ts';
+import { freeDay, preferences } from './planner/plan.ts';
 import { pickedStage } from './curriculum/entry.ts';
 import { usePracticeTime } from './journey/usePracticeTime.ts';
 import { useState } from 'react';
@@ -174,7 +174,11 @@ export default function Home() {
           s.pieces
         )
       : [];
+  const free =
+    freeDay(s.settings.planner, now) &&
+    !s.sessions.some((r) => counts(r) && dayStart(r.startTs) === dayStart(now));
   const welcome =
+    (free ? 'A free day in your plan. Play if you feel like it. ' : '') +
     todayText(plan) +
     (later.length
       ? ' After that, ' + later.map((p) => p.pick.title).join(', then ') + '.'

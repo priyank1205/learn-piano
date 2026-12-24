@@ -1,6 +1,6 @@
 # Stage exams and teacher reviews
 
-Lessons check material you have practised. An exam checks whether the skill travels. Open `#/exam` from the roadmap, Home or your plan.
+Lessons check material you have practised. An exam checks whether the skill travels. Open `#/exam` from the roadmap, Home or your plan. It opens on the last stage you finished. If you joined the path at a later stage, it starts with that one and never sends you back to a stage you skipped.
 
 ## Four papers
 

@@ -70,6 +70,11 @@ export function preferences(state: PlannerState | undefined, stage = 0) {
   };
 }
 export type Preferences = ReturnType<typeof preferences>;
+/** Whether today was left free on purpose. The usual days are only a guess, so
+ * nobody is told to rest on a day they never chose. */
+export const freeDay = (state: PlannerState | undefined, now: number) =>
+  !!state?.days?.length &&
+  !preferences(state).days.includes((new Date(now).getDay() + 6) % 7);
 
 /** Local calendar arithmetic, so a clock change never moves a day. */
 const addDays = (ts: number, n: number) => {
@@ -195,7 +200,7 @@ export function weekPlan(input: Inputs) {
     entryFor(settings, 'technique')
   );
   const path = pathAt(input, now);
-  const exam = examPlan(rows, now, path.active.number);
+  const exam = examPlan(rows, now, path.active.number, path.start);
   const review = reviewFocus(settings.exam?.reviews, now);
   const gentle = nextReturnMode(rows, now) !== 'normal';
   const order = coach.options.map((o) => o.track);
@@ -272,8 +277,8 @@ export function weekPlan(input: Inputs) {
       extras: [],
     };
     if (played.length) return { ...base, state: 'played' };
-    if (ts < today || !want.days.includes(i))
-      return { ...base, state: ts === today ? 'today' : 'free' };
+    const free = ts === today ? freeDay(settings.planner, now) : !want.days.includes(i);
+    if (ts < today || free) return { ...base, state: ts === today ? 'today' : 'free' };
     const n = turn++;
     // The chosen emphasis takes every other day. The rest keep rotating, which
     // is what the daily coach does with them too.
@@ -434,7 +439,7 @@ export function monthPlan(input: Inputs) {
       ...goal,
     });
   }
-  const exam = examPlan(rows, now, active.number).current;
+  const exam = examPlan(rows, now, active.number, path.start).current;
   if (exam.number < active.number || exam.count > 0)
     goals.push({
       title: 'Stage ' + (exam.number + 1) + ' exam',

@@ -203,6 +203,19 @@ it('needs all four papers within two weeks, then a later second set', () => {
   expect(status([...first, ...later], 14).level).toBe('confirmed');
 });
 
+it('never sends someone back to a stage they skipped', () => {
+  const offer = (active: number, start: number, rows: SessionRow[] = []) =>
+    examPlan(rows, NOON + DAY_MS, active, start).current.number;
+  // Joined at stage 6 a moment ago, so there is nothing taught to check yet.
+  expect(offer(5, 5)).toBe(5);
+  // Once stage 6 is behind them, that is the one to check.
+  expect(offer(6, 5)).toBe(5);
+  // From the beginning, it is still the stage just finished.
+  expect(offer(5, 0)).toBe(4);
+  // Papers already begun come first, wherever they are.
+  expect(offer(5, 5, [sat('technique', 0)])).toBe(1);
+});
+
 it('opens a missed paper again the next day and reports it to the planner', () => {
   const rows = [sat('reading', 0, false)];
   const paper = (now: number) =>

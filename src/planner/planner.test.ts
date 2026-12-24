@@ -3,7 +3,7 @@ import { coachedPlan } from '../daily/coach.ts';
 import { syllabus, studyKey } from '../curriculum/syllabus.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
 import { DAY_MS, type SessionRow, type Settings } from '../store/index.ts';
-import { monthPlan, pace, preferences, weekPlan, yearPlan } from './plan.ts';
+import { freeDay, monthPlan, pace, preferences, weekPlan, yearPlan } from './plan.ts';
 
 // A Wednesday.
 const NOW = new Date(2026, 5, 10, 18).getTime();
@@ -69,6 +69,19 @@ it('plans only chosen days and never marks a quiet one', () => {
   expect(JSON.stringify(week)).not.toMatch(
     /\b(miss|missed|behind|overdue|owe|owed|late)\b/i
   );
+});
+
+it('only calls today free when the pianist left it out', () => {
+  const today = (days?: number[]) =>
+    weekPlan(input([], days && { planner: { days } })).days[2]!;
+  // The usual days leave Wednesday out, but nobody chose them.
+  expect(freeDay(undefined, NOW)).toBe(false);
+  expect(freeDay({ minutes: 20 }, NOW)).toBe(false);
+  expect(today().focus).toBeDefined();
+  expect(freeDay({ days: [0, 1] }, NOW)).toBe(true);
+  expect(today([0, 1]).focus).toBeUndefined();
+  expect(freeDay({ days: [2] }, NOW)).toBe(false);
+  expect(today([2]).focus).toBeDefined();
 });
 
 it('starts today with the coach’s own pick and rotates the rest', () => {

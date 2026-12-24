@@ -14,6 +14,20 @@ from statistics import mean
 
 DEST = Path(__file__).resolve().parents[1] / "src/song/editions"
 
+# Wrong notes in a MIDI file, checked against the engraved source on the same
+# page. {id: {(bar, tick, wrong pitch): right pitch}}, lower staff negative.
+FIXES = {
+    # Clair de lune. The bass climbs A flat, A, B flat, C, D flat.
+    1778: {(22, 0, -32): -36, (22, 0, -44): -48},
+}
+
+
+def correct(bars, fixes):
+    for (bar, at, wrong), right in fixes.items():
+        row = bars[bar - 1]
+        i = next(i for i, note in enumerate(row) if (note[0], note[2]) == (at, wrong))
+        row[i] = (at, row[i][1], right)
+
 
 def midi(data):
     # Standard MIDI files exported by LilyPond. Only track timing, meter
@@ -177,6 +191,7 @@ def build(directory, records):
     for record in records:
         path = directory / str(record["id"])
         meter, tempo, bars = score((path if path.exists() else path.with_suffix(".mid")).read_bytes())
+        correct(bars, FIXES.get(record["id"], {}))
         record.update(meter=meter, tempo=tempo, bars=len(bars), theme=reduce_theme(bars,meter), density=density(bars))
         packed[record["stage"]].append(str(record["id"]) + ":" + pack(bars))
     lines = ['"mutopia-%s":' % r["id"] + json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in records]

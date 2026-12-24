@@ -93,14 +93,21 @@ function standing(stage: string, number: number, all: ExamAttempt[], now: number
 }
 export type Standing = ReturnType<typeof standing>;
 
-export function examPlan(rows: readonly SessionRow[], now: number, active = 0) {
+export function examPlan(
+  rows: readonly SessionRow[],
+  now: number,
+  active = 0,
+  /** Where the pianist joined the path. Earlier stages were never taught here. */
+  start = 0
+) {
   const all = examAttempts(rows, now);
   const stages = syllabus.map((s, i) => standing(s.id, i, all, now));
   // Finish a set that is under way, then check the stage behind the current
-  // one, which has been taught in full.
+  // one, which has been taught in full. Someone who has just joined has none
+  // behind them, so they get the stage they are on.
   const current =
     stages.find((s) => s.count > 0) ??
-    stages.slice(0, active).findLast((s) => s.level === 'open') ??
+    stages.slice(start, active).findLast((s) => s.level === 'open') ??
     stages.find(
       (s) => s.number < active && s.level === 'passed' && s.opensAt === undefined
     ) ??
