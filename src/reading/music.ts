@@ -12,6 +12,20 @@ export type Mark = {
   tie: boolean;
   /** Printed fingering, lowest note first. */
   fingers?: string;
+  /** Fingering that is known but follows from the hand position. */
+  hint?: string;
+  /** Names that carry on from the note before, when not all of them do. */
+  tied?: string[];
+  /** 1 for an upper voice, -1 for a lower one. A voice alone has none. */
+  voice?: 1 | -1;
+  /** The written value, where a triplet makes it differ from the length. */
+  value?: number;
+  tuplet?: number;
+  /** Small notes before this one, in order. They are not counted. */
+  grace?: string[][];
+  signs?: string[];
+  /** The hand that plays it, when that isn’t the hand its staff belongs to. */
+  hand?: Staff;
 };
 export type Page = {
   seed: number;
@@ -23,8 +37,19 @@ export type Page = {
   unit: number;
   marks: Mark[];
   phrase: string;
+  /** The number printed on the first bar. A pickup is bar 0 and has none. */
+  first?: number;
+  /** The clef of each bar, where a hand leaves its usual one. */
+  clefs?: Partial<Record<Staff, Staff[]>>;
+  /** The printed time signature, where the count differs from it. */
+  time?: [number, number];
 };
 export type Part = Staff | 'both';
+
+/** The time signature as printed. Compound time counts two dotted beats, so 6/8
+ * is a meter of two. */
+export const timeOf = ({ time, meter, unit }: Pick<Page, 'time' | 'meter' | 'unit'>) =>
+  time ?? (unit === 6 ? [meter * 3, 8] : [meter, unit === 2 ? 8 : 4]);
 
 // Sixteenth-note units keep beams, rests, ties and the two staves on
 // the same integral grid. In compound time one click spans six units.
@@ -282,26 +307,61 @@ export function arrangement(page: Page, part: Part = 'both', onlyBar?: number) {
   const { unit, meter, level } = page;
   const start = onlyBar ?? 0;
   const bars = onlyBar === undefined ? level.bars : 1;
-  const marks = page.marks.filter(
+  const chosen = page.marks.filter(
     (m) =>
-      (part === 'both' || m.staff === part) &&
+      (part === 'both' || (m.hand ?? m.staff) === part) &&
       (onlyBar === undefined || m.bar === onlyBar)
   );
-  const sounds = marks
-    .filter((m) => !m.tie)
-    .flatMap((m) => {
-      const tie = marks.find(
-        (n) =>
-          n.staff === m.staff && n.bar === m.bar && n.tick === m.tick + m.length && n.tie
-      );
-      return m.names.map((name) => ({
-        name,
-        pitch: pitch(name),
-        at: (m.bar - start) * meter + m.tick / unit,
-        duration: (m.length + (tie?.length ?? 0)) / unit,
-      }));
-    })
-    .sort((a, b) => a.at - b.at || a.pitch - b.pitch);
+  // Hands apart, a note crosses to the staff of the hand that plays it.
+  const marks =
+    part === 'both' ? chosen : chosen.map((m) => (m.hand ? { ...m, staff: part } : m));
+  type Sound = { name: string; pitch: number; at: number; duration: number };
+  const all: Sound[] = [];
+  const ending = new Map<string, Sound>();
+  const beat = (bar: number, tick: number) => (bar - start) * meter + tick / unit;
+  // A tie may cross a bar line, or hold only part of a chord.
+  for (const m of marks.toSorted((a, b) => a.bar - b.bar || a.tick - b.tick)) {
+    const at = beat(m.bar, m.tick);
+    const duration = m.length / unit;
+    for (const name of m.names) {
+      const key = (time: number) => m.staff + name + '@' + Math.round(time * 960);
+      const tied = m.tie || m.tied?.includes(name);
+      // The key may still be down in another voice.
+      const held =
+        tied &&
+        (ending.get(key(at)) ??
+          all.findLast((n) => n.name === name && n.at < at && n.at + n.duration > at));
+      const sound = held || { name, pitch: pitch(name), at, duration: 0 };
+      sound.duration = Math.max(sound.duration, at + duration - sound.at);
+      if (!held) all.push(sound);
+      ending.set(key(at + duration), sound);
+    }
+  }
+  // Two voices that meet on a key strike it once.
+  const struck = new Map<string, Sound>();
+  for (const n of all) {
+    const key = n.at + '/' + n.pitch;
+    const other = struck.get(key);
+    if (!other || other.duration < n.duration) struck.set(key, n);
+  }
+  const sounds = [...struck.values()].sort((a, b) => a.at - b.at || a.pitch - b.pitch);
+  const graces = marks.flatMap((m) =>
+    (m.grace ?? [])
+      .flat()
+      .map((name) => ({ at: beat(m.bar, m.tick), pitch: pitch(name) }))
+  );
+  // A trill or a turn may touch the notes next to its own for as long as it lasts.
+  const ornaments = marks.flatMap((m) =>
+    m.signs?.some((s) => ['tr', 'prall', 'mord', 'turn'].includes(s)) && m.names.length
+      ? [
+          {
+            at: beat(m.bar, m.tick),
+            duration: m.length / unit,
+            pitch: Math.max(...m.names.map(pitch)),
+          },
+        ]
+      : []
+  );
   const steps = Array.from(new Set(sounds.map((n) => n.at))).map((at) => ({
     at,
     keys: sounds.filter((n) => n.at === at).map((n) => n.pitch),
@@ -318,14 +378,33 @@ export function arrangement(page: Page, part: Part = 'both', onlyBar?: number) {
     flat: page.signature < 0,
     spelling: Object.fromEntries(sounds.map((n) => [n.pitch, n.name])),
   };
-  return { page, part, marks, sounds, steps, study, bars, start };
+  return { page, part, marks, sounds, graces, ornaments, steps, study, bars, start };
 }
 export type Score = ReturnType<typeof arrangement>;
+/** A key the page allows but doesn’t count: a small note or part of a trill. */
+export function decorates(score: Score, pitch: number, at: number, lead = 0) {
+  return (
+    score.graces.some(
+      (g) => g.pitch === pitch && at >= g.at - lead && at <= g.at + 0.2
+    ) ||
+    score.ornaments.some(
+      (o) =>
+        Math.abs(o.pitch - pitch) <= 2 && at >= o.at - lead / 2 && at <= o.at + o.duration
+    )
+  );
+}
 export function example(score: Score, bpm: number) {
   const beat = 60 / bpm;
-  return score.sounds.map((n) => ({
-    pitch: n.pitch,
-    at: n.at * beat,
-    duration: n.duration * beat * 0.94,
-  }));
+  const small = score.graces.map((g, i) => {
+    const left = score.graces.slice(i).filter((o) => o.at === g.at).length;
+    return { pitch: g.pitch, at: Math.max(0, g.at * beat - left * 0.09), duration: 0.1 };
+  });
+  return [
+    ...small,
+    ...score.sounds.map((n) => ({
+      pitch: n.pitch,
+      at: n.at * beat,
+      duration: n.duration * beat * 0.94,
+    })),
+  ].sort((a, b) => a.at - b.at);
 }

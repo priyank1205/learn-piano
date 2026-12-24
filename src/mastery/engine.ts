@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { journey, isPathAttempt, type StudyAttempt } from '../curriculum/progress.ts';
 import { studyKey } from '../curriculum/syllabus.ts';
 import { techniquePlan } from '../technique/plan.ts';
@@ -138,7 +139,12 @@ export function warmUps(
   plan: DailyPlan
 ) {
   const path = journey(settings, past, now);
-  const technique = techniquePlan(past, now, settings.technique);
+  const technique = techniquePlan(
+    past,
+    now,
+    settings.technique,
+    entryFor(settings, 'technique')
+  );
   const musicality = musicalityPlan(settings, past, now);
   const recent = past.filter((row) => row.daily && counts(row));
   const turns = recent.flatMap((r) =>

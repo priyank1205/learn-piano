@@ -36,6 +36,7 @@ import {
   type RawMidiBoundary,
   type RawMidiSession,
   type RepRow,
+  type SavedPiece,
   type ReturnMode,
   type SessionMode,
   type SessionRow,
@@ -111,6 +112,8 @@ class ProgressStore {
   recentReps: readonly RepRow[] = [];
   /** Node id -> when its threshold was first met. See mastery.ts. */
   completedAt: Record<string, number> = {};
+  /** Pieces with a lesson made by the app, newest first. */
+  pieces: readonly SavedPiece[] = [];
   storage: StorageReport | null = null;
 
   current: SessionRow | null = null;
@@ -153,17 +156,19 @@ class ProgressStore {
         ? { ...DEFAULT_SETTINGS, ...stored }
         : { ...DEFAULT_SETTINGS, firstRunAt: Date.now() };
 
-      const [items, sessions, reps, milestones] = await Promise.all([
+      const [items, sessions, reps, milestones, pieces] = await Promise.all([
         readAll<ItemState>(stores.itemState),
         readAll<SessionRow>(stores.sessionLog),
         readAll<RepRow>(stores.repLog),
         stores.meta.getItem<Record<string, number>>(MILESTONE_KEY),
+        readAll<SavedPiece>(stores.pieces),
       ]);
 
       this.itemState = new Map(items.map((s) => [s.itemId, s]));
       this.sessions = sessions.sort((a, b) => a.startTs - b.startTs);
       this.recentReps = reps.slice(-RECENT_REPS);
       this.completedAt = milestones ?? {};
+      this.pieces = pieces.sort((a, b) => b.addedAt - a.addedAt);
 
       // Requested on first run (architecture.md section 8), and re-checked
       // after that so the report on screen is current rather than a memory of
@@ -194,6 +199,23 @@ class ProgressStore {
       this.bump();
       throw error;
     }
+    this.bump();
+  }
+
+  // ------------------------------------------------------------------ pieces
+
+  /** Keep a piece, or change what is kept about it. */
+  async savePiece(piece: SavedPiece): Promise<void> {
+    await stores.pieces.setItem(piece.id, piece);
+    this.pieces = [piece, ...this.pieces.filter((p) => p.id !== piece.id)].sort(
+      (a, b) => b.addedAt - a.addedAt
+    );
+    this.bump();
+  }
+  /** Forget a piece. What was practised stays in the history. */
+  async removePiece(id: SavedPiece['id']): Promise<void> {
+    await stores.pieces.removeItem(id);
+    this.pieces = this.pieces.filter((p) => p.id !== id);
     this.bump();
   }
 
@@ -388,25 +410,27 @@ class ProgressStore {
           itemId: attempt.key,
           drillId: attempt.rehearsal
             ? 'piece-' + attempt.rehearsal.kind
-            : attempt.tune
-              ? 'tune-book'
-              : attempt.exam
-                ? 'examination'
-                : attempt.musicality
-                  ? 'musicality'
-                  : attempt.technique
-                    ? 'technique'
-                    : attempt.performance
-                      ? 'portfolio'
-                      : attempt.improv
-                        ? 'improvisation'
-                        : attempt.theory
-                          ? 'music-theory'
-                          : attempt.ear
-                            ? 'ear-training'
-                            : attempt.reading
-                              ? 'sight-reading'
-                              : 'curriculum',
+            : attempt.piece
+              ? 'set-piece'
+              : attempt.tune
+                ? 'tune-book'
+                : attempt.exam
+                  ? 'examination'
+                  : attempt.musicality
+                    ? 'musicality'
+                    : attempt.technique
+                      ? 'technique'
+                      : attempt.performance
+                        ? 'portfolio'
+                        : attempt.improv
+                          ? 'improvisation'
+                          : attempt.theory
+                            ? 'music-theory'
+                            : attempt.ear
+                              ? 'ear-training'
+                              : attempt.reading
+                                ? 'sight-reading'
+                                : 'curriculum',
           from: previous?.events.length ?? 0,
           to: (previous?.events.length ?? 0) + events.length,
           promptReadyAt,
@@ -659,11 +683,12 @@ class ProgressStore {
   // -------------------------------------------------------- export / import
 
   async exportBackup(): Promise<Backup> {
-    const [itemState, repLog, sessionLog, rawMidi] = await Promise.all([
+    const [itemState, repLog, sessionLog, rawMidi, pieces] = await Promise.all([
       readAll<ItemState>(stores.itemState),
       readAll<RepRow>(stores.repLog),
       readAll<SessionRow>(stores.sessionLog),
       readAll<RawMidiSession>(stores.rawMidi),
+      readAll<SavedPiece>(stores.pieces),
     ]);
     return {
       schemaVersion: SCHEMA_VERSION,
@@ -674,6 +699,7 @@ class ProgressStore {
       repLog,
       sessionLog,
       rawMidi,
+      pieces,
     };
   }
 
@@ -694,12 +720,15 @@ class ProgressStore {
       stores.repLog.clear(),
       stores.sessionLog.clear(),
       stores.rawMidi.clear(),
+      // A backup from before songs could be added says nothing about them.
+      ...(backup.pieces ? [stores.pieces.clear()] : []),
     ]);
 
     for (const s of backup.itemState) await stores.itemState.setItem(s.itemId, s);
     for (const r of backup.repLog) await stores.repLog.setItem(r.id, r);
     for (const s of backup.sessionLog) await stores.sessionLog.setItem(s.id, s);
     for (const r of backup.rawMidi) await stores.rawMidi.setItem(r.sessionId, r);
+    for (const p of backup.pieces ?? []) await stores.pieces.setItem(p.id, p);
     if (backup.settings) {
       await stores.settings.setItem('settings', {
         ...DEFAULT_SETTINGS,

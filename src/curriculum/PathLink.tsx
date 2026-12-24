@@ -1,3 +1,4 @@
+import { entryFor } from './entry.ts';
 import { musicalityPlan } from '../musicality/plan.ts';
 import { techniquePlan } from '../technique/plan.ts';
 import { improvPlan } from '../improv/path.ts';
@@ -7,6 +8,8 @@ import { readingPlan } from '../reading/levels.ts';
 import { bookPlan } from '../book/progress.ts';
 import { tunes } from '../book/tunes.ts';
 import Icon from '../Icon.tsx';
+import { taught } from '../lesson/pieces/index.ts';
+import { nextStep, setPlan } from '../lesson/progress.ts';
 import { useProgressStore } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { journey, stageNumber } from './progress.ts';
@@ -19,14 +22,37 @@ export default function PathLink() {
   const tune =
     active.tunes.find((t) => !t.passed) ??
     book.due[0] ??
-    book.progress.find((t) => !t.passed) ??
+    // Past the tunes, the hardest one left is the only fair suggestion.
+    (active.number >= 5
+      ? book.progress.findLast((t) => !t.passed)
+      : book.progress.find((t) => !t.passed)) ??
     book.progress[0]!;
-  const reading = readingPlan(s.sessions, now);
-  const theory = theoryPlan(s.settings.theory, s.sessions, now);
-  const improv = improvPlan(s.settings.improv, s.sessions, now);
+  const pieces = setPlan(s.sessions, now);
+  const set =
+    pieces.findLast((p) => p.attempts.length && !p.passed) ??
+    pieces.find((p) => !p.passed) ??
+    pieces[0]!;
+  const reading = readingPlan(s.sessions, now, entryFor(s.settings, 'reading'));
+  const theory = theoryPlan(
+    s.settings.theory,
+    s.sessions,
+    now,
+    entryFor(s.settings, 'theory')
+  );
+  const improv = improvPlan(
+    s.settings.improv,
+    s.sessions,
+    now,
+    entryFor(s.settings, 'improv')
+  );
   const music = musicalityPlan(s.settings, s.sessions, now);
-  const technique = techniquePlan(s.sessions, now, s.settings.technique);
-  const ear = earPlan(s.sessions, now);
+  const technique = techniquePlan(
+    s.sessions,
+    now,
+    s.settings.technique,
+    entryFor(s.settings, 'technique')
+  );
+  const ear = earPlan(s.sessions, now, entryFor(s.settings, 'ear'));
   return (
     <div className="curriculum-links">
       <a className="curriculum-link" href="#/path">
@@ -50,6 +76,18 @@ export default function PathLink() {
             Tune book · {book.passed} / {tunes.length}
           </small>
           <strong>{tune.tune.title}</strong>
+        </span>
+        <Icon name="arrow" size={18} />
+      </a>
+      <a className="curriculum-link" href="#/piece">
+        <Icon name="piano" size={23} />
+        <span>
+          <small>
+            Set pieces · {pieces.filter((p) => p.passed).length} / {taught.length}
+          </small>
+          <strong>
+            {set.attempts.length ? nextStep(set) : 'From Level 4 to Level 10'}
+          </strong>
         </span>
         <Icon name="arrow" size={18} />
       </a>

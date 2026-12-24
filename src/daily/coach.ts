@@ -1,3 +1,4 @@
+import { entryFor, pickedStage } from '../curriculum/entry.ts';
 import {
   pattern,
   detail,
@@ -9,6 +10,7 @@ import {
   type Signal,
 } from '../mastery/engine.ts';
 import { dailyTune, type TunePick } from '../book/today.ts';
+import { dailyPiece } from '../lesson/today.ts';
 import { examNeed } from '../exam/plan.ts';
 import { dailyRehearsal, type RehearsalLog, type Request } from '../performance/plan.ts';
 import { repertoireTarget } from '../mastery/repertoire.ts';
@@ -74,13 +76,16 @@ export type CoachPlan = DailyPlan & {
   };
 };
 
+const turns = ['touch', 'chords', 'ear', 'rhythm'] as const;
 export function coachedPlan(
   settings: Settings,
   reps: readonly RepRow[],
   rows: readonly SessionRow[],
   now: number,
   minutes: Minutes = 10,
-  choice?: Track
+  choice?: Track,
+  /** Pieces have their own time after this, so a lesson leads. */
+  long = false
 ): CoachPlan {
   rows = rows.filter((r) => r.startTs <= now).toSorted((a, b) => a.startTs - b.startTs);
   reps = reps.filter((r) => r.ts <= now).toSorted((a, b) => a.ts - b.ts);
@@ -95,9 +100,14 @@ export function coachedPlan(
     settings.path
   );
   const past = rows;
+  // Whoever picked a later stage has found the notes. Take the skills in turn.
+  const picked = pickedStage(settings) > 1;
+  if (picked && !profile && !plan.gentle && !settings.songGoal && plan.focus === 'keys')
+    plan.focus = turns[past.filter((r) => r.daily).length % turns.length]!;
   // Without a placement, stick to single notes until the pianist has
   // played the first phrase cleanly. Never override a song or a return.
   if (
+    !picked &&
     (!profile ||
       profile.preview ||
       !profile.answers.keys ||
@@ -114,6 +124,7 @@ export function coachedPlan(
   }
   const drill = drillNeed(settings, reps, now);
   const beginner =
+    !picked &&
     plan.focus === 'keys' &&
     (!profile ||
       profile.preview ||
@@ -125,10 +136,10 @@ export function coachedPlan(
   if (canAdapt && drill?.focus && !settings.songGoal) plan.focus = drill.focus;
   if (minutes === 3) return { ...plan, options: [] };
   const warm = warmUps(settings, past, now, plan);
-  const reading = readingPlan(past, now);
-  const ear = earPlan(past, now);
-  const theory = theoryPlan(settings.theory, past, now);
-  const improv = improvPlan(settings.improv, past, now);
+  const reading = readingPlan(past, now, entryFor(settings, 'reading'));
+  const ear = earPlan(past, now, entryFor(settings, 'ear'));
+  const theory = theoryPlan(settings.theory, past, now, entryFor(settings, 'theory'));
+  const improv = improvPlan(settings.improv, past, now, entryFor(settings, 'improv'));
   const recent = past.flatMap((r) => {
     const work = r.daily?.coach;
     return work?.outcome && work.lesson
@@ -368,13 +379,16 @@ export function coachedPlan(
   const lead =
     choice || warm.rest
       ? undefined
-      : dailyTune(
+      : (dailyTune(
           past,
           now,
           warm.path,
           plan.gentle,
           !!signal || !!rehearsal || target.repair
-        );
+        ) ??
+        (long || plan.gentle
+          ? undefined
+          : dailyPiece(past, now, warm.path, !!signal || target.repair)));
   const place = rehearsal
     ? {
         song: rehearsal.selection.song,
@@ -447,7 +461,7 @@ export function coachedPlan(
     ...(lead
       ? [
           {
-            name: 'Tune book',
+            name: lead.section ? 'Set piece' : 'Tune book',
             title: lead.title,
             label: lead.review ? 'Review' : 'Next',
             reason: lead.reason,
@@ -556,9 +570,11 @@ export const focusSeconds = 120;
 export const longSeconds = [60, 60, 120, 120, 90, 30];
 /** A tune needs a longer turn, so the phrase work around it gets shorter. */
 export const timing = (plan?: Pick<CoachPlan, 'tune'>) =>
-  plan?.tune
-    ? { focus: 240, stages: [60, 60, 75, 75, 60, 30] }
-    : { focus: focusSeconds, stages: longSeconds };
+  plan?.tune?.section
+    ? { focus: 330, stages: [45, 45, 60, 60, 30, 30] }
+    : plan?.tune
+      ? { focus: 240, stages: [60, 60, 75, 75, 60, 30] }
+      : { focus: focusSeconds, stages: longSeconds };
 export const outcomeText: Record<Outcome, string> = {
   practice: 'Practised',
   retry: 'Worth revisiting',

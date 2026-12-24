@@ -24,7 +24,7 @@ export const chapters = [
   ['Independent hands', 'Combine two parts and stay steady as the fingers change.'],
   ['Speed & control', 'Play in groups, turn a trill and follow the black keys.'],
   ['Advanced coordination', 'Shift double notes and layer contrasting rhythms.'],
-  ['Virtuoso studies', 'Join fast groups and apply them in a performance.'],
+  ['Advanced studies', 'Join fast groups and apply them in a performance.'],
   ...advanced.map((u) => [u.title, u.why] as const),
 ] as const;
 const baseChapters = chapters.length - advanced.length;

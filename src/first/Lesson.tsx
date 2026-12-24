@@ -2,7 +2,7 @@ import { Guide } from '../teaching/Classroom.tsx';
 
 import { useEffect, useRef, useState } from 'react';
 import { session } from '../audio/index.ts';
-import { noteNameOf } from '../theory.ts';
+import { keyName } from '../theory.ts';
 import Icon from '../Icon.tsx';
 import Instrument, { type KeyInput } from './Instrument.tsx';
 import { major, minor, line } from './check.ts';
@@ -165,7 +165,7 @@ function Guided({
     }
     if (!chord && !down) return;
     if (!chord && current.keys[0] !== pitch) {
-      setHelp('Try the marked key, ' + noteNameOf(current.keys[0]!) + '.');
+      setHelp('Try the marked key, ' + keyName(current.keys[0]!) + '.');
       return;
     }
     if (
@@ -176,8 +176,8 @@ function Guided({
       setHelp(
         extra !== undefined
           ? run.preview
-            ? 'Tap ' + noteNameOf(extra) + ' again to lift it.'
-            : 'Lift ' + noteNameOf(extra) + ' and keep the marked notes down.'
+            ? 'Tap ' + keyName(extra) + ' again to lift it.'
+            : 'Lift ' + keyName(extra) + ' and keep the marked notes down.'
           : ''
       );
       return;
@@ -190,7 +190,7 @@ function Guided({
     ) {
       setHelp(
         'A little gap there. Hold ' +
-          noteNameOf(content.steps[index.current - 1]!.keys[0]!) +
+          keyName(content.steps[index.current - 1]!.keys[0]!) +
           ' until the next key lands.'
       );
       return;
@@ -275,9 +275,7 @@ function Guided({
         preview={run.preview}
         guide={step?.keys}
         selected={selected}
-        caption={
-          finished ? 'Complete' : step?.keys.map((n) => noteNameOf(n)).join('  ·  ')
-        }
+        caption={finished ? 'Complete' : step?.keys.map((n) => keyName(n)).join('  ·  ')}
       />
     </>
   );

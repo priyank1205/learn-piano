@@ -15,7 +15,7 @@ export type Style =
 export interface Source {
   title: string;
   key: string;
-  meter: '2/4' | '3/4' | '4/4' | '6/8';
+  meter: '2/4' | '3/4' | '4/4' | '6/8' | '3/8';
   bpm: number;
   /** Bars are split by |. A note is a name and a length, so G4q. is a dotted
    * quarter. R rests. ^ adds fingers. A quarter needs no letter. */
@@ -35,13 +35,15 @@ const lengths: Record<string, number> = {
   'e.': 3,
   e: 2,
   s: 1,
+  t: 0.5,
 };
 const token =
-  /^(R|[A-G][#b]?\d(?:\+[A-G][#b]?\d)*)(w|h\.|h|q\.|q|e\.|e|s)?(?:\^([1-5]+))?$/;
+  /^(R|[A-G][#b]?\d(?:\+[A-G][#b]?\d)*)(w|h\.|h|q\.|q|e\.|e|s|t)?(?:\^([1-5]+))?$/;
 
 const split = (text: string) => text.split('|').map((bar) => bar.trim());
 
 function measure(meter: Source['meter']) {
+  if (meter === '3/8') return { meter: 3, unit: 2, span: 6 };
   return meter === '6/8'
     ? { meter: 2, unit: 6, span: 12 }
     : { meter: Number(meter[0]), unit: 4, span: Number(meter[0]) * 4 };

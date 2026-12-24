@@ -179,6 +179,9 @@ rawMidi       : ring buffer, last 20 sessions of full NormalizedEvent streams + 
                 Exists so tolerance changes (they WILL change in weeks 1–2) can re-grade
                 recent history instead of poisoning it.
 settings      : splitPoint, hasPedal, presets, targetShares, latency band config, transpose offset
+pieces        : {id, title, composer, bars, addedAt, practise, lesson, score?, notes?}. Lessons the
+                app made itself (any-song.md). Stored because practice history points at their
+                sections. `score` is only there for songs added from a file. Authoritative.
 ```
 
 **Reconstructable, never authoritative:** nodeMastery, unlock state, track shares, governor stats, charts — all derivable from `repLog` + the tree. Cache them with the tree's `version`; rebuild on any mismatch.

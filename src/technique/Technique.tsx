@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { useMemo, useState, useRef } from 'react';
 import { useProgressStore, store } from '../store/index.ts';
 import { useMidiState } from '../midi.ts';
@@ -349,9 +350,10 @@ export default function Technique({ query }: { query: URLSearchParams }) {
   const clock = usePracticeTime();
   const [updated, refresh] = useState(0);
   const now = Math.max(clock, updated);
+  const from = entryFor(settings, 'technique');
   const plan = useMemo(
-    () => techniquePlan(sessions, now, settings.technique),
-    [sessions, now, settings.technique]
+    () => techniquePlan(sessions, now, settings.technique, from),
+    [sessions, now, settings.technique, from]
   );
   const state = settings.technique ?? {};
   const { busy, prepare, issue, listenScore, listening, stop } = useAudition();

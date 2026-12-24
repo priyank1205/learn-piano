@@ -3,6 +3,9 @@ import { TuneRow } from '../book/Book.tsx';
 import Icon from '../Icon.tsx';
 import { store, useProgressStore } from '../store/index.ts';
 import { artwork } from '../song/catalog.ts';
+import { isEdition } from '../song/editions/index.ts';
+import { hoursFor } from '../lesson/hours.ts';
+import { isTaught, setPieces } from '../lesson/pieces/index.ts';
 import { nodeName } from '../tree.ts';
 import { itemsForNode } from '../drills/registry.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -182,6 +185,56 @@ function LessonRow({
   );
 }
 
+/** For people who already play. The placement can’t hear past stage 3. */
+function Choose({ map }: { map: Journey }) {
+  const [error, fail] = useState(false);
+  const [busy, save] = useState(false);
+  function pick(start: string) {
+    fail(false);
+    save(true);
+    store
+      .writeSettings({ path: { ...store.settings.path, start } })
+      .then(() => window.location.replace('#/path'))
+      .catch(() => {
+        fail(true);
+        save(false);
+      });
+  }
+  return (
+    <div className="curriculum path-choose">
+      <h1>Where are you now?</h1>
+      <p>
+        Pick the last line that’s true for you. You can change it any time, and earlier
+        stages stay open.
+      </p>
+      {error && <p role="alert">Couldn’t save that. Try again.</p>}
+      <ol>
+        {map.stages.map(({ stage, number }) => (
+          <li key={stage.id}>
+            <button
+              disabled={busy}
+              aria-current={map.picked === number ? 'true' : undefined}
+              onClick={() => pick(stage.id)}
+            >
+              <span>{number + 1}</span>
+              <span>
+                <strong>{stage.fits}</strong>
+                <small>
+                  {stage.level} · {stage.title}
+                </small>
+              </span>
+              <Icon name={map.picked === number ? 'check' : 'arrow'} size={18} />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <a className="text-link" href="#/first">
+        Not sure? Play for five minutes and find out <Icon name="arrow" size={15} />
+      </a>
+    </div>
+  );
+}
+
 function Overview({
   map,
   selected,
@@ -228,6 +281,10 @@ function Overview({
       ? ((tune ? tune.attempts.length : previous) ? 'Resume' : 'Start') + ' · ' + title
       : title;
   const isProject = review !== undefined && selected.projects[review];
+  const upper = stage.pieces.some(isTaught);
+  const hours = upper
+    ? hoursFor(setPieces[stage.id as keyof typeof setPieces].map((p) => p.level))
+    : 0;
   return (
     <div className="curriculum">
       <div className="section-head">
@@ -265,17 +322,18 @@ function Overview({
             </strong>
             <p>
               Play a study with guides, then pass its check on MIDI. Each lesson leads
-              into a tune or two. Complete the stage’s music and reflections to move on.
-              Your next study and reviews appear in daily warm-ups.
+              into a tune or two, and later stages are built on set pieces. Pass them to
+              move on. Your next study and reviews appear in daily warm-ups.
             </p>
             <p>
               Browse any stage. Changing your starting point keeps every saved take. Your
-              preview on screen stays unsaved.
+              preview on screen stays unsaved.{' '}
+              <a href="#/path?choose">Choose your stage</a>
             </p>
             <p>
               MIDI checks pitches, timing and selected releases. Ask a teacher to review
-              movement, expression and pedalling on an appropriate piano. Completing this
-              path records your work without certifying a level.
+              movement, expression and pedalling on an appropriate piano. The path ends at
+              Level 10. Diplomas and concert playing come after it, with a teacher.
             </p>
             {manual ? (
               <button disabled={busy} onClick={() => void pick()}>
@@ -306,7 +364,10 @@ function Overview({
           ))}
         </select>
       </label>
-      <section className="path-hero" style={artwork(stage.pieces[0] ?? 'after-hours')}>
+      <section
+        className="path-hero"
+        style={artwork(stage.art ?? stage.pieces[0] ?? 'after-hours')}
+      >
         <div className="date-line">
           {stageNumber(number)} · {stage.level}
         </div>
@@ -349,6 +410,41 @@ function Overview({
       )}
       <div className="path-columns">
         <div className="path-body">
+          {upper && (
+            <section className="path-box path-tunes">
+              <div className="section-head">
+                <h2>Set pieces</h2>
+                <a className="text-link" href="#/piece">
+                  All set pieces <Icon name="arrow" size={15} />
+                </a>
+              </div>
+              <p>{stage.brief}</p>
+              {selected.pieces.map((p) => (
+                <a
+                  key={p.id}
+                  className="tune-row"
+                  href={p.url}
+                  data-done={p.done}
+                  data-next={!next && p === selected.pieces.find((q) => !q.done)}
+                >
+                  <span className="tune-mark">
+                    <Icon name={p.done ? 'check' : 'song'} size={15} />
+                  </span>
+                  <span>
+                    <strong>{p.title}</strong>
+                    <small>{p.detail}</small>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </a>
+              ))}
+              <p>
+                Stages like this usually take around {hours} hours of practice.{' '}
+                <a className="text-link" href="#/planner">
+                  See what that means for you
+                </a>
+              </p>
+            </section>
+          )}
           <section className="path-box">
             <div className="section-head">
               <h2>Lessons</h2>
@@ -380,32 +476,44 @@ function Overview({
               ))}
             </section>
           )}
-          <section className="path-box">
-            <div className="section-head">
-              <h2>{stage.pieces.length ? 'Play it in music' : 'Recital portfolio'}</h2>
-              <Icon name="song" />
-            </div>
-            <p>{stage.brief}</p>
-            {selected.pieces.map((p) => (
-              <a key={p.id} className="path-piece" href={p.url}>
-                <img alt="" src={'/' + p.id + '.svg'} />
-                <span>
-                  <strong>{p.title}</strong>
-                  <small>{p.done ? 'Played through' : p.detail}</small>
-                </span>
-                <Icon name={p.done ? 'check' : 'arrow'} size={17} />
-              </a>
-            ))}
-            {selected.projects.length > 0 && (
-              <small>
-                Use your own score for outside repertoire. Feedback is recorded as your
-                reflection.
-              </small>
-            )}
-            {selected.projects.map((p, i) =>
-              i === review ? null : <Project key={p.key} project={p} open={false} />
-            )}
-          </section>
+          {!upper && (
+            <section className="path-box">
+              <div className="section-head">
+                <h2>Play it in music</h2>
+                <Icon name="song" />
+              </div>
+              <p>{stage.brief}</p>
+              {selected.pieces.map((p) => (
+                <a key={p.id} className="path-piece" href={p.url}>
+                  {isEdition(p.id) ? (
+                    <Icon name="song" size={26} />
+                  ) : (
+                    <img alt="" src={'/' + p.id + '.svg'} />
+                  )}
+                  <span>
+                    <strong>{p.title}</strong>
+                    <small>{p.done ? 'Played through' : p.detail}</small>
+                  </span>
+                  <Icon name={p.done ? 'check' : 'arrow'} size={17} />
+                </a>
+              ))}
+            </section>
+          )}
+          {selected.projects.length > 0 && (
+            <section className="path-box">
+              <div className="section-head">
+                <h2>With a listener</h2>
+                <small>Optional</small>
+              </div>
+              <p>
+                The app can’t hear tone or phrasing. Try these with a teacher or a friend
+                and write down what they say.
+              </p>
+              {selected.projects.map((p, i) =>
+                i === review ? null : <Project key={p.key} project={p} open={false} />
+              )}
+            </section>
+          )}
           {current && reminder && (
             <a className="text-link" href={studyUrl(reminder.lesson, reminder.index)}>
               <Icon name="repeat" size={16} />
@@ -457,6 +565,7 @@ export default function Path({ query }: { query: URLSearchParams }) {
     );
   }
   const map = journey(s.settings, s.sessions, now);
+  if (query.has('choose')) return <Choose map={map} />;
   const selected =
     map.stages.find((p) => p.stage.id === query.get('stage')) ?? map.active;
   return (

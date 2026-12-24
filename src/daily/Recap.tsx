@@ -1,4 +1,5 @@
 import { journey } from '../curriculum/progress.ts';
+import { pieceUrl } from '../lesson/pieces/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useProgressStore } from '../store/index.ts';
 import { outcomeText, tracks } from './coach.ts';
@@ -22,11 +23,13 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         <Icon name="moon" /> {preview ? 'Preview complete' : skills[focus]}
       </div>
       <h1>
-        {pair
-          ? 'Hear what changed'
-          : flow.phrases || outcome
-            ? 'A good place to pause'
-            : 'Until next time'}
+        {flow.after
+          ? 'Warmed up. Now your pieces'
+          : pair
+            ? 'Hear what changed'
+            : flow.phrases || outcome
+              ? 'A good place to pause'
+              : 'Until next time'}
       </h1>
       <p>{flow.summary}</p>
       {flow.work.musicality && (
@@ -50,9 +53,17 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         </a>
       )}
       {tune && outcome && (
-        <a className="coach-evidence text-link" href={'#/tunes?tune=' + tune.id}>
+        <a
+          className="coach-evidence text-link"
+          href={tune.section ? pieceUrl(tune.id) : '#/tunes?tune=' + tune.id}
+        >
           <Icon name="song" />
-          {tune.title} · {outcome === 'pass' ? 'Tune passed' : outcomeText[outcome]}
+          {tune.title} ·{' '}
+          {outcome === 'pass'
+            ? tune.section
+              ? 'A clean take'
+              : 'Tune passed'
+            : outcomeText[outcome]}
           <Icon name="arrow" size={15} />
         </a>
       )}
@@ -111,7 +122,12 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         </span>
       </div>
       <div className="daily-actions">
-        <a className="primary action" href="#/">
+        {flow.after > 0 && (
+          <a className="primary action" href={'#/piece?minutes=' + flow.after}>
+            Your pieces · {flow.after} min <Icon name="arrow" />
+          </a>
+        )}
+        <a className={(flow.after ? '' : 'primary ') + 'action'} href="#/">
           Finish for today <Icon name="check" />
         </a>
         <a className="action" href={path.url}>

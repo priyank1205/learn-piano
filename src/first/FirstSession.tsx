@@ -4,7 +4,7 @@ import { session, audio, useAudioSession } from '../audio/index.ts';
 import { coachedPlan, tracks } from '../daily/coach.ts';
 import { useMidiState } from '../midi.ts';
 import { counts, store, useProgressStore } from '../store/index.ts';
-import { noteNameOf } from '../theory.ts';
+import { keyName } from '../theory.ts';
 import Icon from '../Icon.tsx';
 import { Welcome, Warmup } from './Welcome.tsx';
 import Challenge from './Challenge.tsx';
@@ -113,7 +113,7 @@ function Fingerprint({
       </dl>
       {seen && seen.low !== seen.high && (
         <div className="observation">
-          In free play you covered {noteNameOf(seen.low)} to {noteNameOf(seen.high)}
+          In free play you covered {keyName(seen.low)} to {keyName(seen.high)}
           {seen.bothRegisters ? ' across both registers' : ''}
           {seen.changes > 0 ? ' and moved between chords' : ''}.
         </div>
@@ -235,7 +235,8 @@ function Plan({
       </div>
       <div className="observation">
         {!ready ? 'Guided practice uses a MIDI keyboard. ' : ''}Find this plan in{' '}
-        <a href="#/journey">Journey</a>, <a href="#/path">view your learning path</a> or{' '}
+        <a href="#/journey">Journey</a>, <a href="#/path">view your learning path</a>,{' '}
+        <a href="#/path?choose">start further along</a> or{' '}
         <a href="#/practice-plan">practise individual drills</a>.
       </div>
       {run.preview && (

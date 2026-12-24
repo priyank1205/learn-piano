@@ -1,3 +1,4 @@
+import { nextFrom } from '../curriculum/entry.ts';
 import { daysBetween } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { Setup, Hit } from './score.ts';
@@ -19,7 +20,8 @@ export function improvTakes(state: ImprovState | undefined, rows: readonly Sessi
 export function improvPlan(
   state: ImprovState | undefined,
   rows: readonly SessionRow[],
-  now: number
+  now: number,
+  from = 0
 ) {
   const takes = improvTakes(state, rows).filter((t) => t.ts <= now);
   const kept = new Set(state?.kept);
@@ -51,7 +53,7 @@ export function improvPlan(
   )[0]!;
   const next =
     open.filter((p) => p.last).sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
-    open[0] ??
+    nextFrom(progress, from, (p) => !p.done) ??
     review ??
     stretch;
   return {

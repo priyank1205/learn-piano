@@ -1,3 +1,5 @@
+import { preferences } from './planner/plan.ts';
+import { pickedStage } from './curriculum/entry.ts';
 import { usePracticeTime } from './journey/usePracticeTime.ts';
 import { useState } from 'react';
 import { session } from './audio/index.ts';
@@ -18,6 +20,9 @@ import { count } from './words.ts';
 import Icon from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
 import type { Track } from './tree.ts';
+import { stageOf, UPPER } from './lesson/stages.ts';
+import { longPlan } from './lesson/today.ts';
+import { syllabus } from './curriculum/syllabus.ts';
 import PathLink from './curriculum/PathLink.tsx';
 import SongLink from './song/SongLink.tsx';
 import './home.css';
@@ -146,8 +151,34 @@ export default function Home() {
   const { progress } = planSession(now);
   const available = [...progress.values()].filter((p) => p.drillable && p.measurable);
   const intro = s.settings.firstSession;
-  const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now);
-  const welcome = todayText(plan);
+  // Set pieces need longer than ten minutes, unless the pianist says otherwise.
+  const picked = intro?.profile ? 0 : pickedStage(s.settings);
+  const upper = stageOf(s.settings, s.sessions, now) >= UPPER;
+  const minutes = upper ? preferences(s.settings.planner, UPPER).minutes : 10;
+  const plan = coachedPlan(
+    s.settings,
+    s.recentReps,
+    s.sessions,
+    now,
+    10,
+    undefined,
+    minutes > 10
+  );
+  const later =
+    minutes > 10
+      ? longPlan(
+          s.sessions,
+          now,
+          syllabus[stageOf(s.settings, s.sessions, now)]!.id,
+          minutes - 10,
+          s.pieces
+        )
+      : [];
+  const welcome =
+    todayText(plan) +
+    (later.length
+      ? ' After that, ' + later.map((p) => p.pick.title).join(', then ') + '.'
+      : '');
   const blocks = practicePlan(intro?.profile, s.recentReps);
   const firstPlan = intro?.profile && !s.sessions.some(counts) ? blocks : null;
   const focus = firstPlan
@@ -170,16 +201,19 @@ export default function Home() {
             <div className="plan-meta">
               <span>
                 <Icon name="clock" />
-                10 min
+                {minutes} min
               </span>
               <span>
                 <Icon name="sparkle" />
                 {skills[plan.focus]}
                 {plan.tune
-                  ? ' + a tune'
+                  ? plan.tune.section
+                    ? ' + a set piece'
+                    : ' + a tune'
                   : plan.pick
                     ? ' + ' + tracks[plan.pick.track].name
                     : ''}
+                {later.length > 0 && !plan.tune && ' + set pieces'}
               </span>
             </div>
           )}
@@ -187,7 +221,7 @@ export default function Home() {
           <div className="hero-actions">
             <a
               className="action primary"
-              href="#/daily?start"
+              href={'#/daily?start' + (upper ? '&minutes=' + minutes : '')}
               onClick={() => void session.start()}
             >
               <Icon name="piano" />
@@ -209,17 +243,25 @@ export default function Home() {
       <a
         className="first-link"
         href={
-          resume || !intro?.profile ? '#/first' : firstPlan ? '#/fingerprint' : '#/plan'
+          picked
+            ? '#/path?choose'
+            : resume || !intro?.profile
+              ? '#/first'
+              : firstPlan
+                ? '#/fingerprint'
+                : '#/plan'
         }
       >
         <Icon name="sparkle" />
-        {resume
-          ? 'Resume first session'
-          : firstPlan
-            ? 'Your musical fingerprint'
-            : intro?.profile
-              ? 'Your 10-minute practice plan'
-              : 'Find your starting point · 5 min'}{' '}
+        {picked
+          ? 'You started at stage ' + (picked + 1) + ' · Change it'
+          : resume
+            ? 'Resume first session'
+            : firstPlan
+              ? 'Your musical fingerprint'
+              : intro?.profile
+                ? 'Your 10-minute practice plan'
+                : 'Find your starting point · 5 min'}{' '}
         <Icon name="arrow" size={17} />
       </a>
       <PathLink />

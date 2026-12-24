@@ -8,13 +8,15 @@ export interface TunePick {
   title: string;
   reason: string;
   review: boolean;
+  /** Set for a set piece: which section, or all of it. */
+  section?: string;
 }
 type Stage = ReturnType<typeof journey>['active'];
 
 /** Stages where a tune takes two sessions in three. Later it’s every other one,
  * because real pieces fill the gap. */
 const EARLY = 3;
-const LAST = 6;
+const LAST = 5;
 
 const pickOf = (p: TuneProgress, reason: string, review = false): TunePick => ({
   id: p.tune.id,
@@ -32,7 +34,7 @@ export function dailyTune(
   /** Recent playing shows something to repair. */
   repair: boolean
 ): TunePick | undefined {
-  if (stage.number >= LAST) return;
+  if (stage.number >= LAST && !gentle) return;
   const book = bookPlan(rows, now);
   if (gentle) {
     // Coming back is easier with a tune the hands already know.

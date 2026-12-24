@@ -23,6 +23,8 @@ import type { TimingStats } from '../grade/types.ts';
 import { DEFAULT_TOLERANCES } from '../grade/types.ts';
 import type { Track } from '../tree.ts';
 import type { Focus, Take } from '../daily/music.ts';
+import type { LessonPiece, PieceId } from '../lesson/plan.ts';
+import type { RawScore } from '../lesson/auto/raw.ts';
 
 /**
  * Bumped only when a stored shape changes incompatibly. `db.ts` refuses to
@@ -291,6 +293,26 @@ export const DEFAULT_SETTINGS: Omit<Settings, 'firstRunAt'> = {
   persistGranted: false,
 };
 
+/**
+ * A piece whose lesson the app made itself: a library score someone has started,
+ * or a song file they added. The lesson is stored, not rebuilt, because practice
+ * history points at its sections and a later build might cut them elsewhere.
+ */
+export interface SavedPiece {
+  id: PieceId;
+  title: string;
+  composer: string;
+  bars: number;
+  addedAt: number;
+  /** Bring it back in longer practice sessions. */
+  practise: boolean;
+  lesson: LessonPiece;
+  /** The notes, when they came from a file rather than the library. */
+  score?: RawScore;
+  /** What the file could not say, in plain words. */
+  notes?: string[];
+}
+
 /** The whole database as one JSON document, for export and import. */
 export interface Backup {
   schemaVersion: number;
@@ -301,4 +323,6 @@ export interface Backup {
   repLog: RepRow[];
   sessionLog: SessionRow[];
   rawMidi: RawMidiSession[];
+  /** Missing from backups made before songs could be added. */
+  pieces?: SavedPiece[];
 }

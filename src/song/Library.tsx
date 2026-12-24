@@ -365,6 +365,16 @@ export default function Library({
           </div>
         )}
       </div>
+      <a className="library-add" href="#/add">
+        <Icon name="song" size={20} />
+        <span>
+          <strong>Have a song of your own?</strong>
+          <small>
+            Add a MusicXML or MIDI file and the app will make a lesson from it.
+          </small>
+        </span>
+        <Icon name="arrow" size={17} />
+      </a>
       <div className="library-count">
         <span role="status">
           {results.length} {results.length === 1 ? 'piece' : 'pieces'} ·{' '}

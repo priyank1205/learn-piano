@@ -1,3 +1,4 @@
+import { syllabus } from '../curriculum/syllabus.ts';
 import type { Track } from '../daily/coach.ts';
 import type { Focus } from '../daily/music.ts';
 import { isEdition, voiceLengths } from '../song/editions/index.ts';
@@ -26,7 +27,9 @@ const stages: Partial<Record<SongId, number>> = {
   'prelude-in-e-minor': 8,
   'fur-elise': 8,
 };
-export const stageOf = (id: SongId) => piece(id).stage ?? stages[id] ?? 1;
+export const stageOf = (id: SongId) =>
+  syllabus.findIndex((s) => s.pieces.includes(id)) + 1 ||
+  (piece(id).stage ?? stages[id] ?? 1);
 export function atStage(
   stage: number,
   focus: Focus,

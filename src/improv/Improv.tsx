@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { Guide } from '../teaching/Classroom.tsx';
 import { improvLesson } from '../teaching/improv.ts';
 import { useMemo, useRef, useState, type RefObject } from 'react';
@@ -626,7 +627,12 @@ function Room({
 export default function Improv({ query }: { query: URLSearchParams }) {
   const store = useProgressStore();
   const now = asOf(usePracticeTime(), store.sessions);
-  const plan = improvPlan(store.settings.improv, store.sessions, now);
+  const plan = improvPlan(
+    store.settings.improv,
+    store.sessions,
+    now,
+    entryFor(store.settings, 'improv')
+  );
   const visit = useRef<string | undefined>(undefined);
   const daily = useDailyLesson();
   const [preview, setPreview] = useState(() => daily?.preview ?? !midi.connectedInput);

@@ -1,3 +1,4 @@
+import { entryFor } from './entry.ts';
 import Why from '../mastery/Why.tsx';
 import { coachedPlan, tracks } from '../daily/coach.ts';
 import Icon from '../Icon.tsx';
@@ -51,12 +52,27 @@ export default function Roadmap() {
       ? exam.current.count + ' of 4 papers passed'
       : 'Check your skills on unseen music';
 
-  const read = readingPlan(s.sessions, now);
-  const ear = earPlan(s.sessions, now);
-  const theory = theoryPlan(s.settings.theory, s.sessions, now);
-  const improv = improvPlan(s.settings.improv, s.sessions, now);
+  const read = readingPlan(s.sessions, now, entryFor(s.settings, 'reading'));
+  const ear = earPlan(s.sessions, now, entryFor(s.settings, 'ear'));
+  const theory = theoryPlan(
+    s.settings.theory,
+    s.sessions,
+    now,
+    entryFor(s.settings, 'theory')
+  );
+  const improv = improvPlan(
+    s.settings.improv,
+    s.sessions,
+    now,
+    entryFor(s.settings, 'improv')
+  );
   const music = musicalityPlan(s.settings, s.sessions, now);
-  const technique = techniquePlan(s.sessions, now, s.settings.technique);
+  const technique = techniquePlan(
+    s.sessions,
+    now,
+    s.settings.technique,
+    entryFor(s.settings, 'technique')
+  );
   const moves = movementPlan(s.settings.technique?.movement, now);
   const readings = artPlan(s.settings.musicality?.artistry, now);
   const skills = [
@@ -258,19 +274,20 @@ export default function Roadmap() {
       <details className="read-tools">
         <summary>How progress works</summary>
         <p>
-          The path counts studies, repertoire and project reflections. Skipping a stage
-          leaves it open. Technique counts independent MIDI checks you marked comfortable.
-          Movement and artistry count positive personal or human reviews. Musicality
-          counts independent listening and editing checks. Piano feedback stays separate.
-          Reading and ear training count independent checks on fresh examples. Theory
-          counts ideas you applied independently. Exam papers count on their own and never
-          tick a step here. Improvisation counts goals you heard in your own playing and
-          chose to keep. Exploring a bar on MIDI counts once per bar in the selected
-          edition. You can try all four skills there without changing course results.
+          The path counts studies, tunes and pieces. Skipping a stage leaves it open.
+          Technique counts independent MIDI checks you marked comfortable. Movement and
+          artistry count positive personal or human reviews. Musicality counts independent
+          listening and editing checks. Piano feedback stays separate. Reading and ear
+          training count independent checks on fresh examples. Theory counts ideas you
+          applied independently. Exam papers count on their own and never tick a step
+          here. Improvisation counts goals you heard in your own playing and chose to
+          keep. Exploring a bar on MIDI counts once per bar in the selected edition. You
+          can try all four skills there without changing course results.
         </p>
         <p>
-          These are practice milestones. For concert-level playing, work with a teacher on
-          technique, tone, touch, interpretation and live performance.
+          These are practice milestones. The path ends at Level 10, ready for diploma
+          study with a teacher. Tone, touch, pedalling and live performance need one well
+          before that.
         </p>
       </details>
     </section>

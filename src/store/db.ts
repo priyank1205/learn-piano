@@ -27,9 +27,10 @@ import { SCHEMA_VERSION } from './types.ts';
 
 const DB_NAME = 'learn-piano';
 
-/** The five stores of architecture.md section 8, plus the schema stamp. */
+/** The five stores of architecture.md section 8, the schema stamp, and the
+ * lessons the app made itself. */
 export type StoreName =
-  'meta' | 'itemState' | 'repLog' | 'sessionLog' | 'rawMidi' | 'settings';
+  'meta' | 'itemState' | 'repLog' | 'sessionLog' | 'rawMidi' | 'settings' | 'pieces';
 
 function instance(name: StoreName): LocalForage {
   return localforage.createInstance({
@@ -50,6 +51,7 @@ export const stores: Record<StoreName, LocalForage> = {
   sessionLog: instance('sessionLog'),
   rawMidi: instance('rawMidi'),
   settings: instance('settings'),
+  pieces: instance('pieces'),
 };
 
 /** Every value in a store, in key order. Keys are built so that is time order. */

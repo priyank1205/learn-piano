@@ -82,6 +82,8 @@ export class DailyFlow {
   private prevMistakes = 0;
   private reviewing = false;
   readonly coach?: CoachPlan;
+  /** Minutes of set pieces to follow this session. */
+  after = 0;
   work: DailyWork = { attempts: 0 };
   inLesson = false;
   lessonPaused = false;

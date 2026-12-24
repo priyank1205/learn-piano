@@ -1,3 +1,4 @@
+import { entryFor } from '../curriculum/entry.ts';
 import { tuneById } from '../book/tunes.ts';
 import { journey, stageNumber } from '../curriculum/progress.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
@@ -7,6 +8,13 @@ import { examPlan, paperNames, papers } from '../exam/plan.ts';
 import { practiceFor, reviewFocus } from '../exam/review.ts';
 import { improvPlan } from '../improv/path.ts';
 import { atStage, stageOf } from '../mastery/repertoire.ts';
+import { hoursFor, yearsText } from '../lesson/hours.ts';
+import { setPieces, taught } from '../lesson/pieces/index.ts';
+import { UPPER } from '../lesson/stages.ts';
+import { nameOf } from '../lesson/open.ts';
+import type { PieceId } from '../lesson/plan.ts';
+import { openPieces } from '../lesson/today.ts';
+import { nextStep, setPlan } from '../lesson/progress.ts';
 import { musicalityPlan } from '../musicality/plan.ts';
 import { readingPlan } from '../reading/levels.ts';
 import { piece, songUrl, type SongId } from '../song/catalog.ts';
@@ -35,7 +43,7 @@ export const emphases = {
   improv: 'Improvising',
 } as const;
 export type Emphasis = keyof typeof emphases;
-export const lengths = [10, 20, 30] as const;
+export const lengths = [10, 20, 30, 45, 60] as const;
 export interface PlannerState {
   /** Monday is 0. */
   days?: readonly number[];
@@ -49,13 +57,15 @@ export const defaults = {
   emphasis: 'balanced',
 } as const satisfies PlannerState;
 
-export function preferences(state: PlannerState | undefined) {
+/** Set pieces need longer than ten minutes, unless the pianist says otherwise. */
+export const usual = (stage: number) => (stage >= UPPER ? 30 : defaults.minutes);
+export function preferences(state: PlannerState | undefined, stage = 0) {
   const days = [...new Set(state?.days ?? defaults.days)]
     .filter((d) => Number.isInteger(d) && d >= 0 && d < 7)
     .sort((a, b) => a - b);
   return {
     days: days.length ? days : [...defaults.days],
-    minutes: state?.minutes ?? defaults.minutes,
+    minutes: state?.minutes ?? usual(stage),
     emphasis: state?.emphasis ?? defaults.emphasis,
   };
 }
@@ -102,7 +112,7 @@ const doneCost = (path: ReturnType<typeof journey>) =>
 /** Practice days a week and work per session, blended with a cautious guess. */
 export function pace(input: Inputs) {
   const { settings, rows, now } = input;
-  const want = preferences(settings.planner);
+  const want = preferences(settings.planner, pathAt(input, now).active.number);
   const played = rows.filter((r) => counts(r) && r.startTs <= now);
   const first = Math.min(now, ...played.map((r) => r.startTs));
   const from = Math.max(dayStart(first), addDays(now, -HISTORY_DAYS));
@@ -143,25 +153,27 @@ const taskName = (row: SessionRow) => {
     names.add(
       a.exam
         ? 'Exam · ' + paperNames[a.exam.paper]
-        : a.tune
-          ? (tuneById(a.tune.id)?.title ?? 'Tune book')
-          : a.technique
-            ? 'Technique'
-            : a.reading
-              ? 'Sight-reading'
-              : a.ear
-                ? 'Ear training'
-                : a.theory
-                  ? 'Music theory'
-                  : a.improv
-                    ? 'Improvisation'
-                    : a.performance
-                      ? 'Performance'
-                      : a.rehearsal
-                        ? 'Practice loop'
-                        : a.musicality
-                          ? 'Musicality'
-                          : 'Learning path'
+        : a.piece
+          ? nameOf(a.piece.id as PieceId).title
+          : a.tune
+            ? (tuneById(a.tune.id)?.title ?? 'Tune book')
+            : a.technique
+              ? 'Technique'
+              : a.reading
+                ? 'Sight-reading'
+                : a.ear
+                  ? 'Ear training'
+                  : a.theory
+                    ? 'Music theory'
+                    : a.improv
+                      ? 'Improvisation'
+                      : a.performance
+                        ? 'Performance'
+                        : a.rehearsal
+                          ? 'Practice loop'
+                          : a.musicality
+                            ? 'Musicality'
+                            : 'Learning path'
     );
   if (row.song) names.add(piece(row.song.id as SongId).title);
   if (row.reps) names.add('Drills');
@@ -172,11 +184,16 @@ const isTrack = (e: Emphasis): e is Track => e in tracks;
 
 export function weekPlan(input: Inputs) {
   const { settings, reps, rows, now } = input;
-  const want = preferences(settings.planner);
+  const want = preferences(settings.planner, pathAt(input, now).active.number);
   const monday = weekStart(now);
   const today = dayStart(now);
   const coach = coachedPlan(settings, reps, rows, now);
-  const technique = techniquePlan(rows, now, settings.technique);
+  const technique = techniquePlan(
+    rows,
+    now,
+    settings.technique,
+    entryFor(settings, 'technique')
+  );
   const path = pathAt(input, now);
   const exam = examPlan(rows, now, path.active.number);
   const review = reviewFocus(settings.exam?.reviews, now);
@@ -189,11 +206,18 @@ export function weekPlan(input: Inputs) {
 
   const music = musicalityPlan(settings, rows, now).next.lesson;
   const place = coach.place;
-  const pieces: Block | undefined = place && {
-    title: 'Your piece',
-    detail: piece(place.song).title + ' · Bar ' + place.bar,
-    href: barUrl(place),
-  };
+  const set = openPieces(setPlan(rows, now), path.active.stage.id, 1).at(-1);
+  const pieces: Block | undefined = set
+    ? {
+        title: 'Set piece',
+        detail: piece(set.piece.id).title + ' · ' + nextStep(set),
+        href: '#/piece?minutes=' + Math.max(10, want.minutes - 10),
+      }
+    : place && {
+        title: 'Your piece',
+        detail: piece(place.song).title + ' · Bar ' + place.bar,
+        href: barUrl(place),
+      };
   // Hands rest for the day after pain, so nothing here asks them to work.
   const moves: Block | undefined = technique.pause
     ? undefined
@@ -346,7 +370,7 @@ function level({ settings, rows }: Inputs, area: Area, at: number) {
  */
 export function monthPlan(input: Inputs) {
   const { settings, rows, now } = input;
-  const want = preferences(settings.planner);
+  const want = preferences(settings.planner, pathAt(input, now).active.number);
   const start = monthStart(now);
   const end = monthStart(now, 1);
   const played = rows.filter((r) => counts(r) && r.startTs <= now);
@@ -442,22 +466,28 @@ export interface Chapter {
 const EARLY = 0.75;
 const LATE = 1.6;
 
+const upperHours = hoursFor(taught.map((p) => p.level));
 export function yearPlan(input: Inputs) {
   const { settings, rows, now } = input;
   const path = pathAt(input, now);
   const speed = pace(input);
+  const want = preferences(settings.planner, pathAt(input, now).active.number);
   const horizon = monthStart(now, 12);
   const goal = settings.songGoal;
   const goalStage = goal ? stageOf(goal) : undefined;
-  let work = 0;
+  let weeks = 0;
   const all: Chapter[] = path.finished
     ? []
     : path.stages
         .slice(path.active.number)
         .filter((s) => !s.done)
         .map((s) => {
-          work += (s.total - s.cleared) * stepCost(s.number);
-          const weeks = work / Math.max(0.5, speed.weekly);
+          // Set pieces take the hours they usually take, however fast the steps go.
+          const pieces = setPieces[s.stage.id as keyof typeof setPieces];
+          weeks += pieces
+            ? (hoursFor(pieces.map((p) => p.level)) * (1 - s.cleared / s.total)) /
+              ((speed.perWeek * want.minutes) / 60)
+            : ((s.total - s.cleared) * stepCost(s.number)) / Math.max(0.5, speed.weekly);
           const id =
             goal && goalStage === s.number + 1
               ? goal
@@ -473,7 +503,9 @@ export function yearPlan(input: Inputs) {
             piece: { id, title: piece(id).title, href: songUrl(id) },
           };
         });
-  const chapters = all.filter((c) => c.early < horizon);
+  const long = Math.max(want.minutes, path.active.number < UPPER ? usual(UPPER) : 0);
+  // The stage in hand is always worth showing, however long it takes.
+  const chapters = all.filter((c, i) => !i || c.early < horizon);
   return {
     now,
     horizon,
@@ -483,6 +515,13 @@ export function yearPlan(input: Inputs) {
     stages: syllabus.map((s) => s.id),
     level: stageNumber(path.active.number),
     finished: path.finished,
+    // Later stages need longer sessions, so ten minutes is no guide to them.
+    upper: {
+      hours: upperHours,
+      time: yearsText(upperHours, long, speed.perWeek),
+      hour: yearsText(upperHours, 60, 6),
+      minutes: long,
+    },
     song: goal && {
       title: piece(goal).title,
       href: songUrl(goal),

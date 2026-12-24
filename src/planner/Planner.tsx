@@ -1,3 +1,4 @@
+import { stageOf } from '../lesson/stages.ts';
 import { useMemo, useState } from 'react';
 import { session } from '../audio/index.ts';
 import Icon from '../Icon.tsx';
@@ -74,9 +75,9 @@ function DayRow({ day }: { day: Day }) {
   );
 }
 
-function Setup() {
+function Setup({ stage }: { stage: number }) {
   const { settings } = useProgressStore();
-  const want = preferences(settings.planner);
+  const want = preferences(settings.planner, stage);
   const [error, fail] = useState('');
   const save = (patch: PlannerState) =>
     store.writeSettings({ planner: { ...settings.planner, ...patch } }).then(
@@ -225,6 +226,14 @@ function Year({ plan }: { plan: YearPlan }) {
           {plan.later} more {plan.later === 1 ? 'stage' : 'stages'} after that.
         </p>
       )}
+      {!plan.finished && (
+        <p>
+          Stages 6 to 9 usually take around {plan.upper.hours.toLocaleString('en')} hours.
+          That is {plan.upper.time} at {plan.upper.minutes} minutes on your practice days,
+          or {plan.upper.hour} at an hour, six days a week. The figure comes from the
+          study time a UK exam board publishes for its grades.
+        </p>
+      )}
       {plan.song && (
         <p>
           {plan.song.ahead
@@ -284,7 +293,7 @@ export default function Planner() {
             <DayRow key={d.ts} day={d} />
           ))}
         </ol>
-        <Setup />
+        <Setup stage={stageOf(s.settings, s.sessions, now)} />
       </section>
       <Month plan={goals} />
       <Year plan={year} />

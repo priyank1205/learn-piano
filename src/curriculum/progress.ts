@@ -1,5 +1,7 @@
 import { tuneAttempts, tuneProgress } from '../book/progress.ts';
 import { tunesFor, tuneUrl } from '../book/tunes.ts';
+import { pieceUrl, taughtPiece } from '../lesson/pieces/index.ts';
+import { pieceAttempts, pieceProgress, stateOf } from '../lesson/progress.ts';
 import { courseProgress, isCourse } from '../song/course/plan.ts';
 import { piece, songUrl, type SongId } from '../song/catalog.ts';
 import { repertoire } from '../song/score.ts';
@@ -33,10 +35,12 @@ export interface StudyAttempt {
   ear?: import('../ear/lessons.ts').EarEvidence;
   exam?: import('../exam/plan.ts').ExamEvidence;
   tune?: import('../book/progress.ts').TuneEvidence;
+  piece?: import('../lesson/progress.ts').PieceEvidence;
 }
 export const isPathAttempt = (a: StudyAttempt) =>
   !a.exam &&
   !a.tune &&
+  !a.piece &&
   !a.reading &&
   !a.ear &&
   !a.theory &&
@@ -70,7 +74,31 @@ export function placement(run?: FirstRun) {
   return ready(a.chords) && ready(a.touch) && ready(a.ear) ? 2 : 1;
 }
 
-function repertoireGoal(id: SongId, rows: readonly SessionRow[]) {
+function repertoireGoal(
+  id: SongId,
+  rows: readonly SessionRow[],
+  played: readonly StudyAttempt[],
+  now: number
+) {
+  // Set pieces are taught here and have their own pass mark.
+  const set = taughtPiece(id);
+  if (set) {
+    const progress = pieceProgress(set, played, now);
+    return {
+      id,
+      title: piece(id).title,
+      url: pieceUrl(id, progress.attempts.length ? progress.next.id : undefined),
+      done: progress.passed,
+      detail: [
+        piece(id).composer,
+        'Level ' + set.level,
+        set.pedal && 'Needs a pedal',
+        stateOf(progress),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
+  }
   let done: boolean;
   const course = isCourse(id);
   const url = songUrl(id, piece(id).genre === 'Classical' ? 'classical' : 'all');
@@ -115,6 +143,7 @@ export function journey(
   }
 
   const played = tuneAttempts(rows);
+  const learned = pieceAttempts(rows);
   // Tunes joined the path later than the studies. Anyone already working in a
   // later stage keeps their place, and earlier tunes are there for the fun of it.
   const reached = syllabus.findLastIndex((stage) =>
@@ -125,7 +154,7 @@ export function journey(
       lesson.studies.map((_, index) => ({ lesson, index }))
     );
     const pending = targets.filter((t) => !completed.has(studyKey(t.lesson, t.index)));
-    const pieces = stage.pieces.map((id) => repertoireGoal(id, rows));
+    const pieces = stage.pieces.map((id) => repertoireGoal(id, rows, learned, now));
     const projects = (stage.projects ?? []).map((p, i) => {
       const key = projectKey(stage, i);
       const note = settings.path?.reflections?.[key];
@@ -135,12 +164,8 @@ export function journey(
     const optional = number < reached;
     const waiting = optional ? [] : tunes.filter((t) => !t.passed);
     const remaining =
-      pending.length +
-      waiting.length +
-      pieces.filter((p) => !p.done).length +
-      projects.filter((p) => !p.done).length;
-    const total =
-      targets.length + (optional ? 0 : tunes.length) + pieces.length + projects.length;
+      pending.length + waiting.length + pieces.filter((p) => !p.done).length;
+    const total = targets.length + (optional ? 0 : tunes.length) + pieces.length;
     const next = pending[0];
     // A lesson leads into the tunes that use it, then the next lesson.
     const order = (id: string) => stage.lessons.findIndex((l) => l.id === id);
@@ -150,19 +175,13 @@ export function journey(
         ? first
         : undefined;
     const song = pieces.find((p) => !p.done);
-    const project = projects.find((p) => !p.done);
     const title =
-      tune?.tune.title ??
-      next?.lesson.title ??
-      song?.title ??
-      project?.title ??
-      'Stage complete';
+      tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Stage complete';
     const url = tune
       ? tuneUrl(tune.tune)
       : next
         ? studyUrl(next.lesson, next.index)
-        : (song?.url ??
-          stageUrl(stage) + (project ? '&review=' + projects.indexOf(project) : ''));
+        : (song?.url ?? stageUrl(stage));
     return {
       stage,
       number,
