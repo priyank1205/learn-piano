@@ -31,7 +31,7 @@ The instrument is a **Casio CTK-2400** over USB-MIDI to a MacBook. These were co
 - Local persistence (IndexedDB); retain raw MIDI for the last 20 sessions so tolerance changes can re-grade history
 - Vite + React + TypeScript
 
-**Clock gotcha:** Web MIDI timestamps and `AudioContext.currentTime` have different origins. Compute the offset once at startup and convert. Getting this wrong makes every timing score off by a constant.
+**Clock gotcha:** Web MIDI timestamps and `AudioContext.currentTime` have different origins. Compute the offset at startup, check it again before every timed run, and convert. It moves when the sound pauses (the Mac sleeps, a headset drops out) or the output changes. Getting this wrong makes every timing score off by a constant. `src/audio/index.ts` does this for every screen, so take beat times from there and never convert them yourself. It also takes off the delay found by the keyboard check (`docs/keyboard-check.md`).
 
 ## Design principles
 

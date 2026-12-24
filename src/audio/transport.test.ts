@@ -3,11 +3,10 @@
  *
  * There is not much arithmetic here and it is all trivial, which is exactly why
  * it is tested. CLAUDE.md names this conversion as the app's single most
- * expensive mistake: "Web MIDI timestamps and AudioContext.currentTime have
- * different origins. Compute the offset once at startup and convert. Getting
- * this wrong makes every timing score off by a constant." A constant error has
- * no symptom. Nothing crashes, no number looks absurd, and the user concludes he
- * rushes.
+ * expensive mistake: Web MIDI timestamps and AudioContext.currentTime have
+ * different origins, and "getting this wrong makes every timing score off by a
+ * constant." A constant error has no symptom. Nothing crashes, no number looks
+ * absurd, and the user concludes he rushes.
  *
  * So these assert the conversion in both directions and pin the one thing that
  * would be easy to get backwards: the count-in is not part of the grid.
