@@ -226,6 +226,26 @@ a.text-link .icon {
 a.text-link:hover .icon {
   transform: translateX(3px);
 }
+.lean-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin: 0;
+  padding: 14px 18px;
+  text-align: left;
+  color: var(--ink-60);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+}
+.lean-note span {
+  flex: 1 1 300px;
+}
+.setup .toolbar {
+  margin-top: 18px;
+}
 .setup {
   width: min(440px, 92vw);
 }

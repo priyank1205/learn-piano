@@ -16,7 +16,7 @@ Open **Tune book** from Tonight or Path, or go to `#/tunes`. It holds 38 short t
 2. **With the beat** gives a count-in. Choose Slow (65%), Steady (85%) or Full speed. For a one-hand tune, **Piano plays along** adds an accompaniment.
 3. After a miss, practise the bar it happened in, then go back to the whole tune.
 
-A right note that comes late is reported as late, up to halfway to the next note. It counts against the beat, not the notes.
+A right note that comes late is reported as late, up to halfway to the next note. It counts against the beat, not the notes. If every note is late by the same amount, the page suggests the [keyboard check](keyboard-check.md).
 
 A tune passes with 90% of the notes right and 85% on time, at 85% of full speed or faster. Bar practice, slow takes and one hand of a two-hand tune are saved as practice. On-screen playing is an unsaved preview. **Guide me** demonstrates the tune first.
 

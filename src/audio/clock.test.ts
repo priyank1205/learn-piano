@@ -17,6 +17,7 @@ import {
   midiTsToContextTime,
   offsetMsFromPair,
   readOffsetMs,
+  trueUp,
 } from './clock.ts';
 import type { ClockSource } from './clock.ts';
 import { median } from '../stats.ts';
@@ -341,5 +342,31 @@ describe('driftMs', () => {
     const cal = await calibrate(good, { yieldFn: noYield });
     const dead: ClockSource = { currentTime: 1, sampleRate: 48000 };
     expect(driftMs(dead, cal)).toBeNull();
+  });
+});
+
+describe('trueUp', () => {
+  const at = (offsetMs: number, opts = {}) => fakeSource({ offsetMs, ...opts });
+
+  it('follows the clocks after the sound has been paused', async () => {
+    const before = await calibrate(at(1000), { yieldFn: noYield });
+    // The output stopped for three seconds while the keyboard's clock ran on.
+    const after = trueUp(at(4000, { startContextTime: 13 }), before);
+    expect(after.offsetMs).toBeCloseTo(4000, 3);
+    // Three seconds out would have put every note of the next take on the wrong beat.
+    expect(contextTimeToMidiTs(14, after.offsetMs)).toBeCloseTo(18000, 3);
+  });
+
+  it('follows a change of headphones', async () => {
+    const before = await calibrate(at(1000), { yieldFn: noYield });
+    const after = trueUp(at(1160, { outputLatency: 0.172 }), before);
+    expect(after.offsetMs).toBeCloseTo(1160, 3);
+    expect(after.outputLatencyMs).toBeCloseTo(172, 3);
+  });
+
+  it('leaves the calibration alone for ordinary wobble or an unreadable clock', async () => {
+    const before = await calibrate(at(1000), { yieldFn: noYield });
+    expect(trueUp(at(1003), before)).toBe(before);
+    expect(trueUp(at(5000, { getOutputTimestamp: () => ({}) }), before)).toBe(before);
   });
 });

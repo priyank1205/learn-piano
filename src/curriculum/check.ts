@@ -1,4 +1,4 @@
-import { tendency, tendencyCue } from '../grade/tendency.ts';
+import { evenLean, tendency, tendencyCue } from '../grade/tendency.ts';
 import { graderFor } from '../grade/graders.ts';
 import { DEFAULT_TOLERANCES, type DrillInstance } from '../grade/types.ts';
 import type { NormalizedEvent } from '../midi.ts';
@@ -70,6 +70,8 @@ export interface Feedback {
   result: StudyAttempt['result'];
   message: string;
   trouble?: number;
+  /** Set when every note was off by about the same amount. */
+  lean?: number;
 }
 export function checkTime(
   spec: DrillInstance,
@@ -105,9 +107,11 @@ export function checkTime(
   const timing = slip.status === 'early' || slip.status === 'late';
   const key = names(slip.expected, study);
   const habit = timing ? tendency(result.perEvent) : undefined;
+  const lean = timing ? evenLean(result.perEvent) : undefined;
   return {
     result: 'retry',
     trouble: slip.index,
+    lean,
     message:
       'Change ' +
       (slip.index + 1) +
@@ -119,7 +123,7 @@ export function checkTime(
           ' ms ' +
           slip.status +
           '.' +
-          (habit ? ' ' + tendencyCue(habit) : '')
+          (habit ? ' ' + tendencyCue(habit, lean) : '')
         : slip.status === 'wrong'
           ? ' was the target. You played ' + names(slip.played, study) + '.'
           : ' was missing. Try the notes around it slowly.'),

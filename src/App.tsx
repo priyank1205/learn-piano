@@ -13,6 +13,7 @@ import { practicePlan } from './first/profile.ts';
 import { counts, store, useProgressStore } from './store/index.ts';
 
 const Musicality = lazy(() => import('./musicality/Musicality.tsx'));
+const Check = lazy(() => import('./keyboard/Check.tsx'));
 const Exam = lazy(() => import('./exam/Exam.tsx'));
 const Planner = lazy(() => import('./planner/Planner.tsx'));
 const Technique = lazy(() => import('./technique/Technique.tsx'));
@@ -42,6 +43,7 @@ const NAV = [
 ] as const;
 
 const WORKSHOP = [
+  { path: '/check', label: 'Keyboard check', icon: 'metronome' },
   { path: '/grader', label: 'Grader bench', icon: 'sliders' },
   { path: '/audio', label: 'Sound & clock', icon: 'sound' },
   { path: '/inspector', label: 'MIDI inspector', icon: 'piano' },
@@ -206,6 +208,10 @@ export default function App() {
   useEffect(() => {
     void store.load();
   }, []);
+  const shift = s.settings.keyboard?.shiftMs ?? 0;
+  useEffect(() => {
+    session.shiftMs = shift;
+  }, [shift]);
   useEffect(() => {
     document.title =
       (first
@@ -292,11 +298,21 @@ export default function App() {
       </header>
       <main>
         <Classroom key={route}>
-          {workshop && <h1 className="page-title">{workshop.label}</h1>}
+          {workshop && route !== '/check' && (
+            <h1 className="page-title">{workshop.label}</h1>
+          )}
           {route === '/inspector' ? (
             <Inspector />
           ) : route === '/audio' ? (
             <AudioScreen />
+          ) : route === '/check' ? (
+            <Suspense fallback={<p aria-busy="true">Opening the check…</p>}>
+              {s.status === 'ready' ? (
+                <Check />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open the check. Reload to try again.</p>
+              ) : null}
+            </Suspense>
           ) : route === '/grader' ? (
             <Suspense fallback={<p aria-busy="true">Opening the grader…</p>}>
               <GraderScreen />

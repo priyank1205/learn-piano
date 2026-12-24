@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { EventGrade } from './types.ts';
-import { tendency, tendencyCue } from './tendency.ts';
+import { evenLean, tendency, tendencyCue } from './tendency.ts';
 
 const grade = (errors: (number | null)[], gap = 500) =>
   errors.map(
@@ -35,4 +35,13 @@ it('gives each habit its own advice', () => {
     tendencyCue({ kind, ms: 40 })
   );
   expect(new Set(cues).size).toBe(4);
+});
+
+it('only suspects the equipment when every note is off by the same amount', () => {
+  expect(evenLean(grade([85, 92, 78, 88, 84, 90]))).toBe(86);
+  expect(evenLean(grade([-55, -60, -52, -58, -54, -57]))).toBe(-56);
+  // A small lean, wandering hands and a change of speed are all playing.
+  expect(evenLean(grade([30, 34, 28, 31, 33, 30]))).toBeUndefined();
+  expect(evenLean(grade([20, 150, 60, 170, 90, 30]))).toBeUndefined();
+  expect(evenLean(grade([0, 22, 40, 65, 80, 105]))).toBeUndefined();
 });

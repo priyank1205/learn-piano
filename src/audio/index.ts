@@ -11,7 +11,7 @@
  *     echoing a keyboard: it would put a tenth of a second between the key and
  *     the sound.
  *  3. Render the sample bank and hand it to a Tone.Sampler.
- *  4. Calibrate the MIDI-to-audio clock offset, once, and keep it.
+ *  4. Calibrate the MIDI-to-audio clock offset, and check it before every run.
  *  5. Subscribe the routing engine to the MIDI stream.
  *
  * Slice 6 added two ways for the app to make a sound on purpose rather than in
@@ -28,7 +28,7 @@ import { AudioOut } from './engine.ts';
 import type { PianoVoice, SustainMode } from './engine.ts';
 import { buildSampleBank } from './piano.ts';
 import type { BankProgress } from './piano.ts';
-import { calibrate, driftMs } from './clock.ts';
+import { calibrate, driftMs, trueUp } from './clock.ts';
 import type { Calibration, ClockSource } from './clock.ts';
 import { contextTimeToMidiTs } from './clock.ts';
 import { planPulse } from './transport.ts';
@@ -135,6 +135,12 @@ class AudioSession {
   progress: BankProgress | null = null;
   bank: BankStats | null = null;
   volumeDb = DEFAULT_VOLUME_DB;
+  /**
+   * How late this pianist's notes reach the app on this equipment, from the
+   * keyboard check. Every grid the app hands out moves by it, so a delay in the
+   * headphones is never marked as a late note.
+   */
+  shiftMs = 0;
 
   /** The run the pulse drill is currently playing against, if any. */
   pulse: PulsePlan | null = null;
@@ -189,11 +195,34 @@ class AudioSession {
 
   /** Auditioning the piano does not require access to MIDI devices. */
   startSound(): Promise<void> {
-    if (this.status === 'ready') return Promise.resolve();
-    this.starting ??= this.preparePiano().finally(() => {
+    if (this.status === 'ready' && context?.rawContext.state === 'running') {
+      this.trueUp();
+      return Promise.resolve();
+    }
+    this.starting ??= (
+      this.status === 'ready' ? this.wake() : this.preparePiano()
+    ).finally(() => {
       this.starting = undefined;
     });
     return this.starting;
+  }
+
+  /** The output stopped while nobody was playing. Start it and re-read the clocks,
+   * which can't be compared until sound is moving again. */
+  private async wake(): Promise<void> {
+    await context?.resume();
+    await this.recalibrate();
+  }
+
+  private trueUp(): void {
+    const raw = clockSource();
+    if (raw && calibration) calibration = trueUp(raw, calibration);
+  }
+
+  /** Where a moment of sound falls on the keyboard's clock, for anything played in time. */
+  private get gridOffsetMs(): number | undefined {
+    this.trueUp();
+    return calibration ? calibration.offsetMs + this.shiftMs : undefined;
   }
 
   private async preparePiano(): Promise<void> {
@@ -354,7 +383,7 @@ class AudioSession {
     noteSec = EAR_NOTE_SEC
   ): { endsAtSec: number; endsAtMs: number } | null {
     if (!this.sampler || pitches.length === 0) return null;
-    const offsetMs = calibration?.offsetMs;
+    const offsetMs = this.gridOffsetMs;
     if (offsetMs === undefined) return null;
     void context?.resume();
 
@@ -397,7 +426,7 @@ class AudioSession {
     pickupBeats?: number;
   }): PulsePlan | null {
     if (!this.click || !context) return null;
-    const offsetMs = calibration?.offsetMs;
+    const offsetMs = this.gridOffsetMs;
     if (offsetMs === undefined) return null;
     void context.resume();
 
@@ -459,8 +488,7 @@ class AudioSession {
     loop?: { bpm: number; beats: number; countIn: number; once?: boolean; meter?: number }
   ) {
     this.stopClip();
-    if ((!notes.length && !loop?.once) || !this.makeClipVoice || !context || !calibration)
-      return null;
+    if ((!notes.length && !loop?.once) || !this.makeClipVoice || !context) return null;
     const ctx = context;
     void ctx.resume();
     const plan = loop
@@ -471,7 +499,8 @@ class AudioSession {
           beatsPerBar: loop.meter,
         })
       : null;
-    if (loop && !plan) return null;
+    const offsetMs = this.gridOffsetMs;
+    if ((loop && !plan) || offsetMs === undefined) return null;
     this.ownsPulse = !!plan;
     const start = plan?.gridStartSec ?? ctx.currentTime + PULSE_LEAD_SEC;
     const voice = this.makeClipVoice();
@@ -501,7 +530,7 @@ class AudioSession {
       };
       fill();
     }
-    const startsAtMs = contextTimeToMidiTs(start, calibration.offsetMs);
+    const startsAtMs = plan?.gridStartMs ?? contextTimeToMidiTs(start, offsetMs);
     return {
       startsAtMs,
       endsAtMs:

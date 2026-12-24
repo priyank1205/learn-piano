@@ -733,6 +733,8 @@ class ProgressStore {
       await stores.settings.setItem('settings', {
         ...DEFAULT_SETTINGS,
         ...backup.settings,
+        // The check belongs to the equipment in use now, not to the backup.
+        keyboard: this.settings.keyboard ?? backup.settings.keyboard,
       });
     }
 

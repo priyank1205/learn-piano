@@ -2,6 +2,8 @@ import { useId, useRef } from 'react';
 import { session, useAudioSession } from './audio/index.ts';
 import { useMidiState } from './midi.ts';
 import Icon from './Icon.tsx';
+import { allowed } from './keyboard/measure.ts';
+import { useProgressStore } from './store/index.ts';
 
 /** Keep setup reachable from any route, including a drill chosen before plugging in. */
 export default function ConnectButton({ compact = false }: { compact?: boolean }) {
@@ -10,6 +12,7 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
   const midi = useMidiState();
   const sound = useAudioSession();
   const input = midi.connectedInput;
+  const { keyboard } = useProgressStore().settings;
   const ready = midi.status === 'ready' && sound.status === 'ready';
   const busy = midi.status === 'enabling' || sound.status === 'starting';
   const failed = midi.status === 'error' || sound.status === 'error';
@@ -113,6 +116,18 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
               </p>
             )}
           </div>
+          {input && (
+            <a
+              className="text-link"
+              href="#/check"
+              onClick={() => dialog.current?.close()}
+            >
+              {keyboard
+                ? allowed(keyboard.shiftMs) + ' · Check again'
+                : 'Make sure your timing is marked fairly · 1 min'}{' '}
+              <Icon name="arrow" size={16} />
+            </a>
+          )}
           <div className="toolbar">
             {ready ? (
               <button className="primary" onClick={() => dialog.current?.close()}>

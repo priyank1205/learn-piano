@@ -5,6 +5,7 @@ import type { WriteStudy } from '../daily/lesson.ts';
 import TakePlayer from '../daily/TakePlayer.tsx';
 import Keyboard from '../ear/Keyboard.tsx';
 import Icon from '../Icon.tsx';
+import LeanNote from '../keyboard/LeanNote.tsx';
 import { barOf } from '../reading/check.ts';
 import { example, type Page, type Part } from '../reading/music.ts';
 import Sheet from '../reading/Sheet.tsx';
@@ -232,6 +233,7 @@ export function Turn(props: TurnProps) {
         </div>
       </div>
       {turn.error && <p role="alert">{turn.error}</p>}
+      {!preview && <LeanNote ms={result?.feedback.lean} />}
       {result && timed && !result.silent && (
         <TakePlayer
           latest={result.take}
