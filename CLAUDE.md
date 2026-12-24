@@ -40,17 +40,21 @@ The instrument is a **Casio CTK-2400** over USB-MIDI to a MacBook. These were co
 - **Grade latency, not just correctness.** The user's deficit is speed, not knowledge. <1.2s automatic, 1.2–3s known, >3s not known.
 - **Gamification is the skill tree.** Do not add XP, badges, or streak layers on top of it.
 
-## V1 scope — hard stop
+## Where the app is now
 
-Ship exactly three drills, then stop and let the user practise for two weeks before building anything else:
+The original V1 was three drills: the inversion trainer, the chord-detection HUD and the finger legato drill. It shipped long ago and is no longer a limit. The app is now a full course. `docs/roadmap.md` lists everything in it, and each part has its own file in `docs/`.
 
-1. Inversion trainer, latency-scored
-2. Live chord-detection HUD
-3. Finger legato drill
+- **Daily session** at `#/daily`, planned by a coach that picks up what needs work (`docs/mastery.md`)
+- **Nine-stage path**, with 38 tunes in stages 1 to 5 and 23 set pieces in stages 6 to 9 (`docs/curriculum.md`, `docs/tunes.md`, `docs/set-pieces.md`)
+- **A guided lesson for any piece**, including songs added from a file (`docs/any-song.md`)
+- **Courses** in technique, sight-reading, ear training, theory, improvisation and musicality
+- **Stage exams, teacher reviews and a long-term plan** (`docs/exams.md`, `docs/planner.md`)
 
-**Not in V1:** the fusion engine (it needs mastery history that does not exist yet), repertoire, sheet music, scale trainer, ear training, hand independence. They are designed, not built.
+**Not built:** the fusion engine in `docs/session-generator.md`.
 
-Also instrument **sessions per week** from day one. In weeks 1–2 that is the only metric that matters.
+**Not tested on the real keyboard:** the course, tunes, exams and piece lessons have only been played with a simulated one. If timing feels unfair on the CTK-2400, believe the player, not the tests. Remove this paragraph once they have been played for real.
+
+**Sessions per week** is still the number that matters most.
 
 ## Working style
 

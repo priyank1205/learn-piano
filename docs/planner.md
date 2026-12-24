@@ -10,6 +10,7 @@ Each day you picked has a focus. Today’s comes straight from the [daily coach]
 - **Give more time to** puts that skill on every other day and raises it in the daily coach. Repairs still come first, and the rotation still brings back whatever has waited longest.
 - One [exam paper](exams.md) appears on the last day of the week when there is a taught stage to check.
 - A day without practice is shown as free. Nothing is counted as missed and nothing carries over.
+- Today is only called free if you chose your days and left it out. Home then says the same. Until you choose, today always has a session.
 - After four or more days away, the first two days are familiar material only. After you report pain, technique leaves the list for the day.
 
 ## Month

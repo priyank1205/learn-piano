@@ -44,7 +44,7 @@ export default function Roadmap() {
       .map(({ point }) => point.bar)
   ).size;
 
-  const exam = examPlan(s.sessions, now, active.number);
+  const exam = examPlan(s.sessions, now, active.number, path.start);
   const passed = exam.stages.filter((x) => x.level !== 'open').length;
   const examText = passed
     ? passed + (passed === 1 ? ' stage' : ' stages') + ' passed on unseen music'

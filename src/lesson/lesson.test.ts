@@ -56,8 +56,8 @@ describe.each(named)('%s', (id, piece) => {
     // Where the two part company on purpose, and why.
     const known: Record<string, number[]> = {
       'fur-elise': [101], // The climb leaves the keyboard. Both fold it, in different places.
-      // Bar 18 has a small note. In 22 the edition's bass climbs A, Bb, C, Db. The plain data slips to Ab.
-      'mutopia-1778': [18, 22],
+      // Bar 18 has a small note.
+      'mutopia-1778': [18],
       // The plain data leaves a silent beat after the first half, so all of it is later.
       'mutopia-1612': Array.from({ length: 17 }, (_, i) => i + 12),
     };

@@ -81,7 +81,7 @@ export default function Exam({ query }: { query: URLSearchParams }) {
   const saved = () => refresh(Date.now());
   const visitRef = useRef<string | undefined>(undefined);
   const path = journey(s.settings, s.sessions, now);
-  const plan = examPlan(s.sessions, now, path.active.number);
+  const plan = examPlan(s.sessions, now, path.active.number, path.start);
   const chosen = plan.stages.find((x) => x.stage === query.get('stage'));
   const current = chosen ?? plan.current;
   const stage = syllabus[current.number]!;
