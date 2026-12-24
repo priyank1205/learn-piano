@@ -1,29 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { session, useAudioTick } from '../audio/index.ts';
-import { arrangement, example } from '../reading/music.ts';
-import { useAudition } from '../song/useAudition.ts';
-import { courses } from '../song/course/plan.ts';
-import { piece as song, songUrl } from '../song/catalog.ts';
+import { songUrl } from '../song/catalog.ts';
 import Icon from '../Icon.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useMidiState } from '../midi.ts';
-import { useProgressStore } from '../store/index.ts';
+import { store, useProgressStore } from '../store/index.ts';
+import type { SavedPiece } from '../store/types.ts';
 import { stageOf, syllabusStages } from './stages.ts';
 import Lesson from './Lesson.tsx';
+import Listen from './Listen.tsx';
 import Long from './Long.tsx';
-import { barsText, repeats, wholePage } from './music.ts';
+import { barsIn, barsText, repeats } from './music.ts';
+import { forget, isPiece, nameOf, useLesson } from './open.ts';
 import { pieceUrl, setPieces, taughtPiece } from './pieces/index.ts';
-import { pass, speedOf, type TaughtPiece } from './plan.ts';
+import {
+  isOwn,
+  pass,
+  speedOf,
+  type LessonPiece,
+  type PieceId,
+  type TaughtPiece,
+} from './plan.ts';
 import {
   levelText,
   nextStep,
+  ownPlan,
+  pieceAttempts,
+  pieceProgress,
   setPlan,
   stateOf,
   stepNames,
   WHOLE,
   type PieceProgress,
 } from './progress.ts';
-import { useEngraved } from './score.ts';
+import { drop, engraved } from './score.ts';
 import '../first/first.css';
 import '../reading/reading.css';
 import '../book/book.css';
@@ -31,54 +40,104 @@ import './lesson.css';
 
 const levels = ['', 'Easier', 'Some work', 'Hard'];
 
-/** The whole piece at full speed, to know where it is going. */
-function Listen({ piece }: { piece: TaughtPiece }) {
-  const { prepare, busy, issue } = useAudition();
-  const [end, setEnd] = useState(0);
-  const now = useAudioTick(end > 0, 250);
-  const playing = end > 0 && now < end;
-  useEffect(() => {
-    const hide = () => document.hidden && setEnd(0);
-    document.addEventListener('visibilitychange', hide);
-    return () => document.removeEventListener('visibilitychange', hide);
-  }, []);
-  async function toggle() {
-    setEnd(0);
-    if (playing) return session.stopClip();
-    if (!(await prepare(true))) return;
-    const score = arrangement(wholePage(piece, piece.id));
-    setEnd(session.playClip(example(score, piece.tempo))?.endsAtMs ?? 0);
+/** What a person can change about a lesson the app made. */
+function Yours({ piece, saved }: { piece: LessonPiece; saved?: SavedPiece }) {
+  const [issue, setIssue] = useState('');
+  const { id } = piece;
+  async function keep(patch: Partial<SavedPiece>) {
+    setIssue('');
+    try {
+      await store.savePiece({
+        ...(saved ?? {
+          id,
+          ...nameOf(id),
+          addedAt: Date.now(),
+          practise: false,
+          lesson: piece,
+        }),
+        ...patch,
+      });
+      forget(id);
+    } catch {
+      setIssue('Couldn’t save that. Please try again.');
+    }
+  }
+  async function remove() {
+    const sure = window.confirm(
+      'Remove “' +
+        nameOf(id).title +
+        '” from this app? Its notes are deleted. Your practice history stays.'
+    );
+    if (!sure) return;
+    try {
+      await store.removePiece(id);
+      forget(id);
+      drop(id);
+      window.location.hash = '#/piece';
+    } catch {
+      setIssue('Couldn’t remove it. Please try again.');
+    }
   }
   return (
-    <>
-      <button disabled={busy} onClick={() => void toggle()}>
-        <Icon name={playing ? 'pause' : 'sound'} size={17} />{' '}
-        {playing ? 'Stop' : 'Listen'}
+    <div className="piece-yours">
+      <button
+        aria-pressed={!!saved?.practise}
+        onClick={() => void keep({ practise: !saved?.practise })}
+      >
+        <Icon name={saved?.practise ? 'check' : 'bookmark'} size={16} />{' '}
+        {saved?.practise ? 'In your practice' : 'Add to my practice'}
       </button>
+      <label>
+        Full speed
+        <input
+          type="number"
+          min={30}
+          max={260}
+          defaultValue={piece.tempo}
+          onBlur={(e) => {
+            const tempo = Math.round(Number(e.target.value));
+            if (tempo < 30 || tempo > 260) e.target.value = String(piece.tempo);
+            else if (tempo !== piece.tempo) void keep({ lesson: { ...piece, tempo } });
+          }}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      </label>
+      {isOwn(id) && (
+        <button className="text-link" onClick={() => void remove()}>
+          Remove this song
+        </button>
+      )}
       {issue && <p role="alert">{issue}</p>}
-    </>
+    </div>
   );
 }
 
-function Map({ progress }: { progress: PieceProgress }) {
+function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece }) {
   const { piece, next } = progress;
   const { id, tempo } = piece;
-  const { moved, unit } = useEngraved(id);
+  const { moved, unit } = engraved(id);
+  const name = nameOf(id);
+  const set = taughtPiece(id);
   const { bars: total, fresh } = useMemo(() => repeats(id), [id]);
   const begun = progress.attempts.length > 0;
   return (
     <div className="reading piece">
       <div className="read-top">
         <span>
-          {song(id).composer} <i /> {levelText(piece)}
+          {name.composer && (
+            <>
+              {name.composer} <i />{' '}
+            </>
+          )}
+          {levelText(piece)}
         </span>
         <a className="text-link" href="#/piece">
-          All set pieces <Icon name="next" size={15} />
+          {set ? 'All set pieces' : 'All pieces'} <Icon name="next" size={15} />
         </a>
       </div>
       <div className="piece-top">
         <div>
-          <h1>{song(id).title}</h1>
+          <h1>{name.title}</h1>
           <p>{piece.intro}</p>
           <div className="piece-go">
             <a className="action primary" href={pieceUrl(id, next.id)}>
@@ -89,10 +148,13 @@ function Map({ progress }: { progress: PieceProgress }) {
               <Icon name="arrow" size={16} />
             </a>
             <Listen piece={piece} />
-            <a className="text-link" href={songUrl(id, 'classical')}>
-              Full score
-            </a>
+            {!isOwn(id) && (
+              <a className="text-link" href={songUrl(id, 'classical')}>
+                Full score
+              </a>
+            )}
           </div>
+          {piece.auto && <Yours key={piece.tempo} piece={piece} saved={saved} />}
         </div>
         <dl>
           <div>
@@ -176,7 +238,7 @@ function Map({ progress }: { progress: PieceProgress }) {
               </small>
             </span>
             <small className="piece-state">
-              {'Bars 1 to ' + courses[id].bars}
+              {'Bars 1 to ' + name.bars}
               <b>
                 {progress.passed
                   ? 'Passed'
@@ -193,9 +255,8 @@ function Map({ progress }: { progress: PieceProgress }) {
           {moved.length > 0 && !/octave/.test(piece.keyboard) && (
             <>
               {' '}
-              {moved.length === 1 ? 'Bar ' : 'Bars '}
-              {moved.join(', ')} {moved.length === 1 ? 'has a note' : 'have notes'} moved
-              an octave to fit it.
+              {barsIn(moved)} {moved.length === 1 ? 'has a note' : 'have notes'} moved an
+              octave to fit it.
             </>
           )}
         </p>
@@ -205,23 +266,62 @@ function Map({ progress }: { progress: PieceProgress }) {
             can run ahead of a printed copy.
           </p>
         )}
+        {saved?.notes?.map((note) => (
+          <p key={note}>{note}</p>
+        ))}
         <p>
-          {piece.listed
-            ? 'The Royal Conservatory sets this piece at Level ' +
-              piece.level +
-              ' (2022 syllabus). '
-            : 'This one isn’t in the Royal Conservatory syllabus. Level ' +
-              piece.level +
-              ' is this app’s own estimate. '}
-          Most finger numbers were worked out by this app, so change any that feel wrong
-          and ask a teacher if you have one.
+          {!set
+            ? 'The app worked out the sections, the hard spots and the finger numbers by itself, and no teacher has checked them. If a finger feels wrong, use one that feels better.'
+            : set.listed
+              ? 'The Royal Conservatory sets this piece at Level ' +
+                set.level +
+                ' (2022 syllabus). ' +
+                fingers
+              : 'This one isn’t in the Royal Conservatory syllabus. Level ' +
+                set.level +
+                ' is this app’s own estimate. ' +
+                fingers}
         </p>
       </div>
     </div>
   );
 }
 
-function Shelf({ plan, here }: { plan: PieceProgress[]; here: number }) {
+const fingers =
+  'Most finger numbers were worked out by this app, so change any that feel wrong and ask a teacher if you have one.';
+
+function Row({ progress, now }: { progress: PieceProgress; now?: boolean }) {
+  const { piece } = progress;
+  const { title, composer, bars } = nameOf(piece.id);
+  return (
+    <li>
+      <a href={pieceUrl(piece.id)} data-done={progress.passed}>
+        <i data-hard={0} data-now={now} />
+        <span>
+          <strong>{title}</strong>
+          <small>{[composer, levelText(piece)].filter(Boolean).join(' · ')}</small>
+        </span>
+        <small className="piece-state">
+          {progress.attempts.length && !progress.passed
+            ? nextStep(progress)
+            : bars + ' bars'}
+          <b>{stateOf(progress)}</b>
+        </small>
+        <Icon name={progress.passed ? 'check' : 'arrow'} size={16} />
+      </a>
+    </li>
+  );
+}
+
+function Shelf({
+  plan,
+  own,
+  here,
+}: {
+  plan: PieceProgress<TaughtPiece>[];
+  own: PieceProgress[];
+  here: number;
+}) {
   return (
     <div className="reading piece">
       <div className="read-head">
@@ -238,35 +338,40 @@ function Shelf({ plan, here }: { plan: PieceProgress[]; here: number }) {
         section. Levels follow the Royal Conservatory’s syllabus, or this app’s own
         estimate where it doesn’t list a piece.
       </p>
+      <section className="piece-stage">
+        <h2>Your pieces</h2>
+        {own.length > 0 && (
+          <ul className="piece-list">
+            {own.map((p) => (
+              <Row key={p.piece.id} progress={p} />
+            ))}
+          </ul>
+        )}
+        <p className="piece-any">
+          {own.length
+            ? 'Any other piece can have a lesson too. '
+            : 'Any piece can have a lesson like these. The app works out the sections, fingers and hard spots. '}
+          <a className="text-link" href="#/add">
+            Add a song file <Icon name="arrow" size={15} />
+          </a>{' '}
+          <a className="text-link" href="#/songs?view=classical">
+            Choose a classical piece <Icon name="arrow" size={15} />
+          </a>
+        </p>
+      </section>
       {syllabusStages.map(({ stage, number }) => (
         <section key={stage.id} className="piece-stage">
           <h2>
             Stage {number + 1} · {stage.title}
           </h2>
           <ul className="piece-list">
-            {setPieces[stage.id as keyof typeof setPieces].map((p) => {
-              const progress = plan.find((q) => q.piece === p)!;
-              return (
-                <li key={p.id}>
-                  <a href={pieceUrl(p.id)} data-done={progress.passed}>
-                    <i data-hard={0} data-now={number === here} />
-                    <span>
-                      <strong>{song(p.id).title}</strong>
-                      <small>
-                        {song(p.id).composer} · {levelText(p)}
-                      </small>
-                    </span>
-                    <small className="piece-state">
-                      {progress.attempts.length && !progress.passed
-                        ? nextStep(progress)
-                        : courses[p.id].bars + ' bars'}
-                      <b>{stateOf(progress)}</b>
-                    </small>
-                    <Icon name={progress.passed ? 'check' : 'arrow'} size={16} />
-                  </a>
-                </li>
-              );
-            })}
+            {setPieces[stage.id as keyof typeof setPieces].map((p) => (
+              <Row
+                key={p.id}
+                progress={plan.find((q) => q.piece === p)!}
+                now={number === here}
+              />
+            ))}
           </ul>
         </section>
       ))}
@@ -279,7 +384,6 @@ function Open({ progress, section }: { progress: PieceProgress; section: string 
   const [preview, setPreview] = useState(!device.connectedInput);
   const visitRef = useRef<string | undefined>(undefined);
   const { piece, sections, whole } = progress;
-  useEngraved(piece.id);
   const here = sections.find((s) => s.id === section) ?? whole;
   const own = sections.filter((s) => !s.section!.same);
   const at = own.indexOf(here);
@@ -289,7 +393,7 @@ function Open({ progress, section }: { progress: PieceProgress; section: string 
     <div className="reading tune piece">
       <div className="read-top">
         <span>
-          {song(piece.id).title} <i />{' '}
+          {nameOf(piece.id).title} <i />{' '}
           {here.section ? barsText(here.section) : 'Whole piece'}
         </span>
         <a className="text-link" href={pieceUrl(piece.id)}>
@@ -327,14 +431,44 @@ export default function Piece({ query }: { query: URLSearchParams }) {
   const now = Math.max(clock, s.sessions.at(-1)?.endTs ?? 0);
   const minutes = Number(query.get('minutes'));
   if (minutes > 0) return <Long minutes={Math.min(60, minutes)} />;
-  const plan = setPlan(s.sessions, now);
-  const piece = taughtPiece(query.get('id'));
-  if (!piece) return <Shelf plan={plan} here={stageOf(s.settings, s.sessions, now)} />;
-  const progress = plan.find((p) => p.piece === piece)!;
-  const section = query.get('section');
+  const id = query.get('id');
+  if (!isPiece(id))
+    return (
+      <Shelf
+        plan={setPlan(s.sessions, now)}
+        own={ownPlan(s.pieces, s.sessions, now)}
+        here={stageOf(s.settings, s.sessions, now)}
+      />
+    );
+  return <One key={id} id={id} section={query.get('section')} now={now} />;
+}
+
+function One({ id, section, now }: { id: PieceId; section: string | null; now: number }) {
+  const s = useProgressStore();
+  const piece = useLesson(id);
+  const saved = s.pieces.find((p) => p.id === id);
+  const progress = useMemo(
+    () => pieceProgress(piece, pieceAttempts(s.sessions), now),
+    [piece, s.sessions, now]
+  );
+  // A lesson the app made is kept from the first note, so its sections stay
+  // where they were when the practice on them was saved.
+  const begun = progress.attempts.length > 0;
+  useEffect(() => {
+    if (!piece.auto || !begun || saved) return;
+    void store
+      .savePiece({
+        id,
+        ...nameOf(id),
+        addedAt: Date.now(),
+        practise: false,
+        lesson: piece,
+      })
+      .catch(() => undefined);
+  }, [begun, id, piece, saved]);
   return section ? (
-    <Open key={piece.id + section} progress={progress} section={section} />
+    <Open key={section} progress={progress} section={section} />
   ) : (
-    <Map progress={progress} />
+    <Map progress={progress} saved={saved} />
   );
 }

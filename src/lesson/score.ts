@@ -2,7 +2,7 @@ import { use } from 'react';
 import { Key } from 'tonal';
 import { levels } from '../reading/levels.ts';
 import type { Mark, Page, Staff } from '../reading/music.ts';
-import type { CourseId } from '../song/course/plan.ts';
+import type { PieceId } from './plan.ts';
 
 // Engraved scores for the taught pieces, written by scripts/lessons/build.py
 // from the public domain editions. Each line is a bar. A voice is a letter,
@@ -76,32 +76,47 @@ export function decode(text: string): Engraved {
   return { ...head, marks };
 }
 
-const loaded = new Map<CourseId, Engraved>();
-const pending = new Map<CourseId, Promise<void>>();
-export function load(id: CourseId) {
+const loaded = new Map<PieceId, Engraved>();
+const pending = new Map<PieceId, Promise<void>>();
+/** Get a score ready: an engraved one, or one the app writes out itself. */
+export function load(id: PieceId) {
   let task = pending.get(id);
   if (!task) {
-    task = files['./scores/' + id + '.txt']!().then((text) => {
-      loaded.set(id, decode(text));
-    });
+    const file = files['./scores/' + id + '.txt'];
+    task = file
+      ? file().then((text) => void loaded.set(id, decode(text)))
+      : import('./auto/index.ts').then(async ({ write }) => {
+          loaded.set(id, await write(id));
+        });
     pending.set(id, task);
+    // A score that failed to load can be tried again.
+    task.catch(() => pending.delete(id));
   }
   return task;
 }
-export const isEngraved = (id: string): id is CourseId =>
-  Object.hasOwn(files, './scores/' + id + '.txt');
+/** Whether a score was engraved by hand, from a printed edition. */
+export const isEngraved = (id: string) => Object.hasOwn(files, './scores/' + id + '.txt');
+/** Use a score that is already in hand, such as a file just opened. */
+export function hold(id: PieceId, score: Engraved) {
+  loaded.set(id, score);
+  pending.set(id, Promise.resolve());
+}
+export function drop(id: PieceId) {
+  loaded.delete(id);
+  pending.delete(id);
+}
 // Tests read every score synchronously.
 if (import.meta.env.SSR)
-  await Promise.all(Object.keys(files).map((f) => load(f.slice(9, -4) as CourseId)));
-export const engraved = (id: CourseId) => loaded.get(id)!;
-export function useEngraved(id: CourseId) {
+  await Promise.all(Object.keys(files).map((f) => load(f.slice(9, -4) as PieceId)));
+export const engraved = (id: PieceId) => loaded.get(id)!;
+export function useEngraved(id: PieceId) {
   use(load(id));
   return engraved(id);
 }
 
 const accidental = (name: string) => name.replace(/b$/, '♭').replace('#', '♯');
 /** Bars of a piece as a page the shared player can show, play and mark. */
-export function pageOf(id: CourseId, from: number, to: number, title: string): Page {
+export function pageOf(id: PieceId, from: number, to: number, title: string): Page {
   const { first, keys, meter, unit, time, clefs, marks } = engraved(id);
   const [, tonic, mode] = keys.findLast((k) => k[0] <= from) ??
     keys[0] ?? [0, 'C', 'major'];

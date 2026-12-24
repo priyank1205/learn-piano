@@ -5,6 +5,7 @@ import { hoursFor, yearsText } from './hours.ts';
 import { setPieces, taughtPiece } from './pieces/index.ts';
 import { pieceProgress, WHOLE, type Step } from './progress.ts';
 import { dailyPiece, longPlan } from './today.ts';
+import type { SavedPiece } from '../store/types.ts';
 
 const DAY = 86_400_000;
 const start = new Date(2027, 0, 4, 18).getTime();
@@ -79,6 +80,27 @@ it('fills a longer session and carries on with what was begun', () => {
     const sum = blocks.reduce((n, b) => n + b.minutes, 0);
     expect(Math.abs(sum - minutes)).toBeLessThanOrEqual(blocks.length);
   }
+});
+
+it('gives one turn of a longer session to a piece of your own', () => {
+  const mine = (practise: boolean): SavedPiece => ({
+    id: 'own-1',
+    title: 'My song',
+    composer: '',
+    bars: 32,
+    addedAt: start,
+    practise,
+    lesson: { ...minuet, id: 'own-1', auto: true },
+  });
+  const ids = (minutes: number, practise = true, rows: SessionRow[] = []) =>
+    longPlan(rows, start, 'fluency', minutes, [mine(practise)]).map((b) => b.pick.id);
+  expect(ids(35).filter((id) => id === 'own-1')).toHaveLength(1);
+  expect(ids(35).some((id) => id !== 'own-1')).toBe(true);
+  expect(ids(35, false)).not.toContain('own-1');
+  // A short one has a single turn, so the two kinds take it day about.
+  expect(ids(13)).toContain('own-1');
+  const played = row([take('own-1', minuet.sections[0]!.id, start - DAY)]);
+  expect(ids(13, true, [played])).not.toContain('own-1');
 });
 
 it('spreads the published hours over ten levels', () => {

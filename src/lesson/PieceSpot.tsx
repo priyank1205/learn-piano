@@ -3,9 +3,9 @@ import type { DailyTune } from '../book/Player.tsx';
 import type { ReactNode } from 'react';
 import { store } from '../store/index.ts';
 import Lesson from './Lesson.tsx';
-import { taughtPiece } from './pieces/index.ts';
-import { setPlan } from './progress.ts';
-import { useEngraved } from './score.ts';
+import { useLesson } from './open.ts';
+import type { PieceId } from './plan.ts';
+import { pieceAttempts, pieceProgress } from './progress.ts';
 import type { PiecePick } from './today.ts';
 
 /** One section of a set piece, inside another session. */
@@ -24,11 +24,10 @@ export default function PieceSpot({
   visitRef?: { current: string | undefined };
   after: ReactNode;
 }) {
-  const piece = taughtPiece(pick.id)!;
-  useEngraved(piece.id);
+  const piece = useLesson(pick.id as PieceId);
   // Where the piece stood when it opened. The lesson tracks the rest.
   const [progress] = useState(() => {
-    const p = setPlan(store.sessions, Date.now()).find((p) => p.piece === piece)!;
+    const p = pieceProgress(piece, pieceAttempts(store.sessions), Date.now());
     return p.sections.find((s) => s.id === pick.section) ?? p.whole;
   });
   return (

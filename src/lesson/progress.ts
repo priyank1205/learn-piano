@@ -1,9 +1,9 @@
 import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { Part } from '../reading/music.ts';
-import type { SessionRow } from '../store/types.ts';
+import type { SavedPiece, SessionRow } from '../store/types.ts';
 import { dayStart, daysBetween } from '../store/weeks.ts';
 import { taught } from './pieces/index.ts';
-import { pass, type Section, type TaughtPiece } from './plan.ts';
+import { pass, type LessonPiece, type Section, type TaughtPiece } from './plan.ts';
 
 export type Step = 'spots' | Part | 'beat';
 export const steps: Step[] = ['spots', 'treble', 'bass', 'both', 'beat'];
@@ -62,8 +62,8 @@ function standing(section: Section | undefined, id: string, all: StudyAttempt[])
 }
 export type SectionProgress = ReturnType<typeof standing>;
 
-export function pieceProgress(
-  piece: TaughtPiece,
+export function pieceProgress<P extends LessonPiece>(
+  piece: P,
   all: readonly StudyAttempt[],
   now: number
 ) {
@@ -95,7 +95,9 @@ export function pieceProgress(
     overdue: !passed || wait === undefined ? -1 : daysBetween(last!.ts, now) - wait,
   };
 }
-export type PieceProgress = ReturnType<typeof pieceProgress>;
+export type PieceProgress<P extends LessonPiece = LessonPiece> = ReturnType<
+  typeof pieceProgress<P>
+>;
 
 export const pieceAttempts = (rows: readonly SessionRow[]) =>
   rows
@@ -105,6 +107,16 @@ export const pieceAttempts = (rows: readonly SessionRow[]) =>
 export function setPlan(rows: readonly SessionRow[], now: number) {
   const attempts = pieceAttempts(rows);
   return taught.map((p) => pieceProgress(p, attempts, now));
+}
+
+/** Pieces with a lesson the app made, in the order they were added. */
+export function ownPlan(
+  pieces: readonly SavedPiece[],
+  rows: readonly SessionRow[],
+  now: number
+) {
+  const attempts = pieceAttempts(rows);
+  return pieces.map((p) => pieceProgress(p.lesson, attempts, now));
 }
 
 /** One line on where a piece stands. */
@@ -124,7 +136,13 @@ export function nextStep(p: PieceProgress) {
   return (section?.title ?? 'Whole piece') + ' · ' + stepNames[next].toLowerCase();
 }
 
-export const levelText = (p: TaughtPiece) =>
-  ['Level ' + p.level, p.role === 'study' ? 'Study' : p.era, p.pedal && 'Needs a pedal']
-    .filter(Boolean)
-    .join(' · ');
+export const levelText = (p: LessonPiece | TaughtPiece) =>
+  !('level' in p)
+    ? 'Lesson made by the app'
+    : [
+        'Level ' + p.level,
+        p.role === 'study' ? 'Study' : p.era,
+        p.pedal && 'Needs a pedal',
+      ]
+        .filter(Boolean)
+        .join(' · ');

@@ -12,7 +12,7 @@ import {
 } from './plan.ts';
 import scores from './scores.json';
 import { rowsFor, isEdition } from '../editions/index.ts';
-const barsFor = (id: CourseId) => (isEdition(id) ? rowsFor(id) : scores[id]);
+export const barsFor = (id: CourseId) => (isEdition(id) ? rowsFor(id) : scores[id]);
 
 export type Task = Span & {
   key: string;

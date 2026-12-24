@@ -5,6 +5,11 @@ import type { CourseId } from '../song/course/plan.ts';
 // A taught piece. The words are data and the exercises are cut from the score,
 // so another piece needs another entry in pieces/ and nothing else.
 
+/** A piece from the library, or a song file you added. */
+export type OwnId = `own-${string}`;
+export type PieceId = CourseId | OwnId;
+export const isOwn = (id: string): id is OwnId => id.startsWith('own-');
+
 /** An exercise written out by hand, in the notation of the tune book. */
 export interface Passage extends Omit<Source, 'title' | 'chords' | 'style' | 'key'> {
   name: string;
@@ -40,14 +45,9 @@ export interface Section {
   look?: string;
   spots: Spot[];
 }
-export interface TaughtPiece {
-  id: CourseId;
-  /** Level in the RCM Piano Syllabus, 2022. */
-  level: number;
-  /** Whether the syllabus lists it there. If not, the app placed it. */
-  listed: boolean;
-  role: 'older' | 'later' | 'study';
-  era: 'Baroque' | 'Classical' | 'Romantic' | 'Around 1900';
+/** What every lesson has, whoever wrote it. */
+export interface LessonPiece {
+  id: PieceId;
   /** Beats a minute at full speed. */
   tempo: number;
   intro: string;
@@ -58,6 +58,18 @@ export interface TaughtPiece {
   /** Repeats are written out, so bar numbers run ahead of a printed copy. */
   unfolded?: boolean;
   sections: Section[];
+  /** Made by the app from the notes alone, by auto/teach.ts. */
+  auto?: true;
+}
+/** A set piece on the learning path, with a lesson written by hand. */
+export interface TaughtPiece extends LessonPiece {
+  id: CourseId;
+  /** Level in the RCM Piano Syllabus, 2022. */
+  level: number;
+  /** Whether the syllabus lists it there. If not, the app placed it. */
+  listed: boolean;
+  role: 'older' | 'later' | 'study';
+  era: 'Baroque' | 'Classical' | 'Romantic' | 'Around 1900';
 }
 
 /** Bars covered by '5', '5-8' or '5-8, 12'. */

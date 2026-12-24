@@ -11,6 +11,8 @@ import { atStage, stageOf } from '../mastery/repertoire.ts';
 import { hoursFor, yearsText } from '../lesson/hours.ts';
 import { setPieces, taught } from '../lesson/pieces/index.ts';
 import { UPPER } from '../lesson/stages.ts';
+import { nameOf } from '../lesson/open.ts';
+import type { PieceId } from '../lesson/plan.ts';
 import { openPieces } from '../lesson/today.ts';
 import { nextStep, setPlan } from '../lesson/progress.ts';
 import { musicalityPlan } from '../musicality/plan.ts';
@@ -152,7 +154,7 @@ const taskName = (row: SessionRow) => {
       a.exam
         ? 'Exam · ' + paperNames[a.exam.paper]
         : a.piece
-          ? piece(a.piece.id as SongId).title
+          ? nameOf(a.piece.id as PieceId).title
           : a.tune
             ? (tuneById(a.tune.id)?.title ?? 'Tune book')
             : a.technique

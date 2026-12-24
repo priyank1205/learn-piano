@@ -1,8 +1,13 @@
 import { pageOf as written } from '../book/notation.ts';
 import { pitch } from '../curriculum/patterns.ts';
 import type { Mark, Page, Part, Staff } from '../reading/music.ts';
-import type { CourseId } from '../song/course/plan.ts';
-import { barsIn, type Passage, type Recipe, type TaughtPiece } from './plan.ts';
+import {
+  barsIn,
+  type LessonPiece,
+  type Passage,
+  type PieceId,
+  type Recipe,
+} from './plan.ts';
 import { engraved, pageOf } from './score.ts';
 
 export interface Drill {
@@ -67,7 +72,7 @@ const byPitch = (a: { name: string }, b: { name: string }) =>
   pitch(a.name) - pitch(b.name);
 
 /** Everything one hand strikes in these bars, with a finger for each note. */
-export function strikes(id: CourseId, staff: Staff, from: number, to: number) {
+export function strikes(id: PieceId, staff: Staff, from: number, to: number) {
   const { marks, first, meter, unit } = engraved(id);
   const span = meter * unit;
   const events = new Map<number, Event>();
@@ -126,7 +131,7 @@ function shapes(events: Event[], staff: Staff) {
 type Cell = { notes: Event['notes']; length: number; tuplet?: Mark };
 /** Lay notes end to end into bars, with rests to fill the last one. */
 function lay(
-  id: CourseId,
+  id: PieceId,
   staff: Staff,
   from: number,
   meter: number,
@@ -238,7 +243,7 @@ export function parse(recipe: Recipe) {
 }
 
 export function drillFor(
-  piece: Pick<TaughtPiece, 'id' | 'tempo'>,
+  piece: Pick<LessonPiece, 'id' | 'tempo'>,
   source: Recipe | Passage
 ): Drill {
   if (typeof source !== 'string') {
@@ -272,7 +277,8 @@ export function drillFor(
     page,
     part,
     timed,
-    bpm: bpm ?? Math.round(speed),
+    // Slower than this, no one can feel the next beat coming.
+    bpm: bpm ?? Math.max(30, Math.round(speed)),
   });
   const last = Math.min(to + 1, first + bars - 1);
   const events = () => strikes(id, staff, from, to);

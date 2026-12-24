@@ -8,6 +8,7 @@ import { arrangement, compose, type Score } from '../reading/music.ts';
 import { isEdition } from '../song/editions/index.ts';
 import { songIds, piece, type SongId } from '../song/catalog.ts';
 import { stageOf } from '../mastery/repertoire.ts';
+import { isOwn } from '../lesson/plan.ts';
 import { byId, url as techniqueUrl, detail } from '../technique/course.ts';
 import {
   build,
@@ -331,6 +332,7 @@ export function familiar(
     add(r.daily?.coach?.applied?.point.song);
     for (const a of r.studies ?? []) {
       add(a.performance?.selection?.song);
+      if (a.piece && !isOwn(a.piece.id)) add(a.piece.id as SongId);
       if (a.exam?.paper === 'piece') add(a.exam.item.split('/')[0]);
     }
   }

@@ -8,12 +8,12 @@ import type { WriteStudy } from '../daily/lesson.ts';
 import Icon from '../Icon.tsx';
 import { barOf } from '../reading/check.ts';
 import { timeOf, type Part } from '../reading/music.ts';
-import { piece as song } from '../song/catalog.ts';
 import { store } from '../store/index.ts';
 import { drillFor } from './drills.ts';
 import { barsIn, sectionPage, spotFor, wholePage } from './music.ts';
+import { nameOf } from './open.ts';
 import { pieceUrl } from './pieces/index.ts';
-import { pass, passed, speedOf, speeds, type Spot, type TaughtPiece } from './plan.ts';
+import { pass, passed, speedOf, speeds, type Spot, type LessonPiece } from './plan.ts';
 import {
   stepNames,
   stepsFor,
@@ -34,7 +34,7 @@ export default function Lesson({
   daily,
   after,
 }: {
-  piece: TaughtPiece;
+  piece: LessonPiece;
   progress: SectionProgress;
   preview: boolean;
   setPreview: (preview: boolean) => void;
@@ -78,7 +78,7 @@ export default function Lesson({
 
   const full = useMemo(
     () =>
-      section ? sectionPage(piece, section) : wholePage(piece, song(piece.id).title),
+      section ? sectionPage(piece, section) : wholePage(piece, nameOf(piece.id).title),
     [piece, section]
   );
   const page = useMemo(() => {
@@ -95,7 +95,7 @@ export default function Lesson({
   const tune = useMemo(
     () => ({
       id: ['piece', id, section?.id ?? WHOLE, drill ? at.join('.') : ''].join('/'),
-      title: drill?.name ?? section?.title ?? song(id).title,
+      title: drill?.name ?? section?.title ?? nameOf(id).title,
       meter: time as Tune['meter'],
       bpm: drill?.bpm ?? tempo,
       idea: section?.look ?? piece.intro,
@@ -332,7 +332,7 @@ export default function Lesson({
   return (
     <>
       <div className="read-head tune-head">
-        <h1>{section?.title ?? song(id).title}</h1>
+        <h1>{section?.title ?? nameOf(id).title}</h1>
         <ol className="tune-steps" aria-label="Steps">
           {steps.map((s, i) => (
             <li key={s}>

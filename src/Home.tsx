@@ -170,7 +170,8 @@ export default function Home() {
           s.sessions,
           now,
           syllabus[stageOf(s.settings, s.sessions, now)]!.id,
-          minutes - 10
+          minutes - 10,
+          s.pieces
         )
       : [];
   const welcome =

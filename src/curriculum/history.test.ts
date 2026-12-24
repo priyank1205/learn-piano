@@ -16,6 +16,8 @@ import {
   type MusicalityState,
 } from '../musicality/plan.ts';
 import { decodeMessage } from '../midi.ts';
+import { taughtPiece } from '../lesson/pieces/index.ts';
+import type { Backup, SavedPiece } from '../store/types.ts';
 
 // Back the real store with isolated in-memory tables. No user history or
 // browser APIs are touched by backup and replay tests.
@@ -35,6 +37,7 @@ vi.mock('../store/db.ts', () => {
   return {
     stores: {
       rawMidi: table(),
+      pieces: table(),
       sessionLog: table(),
       settings: table(),
       repLog: table(),
@@ -669,4 +672,26 @@ it('restores rehearsal turns and recital evidence without unlocking a path lesso
   expect(
     archive(store.settings, store.sessions).find((t) => t.id === p.id)
   ).toMatchObject({ recital: 'private', pedal: p.pedal });
+});
+
+it('backs up added songs, and an older backup leaves them alone', async () => {
+  const song: SavedPiece = {
+    id: 'own-1',
+    title: 'My song',
+    composer: '',
+    bars: 8,
+    addedAt: 1,
+    practise: true,
+    lesson: { ...taughtPiece('fur-elise')!, id: 'own-1', auto: true },
+  };
+  await store.savePiece(song);
+  const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup;
+  await store.removePiece('own-1');
+  expect(store.pieces).toEqual([]);
+  await store.importBackup(backup);
+  expect(store.pieces[0]).toMatchObject({ id: 'own-1', title: 'My song' });
+  // Backups made before songs could be added don’t mention them.
+  delete backup.pieces;
+  await store.importBackup(backup);
+  expect(store.pieces).toHaveLength(1);
 });

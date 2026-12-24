@@ -1,20 +1,19 @@
 import { arrangement, type Page } from '../reading/music.ts';
-import type { CourseId } from '../song/course/plan.ts';
-import type { Section, TaughtPiece } from './plan.ts';
+import type { LessonPiece, PieceId, Section } from './plan.ts';
 import { engraved, pageOf } from './score.ts';
 
 /** The first bar to print. An opening section brings its pickup with it. */
-export const startOf = (id: CourseId, s: Pick<Section, 'from'>) =>
+export const startOf = (id: PieceId, s: Pick<Section, 'from'>) =>
   s.from === 1 ? engraved(id).first : s.from;
-export const sectionPage = (piece: TaughtPiece, s: Section): Page =>
+export const sectionPage = (piece: LessonPiece, s: Section): Page =>
   pageOf(piece.id, startOf(piece.id, s), s.to, s.title);
-export function wholePage(piece: TaughtPiece, title: string): Page {
+export function wholePage(piece: LessonPiece, title: string): Page {
   const { first, bars } = engraved(piece.id);
   return pageOf(piece.id, first, first + bars - 1, title);
 }
 
 /** How many of the bars in a piece are new, and how many come back. */
-export function repeats(id: CourseId) {
+export function repeats(id: PieceId) {
   const { first, bars } = engraved(id);
   const all = Array.from({ length: bars }, (_, i) => i + first)
     .filter((bar) => bar > 0)

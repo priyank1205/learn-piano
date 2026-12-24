@@ -26,6 +26,22 @@
   gap: 10px 22px;
   margin-top: 20px;
 }
+.piece-yours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.piece-yours label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.piece-yours input {
+  width: 72px;
+}
 .piece-top dl {
   display: grid;
   gap: 14px;
@@ -234,6 +250,12 @@
 }
 .piece-stage {
   margin-top: 8px;
+}
+.piece .piece-any {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 14px;
 }
 .piece-stage h2 {
   margin: 18px 0 4px;

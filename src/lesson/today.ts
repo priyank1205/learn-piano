@@ -1,16 +1,17 @@
 import type { TunePick } from '../book/today.ts';
-import type { SessionRow } from '../store/types.ts';
-import { piece as song } from '../song/catalog.ts';
+import type { SavedPiece, SessionRow } from '../store/types.ts';
 import { daysBetween } from '../store/weeks.ts';
 import { setPieces } from './pieces/index.ts';
-import { nextStep, setPlan, WHOLE, type PieceProgress } from './progress.ts';
+import { nameOf } from './open.ts';
+import type { TaughtPiece } from './plan.ts';
+import { nextStep, ownPlan, setPlan, WHOLE, type PieceProgress } from './progress.ts';
 
 export interface PiecePick extends TunePick {
   section: string;
 }
 const pickOf = (p: PieceProgress, reason: string, review = false): PiecePick => ({
   id: p.piece.id,
-  title: song(p.piece.id).title,
+  title: nameOf(p.piece.id).title,
   section: review ? WHOLE : p.next.id,
   reason,
   review,
@@ -22,7 +23,11 @@ const carryOn = (p: PieceProgress) =>
 
 /** Pieces to work on now, the one that has waited longest first. A few at a
  * time is how teachers do it: they rest each other. */
-export function openPieces(plan: PieceProgress[], stage: string, most: number) {
+export function openPieces(
+  plan: PieceProgress<TaughtPiece>[],
+  stage: string,
+  most: number
+) {
   const here = setPieces[stage as keyof typeof setPieces] as
     (typeof setPieces)['fluency'] | undefined;
   if (!here) return [];
@@ -74,7 +79,9 @@ export function longPlan(
   rows: readonly SessionRow[],
   now: number,
   stage: string,
-  minutes: number
+  minutes: number,
+  /** Pieces the pianist chose to keep practising. */
+  mine: readonly SavedPiece[] = []
 ): LongBlock[] {
   const plan = setPlan(rows, now);
   const due = plan
@@ -83,7 +90,20 @@ export function longPlan(
   const count = Math.max(1, Math.round(minutes / 13));
   // Pieces already begun come before new ones.
   const open = openPieces(plan, stage, Math.min(3, count));
-  const work = open.slice(0, count).map((p) => pickOf(p, carryOn(p)));
+  // One turn goes to a piece of their own. When there is only one turn, the
+  // two kinds take it day about, whichever has waited longer.
+  const own = ownPlan(
+    mine.filter((p) => p.practise),
+    rows,
+    now
+  )
+    .filter((p) => !p.passed)
+    .sort((a, b) => (a.last?.ts ?? 0) - (b.last?.ts ?? 0))[0];
+  const joins =
+    own && (count > 1 || !open.length || (own.last?.ts ?? 0) <= (open[0]!.last?.ts ?? 0));
+  const turns: PieceProgress[] = open.slice(0, joins ? count - 1 : count);
+  if (joins) turns.push(own);
+  const work = turns.map((p) => pickOf(p, carryOn(p)));
   const known = plan
     .filter((p) => p.passed && p !== due)
     .sort((a, b) => a.last!.ts - b.last!.ts)[0];

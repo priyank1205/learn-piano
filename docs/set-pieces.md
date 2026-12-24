@@ -1,6 +1,6 @@
 # Set pieces
 
-Stages 6 to 9 are built on 23 pieces, taught section by section at `#/piece`. They climb from Level 4 to Level 10 of the Royal Conservatory (RCM) Piano Syllabus, 2022 edition, without skipping a level. Every level has an older piece, a later one and a study.
+Stages 6 to 9 are built on 23 pieces, taught section by section at `#/piece`. They climb from Level 4 to Level 10 of the Royal Conservatory (RCM) Piano Syllabus, 2022 edition, without skipping a level. Every level has an older piece, a later one and a study. Any other piece can have a lesson the app makes itself. See [any song](any-song.md).
 
 | Stage | Level | Older | Later | Study |
 | --- | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Both teach Für Elise. This compares the app with what tonebase says about [its 
 | Fingering | Not stated | On every note, worked out by the app |
 | Whether you can play it | Your own judgement, or a teacher’s | A measured pass: notes, beat and speed |
 | When to come back | Up to you | Scheduled |
-| Range | More than 1,000 lessons | 23 pieces |
+| Range | More than 1,000 lessons | 23 pieces taught by hand, and any other with a lesson the app makes |
 
 tonebase is clearly better at sound and interpretation, and those matter more at every level up. The app is better at showing what went wrong and what to do today. They work well together.
 

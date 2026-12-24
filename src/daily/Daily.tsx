@@ -915,7 +915,8 @@ export default function Daily({
         s.sessions,
         now,
         syllabus[stageOf(s.settings, s.sessions, now)]!.id,
-        total - 10
+        total - 10,
+        s.pieces
       )
     : [];
   const { focus, gentle, alternate } = plan;

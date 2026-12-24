@@ -26,6 +26,7 @@ const Reading = lazy(() => import('./reading/Reading.tsx'));
 const Path = lazy(() => import('./curriculum/Path.tsx'));
 const Book = lazy(() => import('./book/Book.tsx'));
 const Piece = lazy(() => import('./lesson/Piece.tsx'));
+const Add = lazy(() => import('./lesson/add/Add.tsx'));
 const Song = lazy(() => import('./song/Song.tsx'));
 const Daily = lazy(() => import('./daily/Daily.tsx'));
 const GraderScreen = lazy(() => import('./Grader.tsx'));
@@ -75,6 +76,8 @@ function useHashRoute() {
     launch: params.has('start'),
     opening: !hash,
     route: ALIASES[raw] ?? raw,
+    /** A song the pianist added sits under Songs, not on the path. */
+    own: !!params.get('id')?.startsWith('own-'),
     deck: params.get('deck'),
     piece: params.get('piece'),
     view: params.get('view'),
@@ -145,8 +148,20 @@ function Workshop({ route }: { route: string }) {
 }
 
 export default function App() {
-  const { raw, route, query, deck, piece, view, easy, opening, minutes, total, launch } =
-    useHashRoute();
+  const {
+    raw,
+    route,
+    query,
+    deck,
+    piece,
+    view,
+    easy,
+    opening,
+    minutes,
+    total,
+    launch,
+    own,
+  } = useHashRoute();
   const s = useProgressStore();
   const first = ['/first', '/fingerprint', '/plan'].includes(route);
   const profile = s.settings.firstSession?.profile;
@@ -169,19 +184,23 @@ export default function App() {
           ? '/journey'
           : route === '/train'
             ? '/daily'
-            : route === '/musicality' ||
-                route === '/technique' ||
-                route === '/reading' ||
-                route === '/ear' ||
-                route === '/theory' ||
-                route === '/improv' ||
-                route === '/roadmap' ||
-                route === '/exam' ||
-                route === '/planner' ||
-                route === '/tunes' ||
-                route === '/piece'
-              ? '/path'
-              : route)
+            : route === '/add'
+              ? '/songs'
+              : route === '/musicality' ||
+                  route === '/technique' ||
+                  route === '/reading' ||
+                  route === '/ear' ||
+                  route === '/theory' ||
+                  route === '/improv' ||
+                  route === '/roadmap' ||
+                  route === '/exam' ||
+                  route === '/planner' ||
+                  route === '/tunes' ||
+                  route === '/piece'
+                ? own
+                  ? '/songs'
+                  : '/path'
+                : route)
     ) ??
     NAV[0];
   useEffect(() => {
@@ -195,30 +214,34 @@ export default function App() {
           ? 'Performance studio'
           : route === '/portfolio'
             ? 'Performance portfolio'
-            : route === '/musicality'
-              ? 'Musicality'
-              : route === '/technique'
-                ? 'Technique'
-                : route === '/improv'
-                  ? 'Improvisation'
-                  : route === '/roadmap'
-                    ? 'Your piano roadmap'
-                    : route === '/planner'
-                      ? 'Your plan'
-                      : route === '/exam'
-                        ? 'Stage exams'
-                        : route === '/reading'
-                          ? 'Sight-reading'
-                          : route === '/tunes' || route === '/piece'
-                            ? route === '/tunes'
-                              ? 'Tune book'
-                              : 'Set pieces'
-                            : route === '/theory'
-                              ? 'Music theory'
-                              : route === '/ear'
-                                ? 'Ear training'
-                                : current.label) + ' · Learn Piano';
-  }, [current, first, route]);
+            : route === '/add'
+              ? 'Add a song'
+              : route === '/musicality'
+                ? 'Musicality'
+                : route === '/technique'
+                  ? 'Technique'
+                  : route === '/improv'
+                    ? 'Improvisation'
+                    : route === '/roadmap'
+                      ? 'Your piano roadmap'
+                      : route === '/planner'
+                        ? 'Your plan'
+                        : route === '/exam'
+                          ? 'Stage exams'
+                          : route === '/reading'
+                            ? 'Sight-reading'
+                            : route === '/tunes' || route === '/piece'
+                              ? route === '/tunes'
+                                ? 'Tune book'
+                                : own
+                                  ? 'Your pieces'
+                                  : 'Set pieces'
+                              : route === '/theory'
+                                ? 'Music theory'
+                                : route === '/ear'
+                                  ? 'Ear training'
+                                  : current.label) + ' · Learn Piano';
+  }, [current, first, route, own]);
   if (
     welcome ||
     ((first || route === '/daily' || opening || raw === '/practice-plan') &&
@@ -352,6 +375,14 @@ export default function App() {
             <Suspense fallback={<p aria-busy="true">Opening the piece…</p>}>
               {s.status === 'ready' ? (
                 <Piece query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t open your pieces. Reload to try again.</p>
+              ) : null}
+            </Suspense>
+          ) : route === '/add' ? (
+            <Suspense fallback={<p aria-busy="true">Opening…</p>}>
+              {s.status === 'ready' ? (
+                <Add />
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t open your pieces. Reload to try again.</p>
               ) : null}

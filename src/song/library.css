@@ -30,6 +30,35 @@
 .library-controls {
   margin: 32px 0 20px;
 }
+.library-add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.library-add:hover {
+  border-color: var(--gold);
+}
+.library-add span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+}
+.library-add strong {
+  font-weight: 500;
+}
+.library-add small {
+  color: var(--ink-60);
+  font-size: 14px;
+}
+.library-add .icon {
+  color: var(--gold);
+}
 .library-tabs {
   gap: 26px;
 }

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../Icon.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useMidiState } from '../midi.ts';
-import { piece as song } from '../song/catalog.ts';
 import { useProgressStore } from '../store/index.ts';
 import PieceSpot from './PieceSpot.tsx';
+import { nameOf } from './open.ts';
 import { pieceUrl } from './pieces/index.ts';
+import type { PieceId } from './plan.ts';
 import { stageOf, UPPER, syllabusStages } from './stages.ts';
 import { longPlan } from './today.ts';
+import '../daily/daily.css';
 
 /** The second half of a longer session: a few pieces, one after another. */
 export default function Long({ minutes }: { minutes: number }) {
@@ -20,7 +22,7 @@ export default function Long({ minutes }: { minutes: number }) {
   const [blocks] = useState(() => {
     const at = Math.max(UPPER, stageOf(s.settings, s.sessions, now));
     const { stage } = syllabusStages.find((x) => x.number === at)!;
-    return longPlan(s.sessions, now, stage.id, minutes);
+    return longPlan(s.sessions, now, stage.id, minutes, s.pieces);
   });
   const [at, go] = useState(0);
   const [since, start] = useState(now);
@@ -53,7 +55,7 @@ export default function Long({ minutes }: { minutes: number }) {
                   <i data-hard={0} />
                   <span>
                     <strong>{pick.title}</strong>
-                    <small>{song(pick.id as never).composer}</small>
+                    <small>{nameOf(pick.id as PieceId).composer}</small>
                   </span>
                   <span />
                   <Icon name="arrow" size={16} />
