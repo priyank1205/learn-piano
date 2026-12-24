@@ -19,6 +19,7 @@ import { Rehearsal, type Take } from '../daily/music.ts';
 import { store, useProgressStore } from '../store/index.ts';
 import { useAudition } from '../song/useAudition.ts';
 import Icon from '../Icon.tsx';
+import LeanNote from '../keyboard/LeanNote.tsx';
 import { stageOf, studyKey, studyUrl, stageUrl, subjects } from './syllabus.ts';
 import { journey, type Target, type StudyAttempt } from './progress.ts';
 import { names, repair, demonstration, beatLabel } from './patterns.ts';
@@ -504,6 +505,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               ? 'Connect your keyboard to take the check and save progress.'
               : result.message}
           </p>
+          {!preview && <LeanNote ms={result.lean} />}
           {progressError}
           <div className="study-actions">
             {daily && (result.result === 'pass' || preview) ? (

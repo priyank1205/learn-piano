@@ -189,6 +189,8 @@ export default function Home() {
     ? firstPlan.map((b) => progress.get(b.nodeId)!).filter(Boolean)
     : available.filter((p) => p.lifecycle === 'learning');
   const resume = intro?.draft && intro.draft.stage !== 'connect';
+  // Once there is something to mark, make sure it is marked fairly.
+  const unchecked = !resume && !s.settings.keyboard && s.sessions.some(counts);
 
   return (
     <div className="home">
@@ -247,25 +249,29 @@ export default function Home() {
       <a
         className="first-link"
         href={
-          picked
-            ? '#/path?choose'
-            : resume || !intro?.profile
-              ? '#/first'
-              : firstPlan
-                ? '#/fingerprint'
-                : '#/plan'
+          unchecked
+            ? '#/check'
+            : picked
+              ? '#/path?choose'
+              : resume || !intro?.profile
+                ? '#/first'
+                : firstPlan
+                  ? '#/fingerprint'
+                  : '#/plan'
         }
       >
         <Icon name="sparkle" />
-        {picked
-          ? 'You started at stage ' + (picked + 1) + ' · Change it'
-          : resume
-            ? 'Resume first session'
-            : firstPlan
-              ? 'Your musical fingerprint'
-              : intro?.profile
-                ? 'Your 10-minute practice plan'
-                : 'Find your starting point · 5 min'}{' '}
+        {unchecked
+          ? 'Check your keyboard so your timing is marked fairly · 1 min'
+          : picked
+            ? 'You started at stage ' + (picked + 1) + ' · Change it'
+            : resume
+              ? 'Resume first session'
+              : firstPlan
+                ? 'Your musical fingerprint'
+                : intro?.profile
+                  ? 'Your 10-minute practice plan'
+                  : 'Find your starting point · 5 min'}{' '}
         <Icon name="arrow" size={17} />
       </a>
       <PathLink />

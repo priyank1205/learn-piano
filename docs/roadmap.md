@@ -21,6 +21,7 @@ Choose **[Guide me](teaching.md)** inside a lesson for a slow demonstration, a g
 12. **Develop a personal interpretation** with [Concert artistry](musicality.md#concert-artistry). Shape twelve passages in six pieces, compare performances and take a whole piece into a mock recital.
 13. **Test yourself on unseen music** with [stage exams](exams.md). Four short papers per stage, drawn fresh each time. Send takes to a teacher and bring their feedback back in.
 14. **See the week, month and year** in [your plan](planner.md). It follows your own pace and never counts a day as missed.
+15. **Get marked fairly** with the one-minute [keyboard check](keyboard-check.md) at `#/check`. It measures how late your sound arrives and takes that off every note.
 
 ## Where we are
 

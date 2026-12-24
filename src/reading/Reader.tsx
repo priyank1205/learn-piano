@@ -12,6 +12,7 @@ import {
 import Instrument from '../first/Instrument.tsx';
 import { useDailyLesson } from '../daily/lesson.ts';
 import Icon from '../Icon.tsx';
+import LeanNote from '../keyboard/LeanNote.tsx';
 import TakePlayer from '../daily/TakePlayer.tsx';
 import { keyboardFor } from '../curriculum/check.ts';
 import { names } from '../curriculum/patterns.ts';
@@ -191,6 +192,7 @@ function Recap({
         {bar !== undefined && !silent && <strong>Bar {bar + 1} · </strong>}
         {detail}
       </p>
+      {!preview && !silent && <LeanNote ms={feedback.lean} />}
       {failed && (
         <div role="alert">
           Couldn’t save this take.{' '}

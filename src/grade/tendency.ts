@@ -41,7 +41,29 @@ export function tendency(perEvent: readonly EventGrade[]): Tendency | undefined 
     return { kind: mean < 0 ? 'ahead' : 'behind', ms: Math.round(Math.abs(mean)) };
 }
 
-export function tendencyCue(habit: Tendency) {
+/** Every note off by about the same amount. Fingers wander more than this, so
+ * it is worth asking whether the sound is late rather than the pianist. */
+export function evenLean(perEvent: readonly EventGrade[]): number | undefined {
+  const habit = tendency(perEvent);
+  if (!habit || habit.ms < 40 || (habit.kind !== 'ahead' && habit.kind !== 'behind'))
+    return;
+  const errors = perEvent.flatMap((e) =>
+    e.timingErrorMs !== null && e.onsetTs !== null ? [e.timingErrorMs] : []
+  );
+  const mean = errors.reduce((sum, e) => sum + e, 0) / errors.length;
+  const sd = Math.sqrt(
+    errors.reduce((sum, e) => sum + (e - mean) ** 2, 0) / errors.length
+  );
+  if (sd <= 40) return habit.kind === 'ahead' ? -habit.ms : habit.ms;
+}
+
+/** `lean` is set when the delay may not be the pianist's. Say what happened and
+ * leave the advice to the keyboard check. */
+export function tendencyCue(habit: Tendency, lean?: number) {
+  if (lean !== undefined)
+    return (
+      'The rest were about ' + habit.ms + ' ms ' + (lean > 0 ? 'late' : 'early') + ' too.'
+    );
   switch (habit.kind) {
     case 'rushing':
       return 'You sped up as you went. Count the space between notes aloud.';

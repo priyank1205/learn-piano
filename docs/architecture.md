@@ -103,6 +103,8 @@ Tolerances {
 
 Windows scale with tempo *through IOI*, with a 40ms floor (below human relevance) and 120ms ceiling (above it, slow tempos would forgive rhythm entirely).
 
+The grid itself is moved by the delay found in the [keyboard check](keyboard-check.md) before anything is graded. Graders never see that number.
+
 **Untimed drills** (flashcards — inversion trainer, chord-play, theory-recall): no grid. Grade the first *settled* cluster (no new note-ons for 300ms) after prompt: set equality (octave-equivalent if declared) + `inversionStrict` check: lowest sounding pitch-class must equal `bassPc`. Everything else = wrong, itemized.
 
 ---
@@ -178,7 +180,8 @@ sessionLog    : {id, startTs, durationMin, plannedBudget, trackMinutes, rollingA
 rawMidi       : ring buffer, last 20 sessions of full NormalizedEvent streams + drill boundaries.
                 Exists so tolerance changes (they WILL change in weeks 1–2) can re-grade
                 recent history instead of poisoning it.
-settings      : splitPoint, hasPedal, presets, targetShares, latency band config, transpose offset
+settings      : splitPoint, hasPedal, presets, targetShares, latency band config, transpose offset,
+                keyboard? (delay found by the keyboard check, this device only)
 pieces        : {id, title, composer, bars, addedAt, practise, lesson, score?, notes?}. Lessons the
                 app made itself (any-song.md). Stored because practice history points at their
                 sections. `score` is only there for songs added from a file. Authoritative.

@@ -229,6 +229,8 @@ export interface Settings {
   technique?: import('../technique/plan.ts').TechniqueState;
   portfolio?: import('../portfolio/capture.ts').PortfolioState;
   planner?: import('../planner/plan.ts').PlannerState;
+  /** What the keyboard check found on this equipment. */
+  keyboard?: import('../keyboard/measure.ts').KeyboardCheck;
   exam?: import('../exam/review.ts').ReviewState;
   barPractice?: import('../song/skills/progress.ts').BarHistory;
   improv?: import('../improv/path.ts').ImprovState;

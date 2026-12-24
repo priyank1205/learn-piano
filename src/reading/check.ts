@@ -1,7 +1,7 @@
 import { timedSpecification } from '../curriculum/check.ts';
 import { names } from '../curriculum/patterns.ts';
 import { gradeSequence } from '../grade/sequence.ts';
-import { tendency, tendencyCue } from '../grade/tendency.ts';
+import { evenLean, tendency, tendencyCue } from '../grade/tendency.ts';
 import { pairNotes } from '../grade/legato.ts';
 import { withTolerances, type EventGrade } from '../grade/types.ts';
 import type { NormalizedEvent } from '../midi.ts';
@@ -16,6 +16,8 @@ export interface Feedback {
   trouble?: number;
   cue: string;
   clear: boolean;
+  /** Set when every note was off by about the same amount. */
+  lean?: number;
 }
 export const barOf = (score: Score, index: number) =>
   score.start + Math.floor(score.steps[index]!.at / score.page.meter);
@@ -224,6 +226,7 @@ export function timedFeedback(
   const playedNames = names(slip.played, score.study);
   const expected = names(slip.expected, score.study);
   const habit = timing ? tendency(perEvent) : undefined;
+  const lean = timing ? evenLean(perEvent) : undefined;
   const cue = timing
     ? expected +
       ' came ' +
@@ -232,7 +235,7 @@ export function timedFeedback(
       slip.status +
       '. ' +
       (habit
-        ? tendencyCue(habit)
+        ? tendencyCue(habit, lean)
         : score.steps.every((s) => Number.isInteger(s.at))
           ? 'Count the beats aloud as you play.'
           : 'Count “one and two and” aloud as you play.')
@@ -242,5 +245,13 @@ export function timedFeedback(
         ? 'Look ahead to ' + expected + ' before the beat.'
         : (partial(slip, perEvent, score) ??
           'You played ' + playedNames + '. Look for ' + expected + ' here.');
-  return { accuracy, pulse, focus: timing ? 'pulse' : 'notes', trouble, clear, cue };
+  return {
+    accuracy,
+    pulse,
+    focus: timing ? 'pulse' : 'notes',
+    trouble,
+    clear,
+    cue,
+    lean,
+  };
 }

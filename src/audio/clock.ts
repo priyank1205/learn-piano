@@ -253,14 +253,40 @@ export async function calibrate(
 }
 
 /**
+ * How far the clocks may part before the next run corrects for it. Single
+ * readings wander by about 1ms, so this only ever catches a real move.
+ */
+export const DRIFT_LIMIT_MS = 6;
+
+/**
  * Re-read the offset and report how far it has moved since calibration. The
  * two clocks are driven by different hardware and drift slowly relative to one
- * another; this exists so that drift is observed rather than assumed. It never
- * silently rewrites the calibration, because a moving offset would make two
- * reps of the same drill incomparable.
+ * another; this exists so that drift is observed rather than assumed.
  */
 export function driftMs(source: ClockSource, calibration: Calibration): number | null {
   const current = readOffsetMs(source);
   if (current === null) return null;
   return current - calibration.offsetMs;
+}
+
+/**
+ * The calibration to use for a run that is about to start.
+ *
+ * One reading at startup is not enough to last a session. The sound clock stops
+ * whenever the output does: the laptop lid closes, a headset drops out, another
+ * app takes the device. The keyboard's clock carries on, so afterwards every
+ * note would be graded late by the length of the pause. Changing headphones
+ * moves the offset too. So each run checks the clocks before it starts and
+ * keeps the calibration unless they have really parted. It never changes during
+ * a run, and wobble below the limit is ignored, so two reps stay comparable.
+ */
+export function trueUp(source: ClockSource, calibration: Calibration): Calibration {
+  const moved = driftMs(source, calibration);
+  if (moved === null || Math.abs(moved) <= DRIFT_LIMIT_MS) return calibration;
+  return {
+    ...calibration,
+    offsetMs: calibration.offsetMs + moved,
+    source: 'output-timestamp',
+    outputLatencyMs: (source.outputLatency ?? 0) * 1000,
+  };
 }

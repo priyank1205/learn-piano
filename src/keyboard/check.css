@@ -1,0 +1,245 @@
+.check {
+  max-width: 760px;
+  margin: auto;
+  display: grid;
+  gap: 22px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.check :is(h1, h2, p) {
+  margin: 0;
+}
+.check h1 {
+  font: 400 clamp(36px, 4vw, 48px)/1.09 var(--serif);
+  letter-spacing: -0.045em;
+}
+.check h2 {
+  font: 400 clamp(26px, 3.4vw, 34px)/1.15 var(--serif);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.check p {
+  color: var(--ink-60);
+  text-wrap: pretty;
+}
+.check-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.check-head p {
+  margin-top: 8px;
+}
+.check-head ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--ink-46);
+}
+.check-head li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check-head li span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--glass-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+.check-head li[aria-current] {
+  color: var(--ink);
+}
+.check-head li[aria-current] span {
+  background: var(--gold);
+  color: #201a12;
+}
+.check-head li[data-done='true'] span {
+  color: var(--ok);
+}
+.check-card {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: clamp(22px, 4vw, 38px);
+  border: 1px solid var(--glass-line);
+  border-radius: 19px;
+  background: var(--glass);
+}
+.check-card [role='status'] {
+  display: grid;
+  gap: 8px;
+  /* Two lines of detail, so the card holds still between messages. */
+  min-height: 92px;
+  align-content: start;
+}
+.check-card [role='status'] p {
+  max-width: 58ch;
+  font-size: 16px;
+}
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.check-actions > * {
+  min-height: 44px;
+}
+.check-actions .text-link {
+  border-color: transparent;
+}
+.check-play {
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+}
+.check-pad {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  padding: 0;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--glass-2);
+  touch-action: manipulation;
+  user-select: none;
+}
+.check-pad strong {
+  position: relative;
+  font: 400 40px/1 var(--serif);
+  color: var(--ink);
+}
+.check-pad i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--gold-40);
+  animation: check-beat 0.6s ease-out both;
+}
+@keyframes check-beat {
+  to {
+    opacity: 0;
+  }
+}
+.check-count {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.check-count i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--glass-2);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+}
+.check-count i[data-on='true'] {
+  background: var(--gold);
+  box-shadow: none;
+}
+.check-chart {
+  margin: 0;
+}
+.check-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.check-chart text {
+  fill: var(--ink-46);
+  font: 400 14px var(--sans);
+}
+.check-window {
+  fill: #ffffff0a;
+}
+.check-click {
+  stroke: var(--ink-46);
+  stroke-width: 1.5;
+}
+.check-tick {
+  stroke: var(--glass-line);
+  stroke-width: 2;
+}
+.check-chart circle {
+  fill: var(--ink-60);
+  stroke: var(--glass);
+  stroke-width: 2;
+}
+.check-chart .check-late {
+  fill: var(--gold);
+}
+.check-chart .check-label {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.check-dots circle {
+  fill: var(--gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .check-dots {
+    animation: check-slide 0.9s 0.9s cubic-bezier(0.3, 0, 0.1, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .check-dots {
+    transform: translateX(var(--slide));
+  }
+}
+@keyframes check-slide {
+  to {
+    transform: translateX(var(--slide));
+  }
+}
+.check-note {
+  padding-left: 14px;
+  border-left: 2px solid var(--gold);
+}
+.check-facts {
+  display: grid;
+  margin: 0;
+}
+.check-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--glass-line-soft);
+}
+.check-facts dt {
+  color: var(--ink-46);
+}
+.check-facts dd {
+  margin: 0;
+  text-align: right;
+}
+@media (max-width: 720px) {
+  /* A phone only has room for the middle keys, and this is about the ends. */
+  .check-card .first-board {
+    display: none;
+  }
+  .check-chart text {
+    font-size: 24px;
+  }
+  .check-pad {
+    width: 150px;
+    height: 150px;
+  }
+  .check-count i {
+    width: 10px;
+    height: 10px;
+  }
+}
