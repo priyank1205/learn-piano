@@ -90,7 +90,7 @@ const minors = 'A E B F# C# G# Eb Bb F C G D';
 
 // Short patterns for the two stages before scales. Fingerings match the
 // lessons that teach them.
-const patterns: [string, Pattern][][] = [
+export const patterns: [string, Pattern][][] = [
   [
     ['Up and back', pattern('Right', 'C4 D4 E4 D4 C4', '12321', 52)],
     ['Down and back', pattern('Right', 'E4 D4 C4 D4 E4', '32123', 52)],
@@ -231,7 +231,10 @@ export function outline(stage: string): Record<Paper, string> {
       ? 'One ' + kinds.join(' or ') + ', drawn from the keys at this stage'
       : 'One short pattern, right or left hand',
     reading: 'A new page. 30 seconds to look, then play',
-    piece: b.bars + ' bars of a piece you haven’t opened. 3 minutes to prepare',
+    piece:
+      b.bars +
+      (stage === syllabus[0]!.id ? ' bars, right hand only,' : ' bars') +
+      ' of a piece you haven’t opened. 3 minutes to prepare',
     ear:
       ear.join(' · ') +
       ' · ' +
@@ -249,9 +252,7 @@ function technique(stage: string, random: Random): TechniqueTask {
     );
     const lesson = byId(
       exercise.hand === 'Left'
-        ? stage === syllabus[0]!.id
-          ? 'mirror'
-          : 'five-left'
+        ? 'five-left'
         : stage === syllabus[0]!.id
           ? 'walking'
           : 'five-right'
@@ -312,18 +313,19 @@ function reading(stage: string, seen: ReadonlySet<string>, random: Random): Scor
     study: score.study,
     bpm: level.bpm,
     seconds: 30,
-    practice: { title: 'Sight-reading', href: '#/reading' },
+    practice: { title: level.title, href: '#/reading?level=' + level.id },
   };
 }
 
 /** Pieces this app has seen you open, save or be examined on. */
 export function familiar(
   rows: readonly SessionRow[],
-  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice'>
+  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice' | 'validation'>
 ) {
   const known = new Set<string>(settings.savedSongs ?? []);
   const add = (id?: string) => id && known.add(id);
   add(settings.songGoal);
+  for (const check of settings.validation?.checks ?? []) add(check.key.split('/')[1]);
   for (const { point } of Object.values(settings.barPractice ?? {})) add(point.song);
   for (const r of rows) {
     add(r.song?.id);
@@ -331,6 +333,7 @@ export function familiar(
     add(r.daily?.recall?.song);
     add(r.daily?.coach?.applied?.point.song);
     for (const a of r.studies ?? []) {
+      add(a.stagePiece?.id);
       add(a.performance?.selection?.song);
       if (a.piece && !isOwn(a.piece.id)) add(a.piece.id as SongId);
       if (a.exam?.paper === 'piece') add(a.exam.item.split('/')[0]);
@@ -363,6 +366,12 @@ async function unseen(
     if (!places.length) continue;
     const from = choose(places, random);
     const { page, tempo, fastest } = notate(id, from, b.bars)!;
+    if (stage === syllabus[0]!.id) {
+      // The bass staff and simultaneous hands are introduced in stage two.
+      page.staves = ['treble'];
+      page.marks = page.marks.filter((mark) => mark.staff === 'treble');
+      if (!page.marks.some((mark) => mark.names.length)) continue;
+    }
     const bpm = passageTempo(tempo, fastest, b.rate);
     page.level.bpm = bpm;
     const score = arrangement(page);
@@ -416,7 +425,7 @@ function byEar(stage: string, seen: ReadonlySet<string>, random: Random): EarTas
       ' listens each',
     lesson,
     rounds: list,
-    practice: { title: lesson.title, href: '#/ear' },
+    practice: { title: lesson.title, href: '#/ear?lesson=' + lesson.id },
   };
 }
 
@@ -424,7 +433,7 @@ export async function draw(
   stage: string,
   paper: Paper,
   rows: readonly SessionRow[],
-  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice'>,
+  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice' | 'validation'>,
   now: number,
   random: Random = Math.random
 ): Promise<Task> {

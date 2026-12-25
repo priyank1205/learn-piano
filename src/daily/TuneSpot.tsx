@@ -8,6 +8,7 @@ import { midi } from '../midi.ts';
 import { store } from '../store/index.ts';
 import type { DailyFlow } from './flow.ts';
 
+const StagePlayer = lazy(() => import('../curriculum/StagePlayer.tsx'));
 const Player = lazy(() => import('../book/Player.tsx'));
 const PieceSpot = lazy(() => import('../lesson/PieceSpot.tsx'));
 
@@ -55,6 +56,7 @@ export default function TuneSpot({
   }
   const over = flow.elapsed >= flow.budget;
   const { section } = pick;
+  const transfer = flow.coach?.adaptation?.transfer;
   const after = (
     <button className="primary" disabled={flow.lessonSaving} onClick={leave}>
       Continue daily <Icon name="arrow" size={16} />
@@ -65,20 +67,37 @@ export default function TuneSpot({
       <div className="coach-bridge">
         <span>
           <Icon name="song" />
-          {section ? pick.title : pick.review ? 'A tune you know' : 'Today’s tune'} ·{' '}
+          {pick.stagePiece || section
+            ? pick.title
+            : pick.review
+              ? 'A tune you know'
+              : 'Today’s tune'}{' '}
+          ·{' '}
           {flow.preview
             ? 'Unsaved preview'
             : over
               ? 'Finish this turn when ready'
-              : 'About ' + (section ? 5 : 4) + ' min'}
+              : 'About ' + (pick.stagePiece || section ? 5 : 4) + ' min'}
         </span>
         <button disabled={flow.lessonSaving} onClick={leave}>
           {flow.work.outcome || over ? 'Move on' : 'Skip for now'}
           <Icon name="arrow" size={15} />
         </button>
       </div>
+      {transfer && !flow.work.outcome && (
+        <p className="coach-transfer">
+          <strong>{transfer.title}</strong> · {transfer.cue}
+        </p>
+      )}
       <Suspense fallback={<p role="status">Opening {pick.title}…</p>}>
-        {section ? (
+        {pick.stagePiece ? (
+          <StagePlayer
+            id={pick.stagePiece}
+            preview={flow.preview}
+            daily={daily}
+            after={after}
+          />
+        ) : section ? (
           <PieceSpot
             pick={{ ...pick, section }}
             preview={flow.preview}

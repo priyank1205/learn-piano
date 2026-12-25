@@ -1,3 +1,6 @@
+import { completeScore, findWork, workUrl } from '../recital/programmes.ts';
+import { workPlan } from '../recital/plan.ts';
+import { diplomaProject } from '../diploma/plan.ts';
 import { projectFor as musicProject } from '../musicality/course.ts';
 import { projectFor } from '../technique/course.ts';
 import { artProject } from '../musicality/interpretation.ts';
@@ -75,11 +78,31 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
   }
   useScore(selection.song, selection.full);
   if (!material(selection).steps.length) selection.part = 'together';
+  const diploma = diplomaProject(query);
+  const concert = findWork(query.get('programme'));
   const project =
+    diploma ??
     artProject(query.get('artistry')) ??
     musicProject(query.get('musicality')) ??
     projectFor(query.get('technique'));
   const [setup, record] = useState<Setup | undefined>(() => {
+    if (concert && query.has('record'))
+      return {
+        ...setupFor(completeScore(concert, selection.compact)),
+        guides: false,
+        timed: true,
+        bpm: concert.target,
+        recital: recital ?? 'private',
+      };
+    if (diploma)
+      return query.has('record')
+        ? {
+            ...setupFor(diploma.selection),
+            guides: false,
+            timed: false,
+            recital: recital ?? 'private',
+          }
+        : undefined;
     if (project) return setupFor(project.selection);
     if (!query.has('record')) return;
     const match = saved.find(
@@ -147,6 +170,7 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
         )}
         <Recorder
           project={project}
+          concert={concert}
           initial={setup ?? setupFor(selection)}
           first={!saved.length}
           back={saved.length ? () => open(current?.id ?? saved[0]?.id) : undefined}
@@ -172,6 +196,12 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
         />
       </section>
     );
+  const matched =
+    concert &&
+    !draft &&
+    workPlan(concert, settings, sessions, Math.max(now, current.ts)).takes.some(
+      (t) => t.id === current.id
+    );
   const starred = state.stars?.includes(current.id) ?? false;
   const notes = state.notes ?? [];
   return (
@@ -180,13 +210,20 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
         {draft ? (
           <span className="pf-label">Listen before saving</span>
         ) : (
-          <a href={project?.back ?? '#/journey'} className="text-link">
+          <a
+            href={concert ? workUrl(concert) : (project?.back ?? '#/journey')}
+            className="text-link"
+          >
             <Icon name="previous" size={15} />
-            {project
-              ? project.back.startsWith('#/musicality')
-                ? 'Musicality'
-                : 'Technique'
-              : 'Journey'}
+            {concert
+              ? 'My performance'
+              : project
+                ? diploma
+                  ? 'Diploma studio'
+                  : project.back.startsWith('#/musicality')
+                    ? 'Musicality'
+                    : 'Technique'
+                : 'Journey'}
           </a>
         )}
         {!draft && (
@@ -272,6 +309,33 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
+      {concert && !draft && (
+        <div className="pf-panel">
+          {matched ? (
+            <a
+              className="action primary"
+              href={workUrl(concert) + '&take=' + encodeURIComponent(current.id)}
+            >
+              Review this performance <Icon name="arrow" size={16} />
+            </a>
+          ) : (
+            <p>
+              For a programme review, keep a complete MIDI recital with the click. You can
+              also play live at your piano.
+            </p>
+          )}
+          {!matched && (
+            <a className="text-link" href={workUrl(concert)}>
+              My performance
+            </a>
+          )}
+        </div>
+      )}
+      {!draft && current.recital && current.selection && (
+        <a className="text-link" href={'#/live?piece=' + current.selection.song}>
+          Live performance preparation →
+        </a>
+      )}
       <Review
         key={current.id}
         current={current}

@@ -6,14 +6,14 @@
 .curriculum > .section-head {
   flex-wrap: wrap;
 }
-.curriculum > .section-head > .text-link:first-of-type {
+.curriculum > .section-head > .path-explore {
   margin-left: auto;
 }
 @media (max-width: 560px) {
   .curriculum > .section-head > h1 {
     width: 100%;
   }
-  .curriculum > .section-head > .text-link:first-of-type {
+  .curriculum > .section-head > .path-explore {
     margin-left: 0;
   }
   .curriculum .path-about > div {
@@ -458,4 +458,28 @@
   display: block;
   margin-top: 4px;
   color: var(--ink-60);
+}
+
+.path-explore > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(354px, 100%);
+  padding: 16px;
+}
+.path-explore .text-link {
+  margin: 0;
+  padding: 8px;
+}
+.curriculum .path-proof {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 14px;
+  padding: 17px 21px;
+  background: var(--glass);
+  color: var(--gold);
+}
+.path-proof small {
+  display: block;
+  margin-top: 4px;
 }

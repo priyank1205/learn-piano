@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Turn, type DailyTune, type Result } from '../book/Player.tsx';
+import { practicePace } from '../diploma/pace.ts';
+import { isOwn } from './plan.ts';
 import { KNOWN } from '../book/progress.ts';
 import { scoreOf } from '../book/notation.ts';
 import type { Tune } from '../book/tunes.ts';
@@ -15,6 +17,7 @@ import { nameOf } from './open.ts';
 import { pieceUrl } from './pieces/index.ts';
 import { pass, passed, speedOf, speeds, type Spot, type LessonPiece } from './plan.ts';
 import {
+  resumeSpeed,
   stepNames,
   stepsFor,
   WHOLE,
@@ -32,6 +35,7 @@ export default function Lesson({
   setPreview,
   visitRef,
   daily,
+  initialBar,
   after,
 }: {
   piece: LessonPiece;
@@ -40,6 +44,7 @@ export default function Lesson({
   setPreview: (preview: boolean) => void;
   visitRef?: { current: string | undefined };
   daily?: DailyTune;
+  initialBar?: number;
   /** What to offer once it’s passed. */
   after: ReactNode;
 }) {
@@ -49,12 +54,30 @@ export default function Lesson({
   const steps = stepsFor(section);
   const drills = spots.flatMap((s, i) => s.drills.map((_, j) => [i, j] as const));
   const drillKey = (i: number, j: number) => spots[i]!.id + '/' + j;
-  const [step, go] = useState<Step>(progress.next);
+  const single =
+    piece.diploma &&
+    section &&
+    initialBar !== undefined &&
+    Number.isInteger(initialBar) &&
+    initialBar >= section.from &&
+    initialBar <= section.to
+      ? initialBar - section.from
+      : undefined;
+  const [step, go] = useState<Step>(single === undefined ? progress.next : 'beat');
   const [at, choose] = useState<readonly [number, number]>(
     () => drills.find(([i, j]) => !progress.drills.has(drillKey(i, j))) ?? [0, 0]
   );
-  const [bar, focus] = useState<number>();
-  const [speed, setSpeed] = useState(progress.clean ? 2 : 0);
+  const [bar, focus] = useState<number | undefined>(single);
+  const [speed, setSpeed] = useState(() =>
+    piece.diploma
+      ? progress.clean && single === undefined
+        ? 2
+        : 0
+      : resumeSpeed(tempo, progress)
+  );
+  const pace =
+    piece.diploma && !isOwn(id) ? practicePace(id, tempo, progress) : undefined;
+  const [custom, adjust] = useState(single === undefined ? pace?.initial : undefined);
   const [turns, again] = useState(0);
   // Work on screen counts for this visit, though nothing is saved.
   const [seen, see] = useState<ReadonlySet<string>>(new Set());
@@ -89,31 +112,38 @@ export default function Lesson({
   const part: Part =
     drill?.part ?? (step === 'beat' || drilling ? 'both' : (step as Part));
   const timed = drill?.timed ?? step === 'beat';
-  const bpm = drill?.bpm ?? speedOf(tempo, speed);
   const whole = step === 'beat' && bar === undefined;
+  const bpm = drill?.bpm ?? (whole ? custom : undefined) ?? speedOf(tempo, speed);
+  const atCheck = pace ? bpm >= pace.threshold : speed === 2;
   const time = timeOf(page).join('/');
   const tune = useMemo(
     () => ({
       id: ['piece', id, section?.id ?? WHOLE, drill ? at.join('.') : ''].join('/'),
       title: drill?.name ?? section?.title ?? nameOf(id).title,
       meter: time as Tune['meter'],
-      bpm: drill?.bpm ?? tempo,
+      bpm: piece.diploma ? bpm : (drill?.bpm ?? tempo),
       idea: section?.look ?? piece.intro,
       tip: drill?.how ?? '',
       key: '',
       chords: '',
     }),
-    [id, section, drill, at, time, tempo, piece]
+    [id, section, drill, at, time, tempo, piece, bpm]
   );
 
   function move(
     to: Step,
-    options: { at?: readonly [number, number]; bar?: number; speed?: number } = {}
+    options: {
+      at?: readonly [number, number];
+      bar?: number;
+      speed?: number;
+      bpm?: number;
+    } = {}
   ) {
     go(to);
     choose(options.at ?? at);
     focus(options.bar);
     setSpeed(options.speed ?? speed);
+    if (options.speed !== undefined || options.bpm !== undefined) adjust(options.bpm);
     again(turns + 1);
   }
   useEffect(() => {
@@ -122,7 +152,9 @@ export default function Lesson({
   const good = ({ feedback: f }: Pick<Result, 'feedback'>) =>
     // Slow practice only helps when it is right, so the marks never drop.
     timed
-      ? f.accuracy >= (drilling ? 0.9 : pass.accuracy) && (f.pulse ?? 0) >= pass.pulse
+      ? !f.skippedBar &&
+        f.accuracy >= (drilling ? 0.9 : pass.accuracy) &&
+        (f.pulse ?? 0) >= pass.pulse
       : f.accuracy >= KNOWN;
 
   async function save(...data: Parameters<WriteStudy>) {
@@ -145,7 +177,7 @@ export default function Lesson({
   function record(turn: Omit<Result, 'pass'>): Result {
     const { accuracy, pulse, trouble } = turn.feedback;
     if (turn.silent) return { ...turn, pass: false };
-    const ok = whole && passed(turn.feedback, speed);
+    const ok = whole && atCheck && passed(turn.feedback, 2);
     const ready = good(turn);
     if (ok) addTake(clean + 1);
     if (ready && bar === undefined)
@@ -153,7 +185,7 @@ export default function Lesson({
     if (preview) daily?.record(ready ? 'practice' : 'retry');
     else {
       const attempt: StudyAttempt = {
-        key: ['piece', id, section?.id ?? WHOLE].join('/'),
+        key: [piece.diploma ? 'diploma' : 'piece', id, section?.id ?? WHOLE].join('/'),
         ts: Date.now(),
         ms: turn.ms,
         mode: timed ? 'timed' : 'guided',
@@ -162,6 +194,7 @@ export default function Lesson({
         trouble,
         piece: {
           id,
+          diploma: piece.diploma,
           section: section?.id ?? WHOLE,
           step,
           drill: drilling ? drillKey(at[0], at[1]) : undefined,
@@ -201,7 +234,9 @@ export default function Lesson({
             unsaved +
               (section
                 ? 'Two clean takes.'
-                : 'Two clean takes. It comes back in a few days, to check it held.'),
+                : piece.diploma
+                  ? 'Pulse check complete. Now try your reading without the click.'
+                  : 'Two clean takes. It comes back in a few days, to check it held.'),
           ]
         : [
             'A clean take',
@@ -210,10 +245,19 @@ export default function Lesson({
               (section ? 'this section' : 'the piece') +
               ' is passed.',
           ];
+    if (good(result) && pace && !atCheck)
+      return [
+        'Steady at ' + bpm,
+        'Only add speed if the last group felt as easy as the first.',
+      ];
     if (good(result) && speed < 2)
       return ['Steady at ' + bpm, 'Try the next speed. ' + f.cue];
     return [
-      f.accuracy < pass.accuracy ? 'The notes slipped' : 'Right notes, loose beat',
+      f.skippedBar
+        ? 'One bar to revisit'
+        : f.accuracy < pass.accuracy
+          ? 'The notes slipped'
+          : 'Right notes, loose beat',
       f.cue,
     ];
   }
@@ -282,6 +326,17 @@ export default function Lesson({
       ) : (
         replay('One more clean take', true)
       );
+    if (pace && ready && !atCheck)
+      return (
+        <>
+          {forward(
+            'Felt easy · Try ' + Math.min(bpm + 2, pace.threshold) + ' bpm',
+            () => move('beat', { bpm: Math.min(bpm + 2, pace.threshold) }),
+            true
+          )}
+          {replay('Same speed')}
+        </>
+      );
     if (ready && speed < 2)
       return (
         <>
@@ -317,12 +372,17 @@ export default function Lesson({
           </button>
         )}
         {!section && !daily && source && (
-          <a className="action" href={pieceUrl(id, source.id)}>
+          <a className="action" href={pieceUrl(id, source.id, piece.diploma)}>
             Go over {source.title}
           </a>
         )}
         {replay('Play it again')}
-        {speed > 0 && (
+        {pace && bpm > 24 && (
+          <button onClick={() => move('beat', { bpm: Math.max(24, bpm - 4) })}>
+            Ease back to {Math.max(24, bpm - 4)}
+          </button>
+        )}
+        {!pace && speed > 0 && (
           <button onClick={() => move('beat', { speed: speed - 1 })}>Slower</button>
         )}
       </>
@@ -403,14 +463,38 @@ export default function Lesson({
               {speeds.map((s, i) => (
                 <button
                   key={s.name}
-                  className={i === speed ? 'active' : ''}
-                  aria-pressed={i === speed}
+                  className={speedOf(tempo, i) === bpm ? 'active' : ''}
+                  aria-pressed={speedOf(tempo, i) === bpm}
                   onClick={() => move('beat', { speed: i })}
                 >
                   {s.name} · {speedOf(tempo, i)}
                 </button>
               ))}
             </div>
+            {pace && (
+              <div className="segmented" role="group" aria-label="Fine tempo">
+                <button
+                  aria-label="Reduce tempo by 2"
+                  disabled={bpm <= 24}
+                  onClick={() => move('beat', { bpm: Math.max(24, bpm - 2) })}
+                >
+                  −2
+                </button>
+                <output
+                  aria-live="polite"
+                  style={{ padding: '0 9px', alignSelf: 'center', fontSize: 13 }}
+                >
+                  {bpm} bpm
+                </output>
+                <button
+                  aria-label="Raise tempo by 2"
+                  disabled={bpm >= pace.limit}
+                  onClick={() => move('beat', { bpm: Math.min(pace.limit, bpm + 2) })}
+                >
+                  +2
+                </button>
+              </div>
+            )}
             <small>
               {Math.min(clean, pass.takes)} of {pass.takes} clean takes
             </small>

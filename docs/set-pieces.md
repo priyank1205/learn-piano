@@ -43,7 +43,7 @@ Every note has a finger number. Where the edition prints one, the app uses it. T
 
 Stages 6 to 9 usually take around 1,210 hours. That is about four years at an hour a day, six days a week, or about eight at half an hour. UK exam boards publish a study time for each grade: 60 hours for Grade 1 up to 320 for Grade 8 ([University of West London, Music Grades specification](https://lcme.uwl.ac.uk/media/jeelt5f4/music-grades-specification.pdf)). The app treats Grade 8 as RCM Level 10, which is a rough match and not an official one.
 
-The path ends at Level 10. RCM recommends at least two more years before its first diploma.
+[Diploma studio](diploma.md) follows Level 10. Its concert work and live assessments are separate from the time estimates above.
 
 ## Next to tonebase
 

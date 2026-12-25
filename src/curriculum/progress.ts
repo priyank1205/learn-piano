@@ -3,7 +3,14 @@ import { tunesFor, tuneUrl } from '../book/tunes.ts';
 import { pieceUrl, taughtPiece } from '../lesson/pieces/index.ts';
 import { pieceAttempts, pieceProgress, stateOf } from '../lesson/progress.ts';
 import { courseProgress, isCourse } from '../song/course/plan.ts';
-import { piece, songUrl, type SongId } from '../song/catalog.ts';
+import {
+  describe,
+  isStageSong,
+  stageProgress,
+  stagePieceUrl,
+  type StageTake,
+} from './stagePiece.ts';
+import { piece, type SongId } from '../song/catalog.ts';
 import { repertoire } from '../song/score.ts';
 import type { FirstRun } from '../first/profile.ts';
 import type { SessionRow, Settings } from '../store/types.ts';
@@ -25,6 +32,8 @@ export interface StudyAttempt {
   result: 'practice' | 'retry' | 'pass';
   bpm?: number;
   trouble?: number;
+  /** A short teaching turn on the way to a full study. Never a pass. */
+  preparation?: 'first' | 'repair';
   musicality?: import('../musicality/plan.ts').Version;
   technique?: import('../technique/plan.ts').RecordOfPlay;
   reading?: import('../reading/levels.ts').ReadingEvidence;
@@ -35,12 +44,14 @@ export interface StudyAttempt {
   ear?: import('../ear/lessons.ts').EarEvidence;
   exam?: import('../exam/plan.ts').ExamEvidence;
   tune?: import('../book/progress.ts').TuneEvidence;
+  stagePiece?: StageTake;
   piece?: import('../lesson/progress.ts').PieceEvidence;
 }
 export const isPathAttempt = (a: StudyAttempt) =>
   !a.exam &&
   !a.tune &&
   !a.piece &&
+  !a.stagePiece &&
   !a.reading &&
   !a.ear &&
   !a.theory &&
@@ -55,6 +66,11 @@ export interface Reflection {
   text: string;
 }
 export type PathSettings = {
+  placements?: Partial<
+    Record<import('./entry.ts').Course, import('./entry.ts').Placement>
+  >;
+  /** Stages already completed under the old rules. Frozen on upgrade. */
+  carried?: string[];
   start?: string;
   reflections?: Record<string, Reflection>;
 };
@@ -78,6 +94,7 @@ function repertoireGoal(
   id: SongId,
   rows: readonly SessionRow[],
   played: readonly StudyAttempt[],
+  carried: boolean,
   now: number
 ) {
   // Set pieces are taught here and have their own pass mark.
@@ -89,6 +106,8 @@ function repertoireGoal(
       title: piece(id).title,
       url: pieceUrl(id, progress.attempts.length ? progress.next.id : undefined),
       done: progress.passed,
+      check: undefined,
+      carried: false,
       detail: [
         piece(id).composer,
         'Level ' + set.level,
@@ -99,24 +118,53 @@ function repertoireGoal(
         .join(' · '),
     };
   }
-  let done: boolean;
-  const course = isCourse(id);
-  const url = songUrl(id, piece(id).genre === 'Classical' ? 'classical' : 'all');
-  if (course) done = courseProgress(rows, id).finished;
-  else {
-    const record = repertoire(rows, id);
-    done =
-      record.takes.some((t) => t.take.notes.length > 0) ||
-      (id === 'first-snow' && record.completed.has(0));
-  }
-  const detail = course
-    ? id === 'sonatina-in-c'
-      ? 'First movement'
-      : 'Full playthrough'
-    : id === 'first-snow'
-      ? 'Right hand · Bars 1–2'
-      : 'Eight-bar playthrough';
-  return { id, title: piece(id).title, url, done, detail };
+  if (!isStageSong(id)) throw new Error('Missing stage piece: ' + id);
+  const check = stageProgress(id, rows, now);
+  return {
+    id,
+    title: piece(id).title,
+    url: stagePieceUrl(id),
+    check,
+    done: check.passed || carried,
+    carried: carried && !check.passed,
+    detail: check.passed
+      ? 'Stage check passed'
+      : carried
+        ? 'Earlier course · Recheck anytime'
+        : describe(check.next),
+  };
+}
+
+// Old accounts may have finished a stage before the tune book existed.
+// Capture actual prior completions once. Browsing later lessons never changes them.
+export function earlierStages(rows: readonly SessionRow[], now: number) {
+  const past = rows.filter((r) => r.startTs <= now);
+  const completed = new Set(
+    past
+      .flatMap((r) => r.studies ?? [])
+      .filter((a) => isPathAttempt(a) && a.ts <= now && a.result === 'pass')
+      .map((a) => a.key)
+  );
+  const reached = syllabus.findLastIndex((s) =>
+    s.lessons.some((l) => l.studies.some((_, i) => completed.has(studyKey(l, i))))
+  );
+  const played = tuneAttempts(past);
+  return syllabus.flatMap((s, i) => {
+    const id = s.pieces[0];
+    if (
+      !isStageSong(id) ||
+      !s.lessons.every((l) => l.studies.every((_, j) => completed.has(studyKey(l, j))))
+    )
+      return [];
+    if (i >= reached && !tunesFor(s.id).every((t) => tuneProgress(t, played, now).passed))
+      return [];
+    const record = repertoire(past, id);
+    const finished = isCourse(id)
+      ? courseProgress(past, id).finished
+      : record.takes.some((t) => t.take.notes.length > 0) ||
+        (id === 'first-snow' && record.completed.has(0));
+    return finished ? [s.id] : [];
+  });
 }
 export function journey(
   settings: Pick<Settings, 'path' | 'firstSession'>,
@@ -127,6 +175,7 @@ export function journey(
   const start = picked >= 0 ? picked : placement(settings.firstSession?.profile);
   const completed = new Set<string>();
   const latest = new Map<string, StudyAttempt>();
+  const lastFull = new Map<string, StudyAttempt>();
   const reviews = new Map<string, number[]>();
   const attempts = rows
     .flatMap((r) => r.studies ?? [])
@@ -134,7 +183,9 @@ export function journey(
     .sort((a, b) => a.ts - b.ts);
   for (const attempt of attempts) {
     latest.set(attempt.key, attempt);
-    if (attempt.result !== 'pass') continue;
+    if (attempt.preparation) continue;
+    lastFull.set(attempt.key, attempt);
+    if (attempt.result !== 'pass' || attempt.mode === 'guided') continue;
     completed.add(attempt.key);
     const days = reviews.get(attempt.key) ?? [];
     const day = dayStart(attempt.ts);
@@ -144,24 +195,25 @@ export function journey(
 
   const played = tuneAttempts(rows);
   const learned = pieceAttempts(rows);
-  // Tunes joined the path later than the studies. Anyone already working in a
-  // later stage keeps their place, and earlier tunes are there for the fun of it.
-  const reached = syllabus.findLastIndex((stage) =>
-    stage.lessons.some((l) => l.studies.some((_, i) => completed.has(studyKey(l, i))))
+  const early = rows.filter(
+    (r) => r.song || r.daily?.mastery || r.studies?.some((a) => a.stagePiece)
   );
   const stages = syllabus.map((stage, number) => {
     const targets = stage.lessons.flatMap((lesson) =>
       lesson.studies.map((_, index) => ({ lesson, index }))
     );
     const pending = targets.filter((t) => !completed.has(studyKey(t.lesson, t.index)));
-    const pieces = stage.pieces.map((id) => repertoireGoal(id, rows, learned, now));
+    const carried = settings.path?.carried?.includes(stage.id) ?? false;
+    const pieces = stage.pieces.map((id) =>
+      repertoireGoal(id, early, learned, carried, now)
+    );
     const projects = (stage.projects ?? []).map((p, i) => {
       const key = projectKey(stage, i);
       const note = settings.path?.reflections?.[key];
       return { ...p, key, note, done: !!note?.text.trim() };
     });
     const tunes = tunesFor(stage.id).map((tune) => tuneProgress(tune, played, now));
-    const optional = number < reached;
+    const optional = carried && tunes.some((t) => !t.passed);
     const waiting = optional ? [] : tunes.filter((t) => !t.passed);
     const remaining =
       pending.length + waiting.length + pieces.filter((p) => !p.done).length;
@@ -175,6 +227,7 @@ export function journey(
         ? first
         : undefined;
     const song = pieces.find((p) => !p.done);
+    const check = !next && !tune ? song?.check : undefined;
     const title =
       tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Stage complete';
     const url = tune
@@ -187,6 +240,7 @@ export function journey(
       number,
       total,
       targets,
+      check,
       pending,
       pieces,
       projects,
@@ -212,7 +266,7 @@ export function journey(
       const key = studyKey(t.lesson, t.index);
       const days = reviews.get(key);
       if (!days) return [];
-      const last = latest.get(key)!;
+      const last = lastFull.get(key)!;
       const age = daysBetween(last.ts, now);
       const interval =
         last.result === 'retry' ? 1 : [1, 3, 7, 14, 30][Math.min(days.length - 1, 4)]!;

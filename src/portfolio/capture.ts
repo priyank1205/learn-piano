@@ -37,6 +37,7 @@ export type Performance = {
   timed: boolean;
   trace: Trace;
   recital?: 'private' | 'audience';
+  livePreparation?: boolean;
   pedal?: { at: number; down: boolean }[];
 };
 export type Feedback = {

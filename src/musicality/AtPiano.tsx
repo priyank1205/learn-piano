@@ -7,7 +7,7 @@ import { reading, short } from './music.ts';
 import { useSound } from './useSound.ts';
 import type { PianoNote } from './plan.ts';
 
-import { compareSound } from '../performance/sound.ts';
+import { compareSound, summary } from '../performance/sound.ts';
 import { useAnalysis } from '../performance/useAnalysis.ts';
 import Listening from '../performance/Listening.tsx';
 import { noteNameOf } from '../theory.ts';
@@ -15,15 +15,35 @@ export function Recordings({
   pair,
   stopModel,
   busy,
+  onSummary,
+  renderTrack,
+  single = false,
+  blocked = false,
 }: {
   pair?: number[];
   stopModel: () => void;
   busy: (v: boolean) => void;
+  onSummary?: (description?: string) => void;
+  renderTrack?: (file: Blob, discard: () => void, seconds?: number) => React.ReactNode;
+  single?: boolean;
+  blocked?: boolean;
 }) {
   const [files, set] = useState<Blob[]>([]);
-  const a = useAnalysis(files[0], pair);
+  const a = useAnalysis(
+    renderTrack && files[0] instanceof File ? undefined : files[0],
+    pair
+  );
   const b = useAnalysis(files[1], pair);
   const comparison = compareSound(a?.result, b?.result, !!pair);
+  const description =
+    single && a?.result && !a.result.clipped && !a.truncated
+      ? summary(a.result)
+      : !a?.truncated && !b?.truncated
+        ? comparison
+        : undefined;
+  useEffect(() => {
+    onSummary?.(description);
+  }, [description, onSummary]);
   const [active, recording] = useState<'asking' | 'live'>();
   const [error, fail] = useState('');
   const token = useRef({ id: 0 });
@@ -65,7 +85,7 @@ export function Recordings({
     });
   }
   async function start() {
-    if (active || files.length >= 2) return;
+    if (blocked || active || files.length >= (single ? 1 : 2)) return;
     const id = ++token.current.id;
     silence();
     fail('');
@@ -117,15 +137,25 @@ export function Recordings({
       }
     }
   }
+  if (renderTrack && files[0]) return renderTrack(files[0], () => set([]), a?.seconds);
   return (
     <div className="mu-stack" ref={container}>
       <div className="mu-row mu-between">
-        <strong>Compare two performances</strong>
-        <small>Optional · Up to 45 seconds each</small>
+        <strong>
+          {renderTrack
+            ? 'Record the other part'
+            : single
+              ? 'Hear your phrase'
+              : 'Compare two performances'}
+        </strong>
+        <small>Optional · Up to 45 seconds per take</small>
       </div>
       <p>
-        Use the same piano and microphone position. Record a first try, change one thing,
-        then record again.
+        {renderTrack
+          ? 'Play it yourself or ask a partner for permission to record. Leave a count-in before the first note.'
+          : single
+            ? 'Play the longer phrase once, then listen through before reading the feedback.'
+            : 'Use the same piano and microphone position. Record a first try, change one thing, then record again.'}
       </p>
       <small>
         Recording starts only when you choose Record and allow microphone access. Audio
@@ -168,10 +198,11 @@ export function Recordings({
           <button onClick={cancel}>Cancel</button>
         </div>
       ) : (
-        files.length < 2 && (
+        files.length < (single ? 1 : 2) && (
           <div className="mu-row">
-            <button onClick={() => void start()}>
-              <Icon name="waveform" /> Record {files.length ? 'B' : 'A'}
+            <button disabled={blocked} onClick={() => void start()}>
+              <Icon name="waveform" />{' '}
+              {renderTrack ? 'Record part' : files.length ? 'Record B' : 'Record A'}
             </button>
             <label className="mu-upload action">
               Open audio file

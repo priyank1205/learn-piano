@@ -234,6 +234,12 @@ function Year({ plan }: { plan: YearPlan }) {
           study time a UK exam board publishes for its grades.
         </p>
       )}
+      <p>
+        After Level 10, schedule a concert work and review it with a listener.{' '}
+        <a className="text-link" href="#/diploma">
+          Diploma studio <Icon name="arrow" size={15} />
+        </a>
+      </p>
       {plan.song && (
         <p>
           {plan.song.ahead

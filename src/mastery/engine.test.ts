@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { wholePart } from '../book/progress.ts';
 import { coachedPlan, type Track } from '../daily/coach.ts';
 import { journey } from '../curriculum/progress.ts';
 import { studyKey, syllabus } from '../curriculum/syllabus.ts';
@@ -438,7 +439,7 @@ it('points back to the required piece once the current stage studies are clear',
       bpm: tune.bpm,
       ms: 1200,
       ts: now - day,
-      tune: { id: tune.id, part: 'both', accuracy: 1, pulse: 1 },
+      tune: { id: tune.id, part: wholePart(tune), accuracy: 1, pulse: 1 },
     })),
   ]);
   const next = coachedPlan(settings, [], [cleared], now);

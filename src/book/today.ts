@@ -4,6 +4,9 @@ import type { SessionRow } from '../store/types.ts';
 import { bookPlan, stepNames, type TuneProgress } from './progress.ts';
 
 export interface TunePick {
+  stagePiece?: import('../curriculum/stagePiece.ts').StageSong;
+  diploma?: true;
+  focusBar?: number;
   id: string;
   title: string;
   reason: string;
@@ -65,7 +68,16 @@ export function dailyTune(
     .filter((w) => w.tune)
     .slice(-2)
     .some((w) => w.tune!.review);
-  if (due && !reviewed)
+  // Give a missed final check one more tune session before a review.
+  // A second miss leaves room for the review so it can’t stall the rotation.
+  const retry =
+    begun?.last?.result === 'retry' &&
+    begun.next === 'beat' &&
+    past
+      .filter((w) => w.tune)
+      .slice(-2)
+      .filter((w) => w.tune!.id === begun.tune.id).length === 1;
+  if (due && !reviewed && !retry)
     return pickOf(
       due,
       'You learned this one a while ago. See if it’s still there.',
@@ -74,7 +86,9 @@ export function dailyTune(
   if (begun)
     return pickOf(
       begun,
-      'Carry on where you left off: ' + stepNames[begun.next].toLowerCase() + '.'
+      retry
+        ? 'Try the whole tune with the beat once more.'
+        : 'Carry on with ' + stepNames[begun.next].toLowerCase() + '.'
     );
   if (ready[0]) return pickOf(ready[0], ready[0].tune.idea);
   return due && pickOf(due, 'Keep a tune you know in your fingers.', true);

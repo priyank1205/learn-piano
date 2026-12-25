@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import { useAudioTick } from '../audio/index.ts';
+import Prepare from './Prepare.tsx';
 import TakePlayer from '../daily/TakePlayer.tsx';
 import Keyboard from '../ear/Keyboard.tsx';
 import type { Exercise } from '../ear/music.ts';
@@ -520,6 +521,7 @@ export default function Paper({
           intros[kind].map((line) => <p key={line}>{line}</p>)
         )}
         {error && <p role="alert">{error}</p>}
+        {state !== 'drawing' && <Prepare stage={stage} kind={kind} />}
         <div className="read-buttons">
           {device.connectedInput && (
             <button

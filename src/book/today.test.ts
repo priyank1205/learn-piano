@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { session } from '../audio/index.ts';
 import { journey, type StudyAttempt } from '../curriculum/progress.ts';
+import { stageAttempt } from '../curriculum/stagePiece.ts';
 import { studyKey, syllabus } from '../curriculum/syllabus.ts';
 import { coachedPlan, timing, todayText } from '../daily/coach.ts';
 import { DailyFlow } from '../daily/flow.ts';
@@ -296,7 +297,20 @@ function daily(count: number) {
       for (const key of keys.slice(index, index + (fresh ? 2 : 1)))
         studies.push({ key, ts, ms: 40000, mode: 'independent', result: 'pass' });
     }
-    if (plan.tune) {
+    if (plan.tune?.stagePiece) {
+      const { plan: piece, next } = map.active.check!;
+      studies.push(
+        stageAttempt(
+          piece,
+          next,
+          { accuracy: 1, pulse: 1, clear: true, cue: '' },
+          undefined,
+          piece.target,
+          60000,
+          ts
+        )
+      );
+    } else if (plan.tune) {
       const { id } = plan.tune;
       const met = rows.some((r) => r.studies?.some((a) => a.tune?.id === id));
       studies.push({
@@ -330,6 +344,7 @@ it('moves a daily player through every lesson and tune of the first stage in a m
   const { log, map } = daily(30);
   const stage = map.stages[0]!;
   expect(stage.next).toBeUndefined();
+  expect(stage.pieces[0]?.done).toBe(true);
   expect(stage.tunes.filter((t) => !t.passed)).toEqual([]);
   // Most sessions have a tune. The rest keep the other skills moving.
   const share = log.filter((d) => d.tune).length / log.length;
@@ -357,4 +372,41 @@ it('lets the rest of a short lesson follow in the warm-up, within reason', () =>
   f.continueAfterStudy(1000, 30000);
   expect(f.activeMs).toBe(110000);
   expect(flow(true).following).toBeUndefined();
+});
+
+it('offers a missed check once before the next due review, then allows that review', () => {
+  const id = 'up-the-stairs';
+  const old = visit(10, [take('mary', 10)]);
+  const guided = take(id, 4, { mode: 'guided', result: 'practice' });
+  const miss = (ago: number) =>
+    tuneDay(ago, id, false, [take(id, ago, { result: 'retry' })]);
+  const rows = [old, visit(4, [guided]), miss(3), lessonDay(2)];
+  expect(pick(rows)).toMatchObject({ id, review: false });
+  expect(pick([...rows, miss(1), lessonDay(0.5)])).toMatchObject({
+    id: 'mary',
+    review: true,
+  });
+});
+
+it('starts at check speed after a clean slow tune without awarding a pass', () => {
+  const tune = tuneById('up-the-stairs')!;
+  const slow = take(tune.id, 1, { result: 'practice', bpm: Math.round(tune.bpm * 0.65) });
+  expect(tuneProgress(tune, [slow], now)).toMatchObject({
+    pace: 1,
+    next: 'beat',
+    passed: false,
+  });
+});
+
+it('verifies the hands, tempo and timing behind a saved tune pass', () => {
+  const tune = tuneById('mary-two')!;
+  const a = take(tune.id, 2);
+  const records: StudyAttempt[] = [
+    { ...a, bpm: 1 },
+    { ...a, mode: 'guided' },
+    { ...a, tune: { ...a.tune!, part: 'treble' } },
+    { ...a, tune: { ...a.tune!, pulse: 0.8 } },
+  ];
+  expect(tuneProgress(tune, records, now).passed).toBe(false);
+  expect(tuneProgress(tune, [a], now).passed).toBe(true);
 });

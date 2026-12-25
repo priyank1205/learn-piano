@@ -200,6 +200,7 @@ type Props = {
   draft?: Draft;
   custom: boolean;
   stretch: boolean;
+  unlit: boolean;
   visit: RefObject<string | undefined>;
   preview: boolean;
   setPreview: (p: boolean) => void;
@@ -212,6 +213,7 @@ function Room({
   draft,
   custom,
   stretch,
+  unlit,
   visit,
   preview,
   setPreview,
@@ -235,6 +237,7 @@ function Room({
         tempo: draft.tempo,
       };
     const preset = setupFor(lesson, previous.length);
+    if (unlit && !free) return { ...preset, lights: false };
     if (!free && (stretch || (!requested && plan.finished)))
       return { ...preset, lights: false, key: stretchKey(plan.progress[index]!) };
     const recent = previous[0];
@@ -653,6 +656,7 @@ export default function Improv({ query }: { query: URLSearchParams }) {
           {...{ plan, visit, preview, setPreview, draft, archived, requested }}
           custom={query.has('jam') && query.has('draft')}
           stretch={query.has('stretch')}
+          unlit={query.has('unlit')}
           split={store.settings.splitPoint}
         />
       )}

@@ -1,6 +1,6 @@
 import { contrast } from './lesson.ts';
-import { build, defaults, fingerCue, turnCue } from '../technique/music.ts';
-import { beatLabel, demonstration, line } from '../curriculum/patterns.ts';
+import { studyCue, studyDetails } from './pathCoach.ts';
+import { demonstration, line } from '../curriculum/patterns.ts';
 import type { Lesson as PathLesson } from '../curriculum/syllabus.ts';
 import type { Lesson } from './lesson.ts';
 
@@ -196,6 +196,8 @@ const parallels: Record<string, string> = {
   'harmonic-ear': 'F3+A3+D4 F3+A3+Db4 F3+A3+C4',
   memory: 'E4 B4 G4 F#4 E4 D#4 E4',
 };
+export const exampleStudy = (l: PathLesson, index: number) =>
+  l.kind === 'ear' ? line('Listening example', parallels[l.id]!) : l.studies[index]!;
 export function pathLesson(
   l: PathLesson,
   index: number,
@@ -205,15 +207,8 @@ export function pathLesson(
   prior = false
 ): Lesson {
   const separate = l.kind === 'ear' && !guided;
-  const study = separate
-    ? line('Listening example', parallels[l.id]!)
-    : l.studies[index]!;
+  const study = separate ? exampleStudy(l, index) : l.studies[index]!;
   const [why, apply] = coaching[l.id]!;
-  const basic = ['middle-c', 'first-phrase', 'five-fingers'].includes(l.id);
-  const scale =
-    l.id === 'first-scale'
-      ? build({ ...defaults, hand: index ? 'Left' : 'Right' })
-      : undefined;
   const notes = demonstration(study, bpm, l.kind === 'legato');
   return {
     title: l.title,
@@ -221,7 +216,7 @@ export function pathLesson(
     joined: l.kind === 'legato',
     compare: contrast(notes, l.kind === 'legato'),
     why,
-    action: l.cue,
+    action: studyCue(l, index),
     listen: apply,
     apply,
     study,
@@ -229,26 +224,6 @@ export function pathLesson(
     focus: separate ? undefined : focus,
     separate,
     notes,
-    details: scale
-      ? scale.fingers.map((g, i) => ({ finger: fingerCue(g), hint: turnCue(scale, i) }))
-      : l.kind === 'time'
-        ? study.steps.map((s) => ({ label: beatLabel(s.at, study.meter) }))
-        : basic
-          ? study.steps.map(({ keys }) => {
-              const left = keys[0]! < 60;
-              const i = (left ? [55, 53, 52, 50, 48] : [60, 62, 64, 65, 67]).indexOf(
-                keys[0]!
-              );
-              return i < 0
-                ? {}
-                : {
-                    finger:
-                      (left ? 'Left ' : 'Right ') +
-                      ['thumb', 'index', 'middle', 'ring', 'little finger'][i] +
-                      ' · ' +
-                      (i + 1),
-                  };
-            })
-          : undefined,
+    details: studyDetails(l, study),
   };
 }

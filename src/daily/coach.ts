@@ -1,4 +1,6 @@
-import { entryFor, pickedStage } from '../curriculum/entry.ts';
+import { programmeRehearsal } from '../recital/plan.ts';
+import { pieceCues, skillPlans, subjects } from '../mastery/skills.ts';
+import { entryFor, pickedStage, relevant, type Course } from '../curriculum/entry.ts';
 import {
   pattern,
   detail,
@@ -9,17 +11,15 @@ import {
   phraseSpeed,
   type Signal,
 } from '../mastery/engine.ts';
+import { dailyStagePiece } from '../curriculum/stagePiece.ts';
 import { dailyTune, type TunePick } from '../book/today.ts';
+import { diplomaPick } from '../diploma/plan.ts';
 import { dailyPiece } from '../lesson/today.ts';
-import { examNeed } from '../exam/plan.ts';
 import { dailyRehearsal, type RehearsalLog, type Request } from '../performance/plan.ts';
 import { repertoireTarget } from '../mastery/repertoire.ts';
 import { piece } from '../song/catalog.ts';
 import type { Place, Point } from '../song/skills/progress.ts';
-import { earPlan } from '../ear/lessons.ts';
-import { readingPlan } from '../reading/levels.ts';
-import { theoryPlan, independent } from '../theory/course.ts';
-import { improvPlan } from '../improv/path.ts';
+import { independent } from '../theory/course.ts';
 import { dailyPlan, introduction, type DailyPlan } from '../journey/plan.ts';
 import { daysBetween } from '../store/weeks.ts';
 import type { Settings, SessionRow, RepRow } from '../store/types.ts';
@@ -72,6 +72,7 @@ export type CoachPlan = DailyPlan & {
     apply: boolean;
     pace: number;
     focusReason: string;
+    transfer?: { key: Course; title: string; cue: string };
     evidence: { name: string; title: string; reason: string; label: string }[];
   };
 };
@@ -135,11 +136,10 @@ export function coachedPlan(
   const canAdapt = !plan.gentle && !beginner && !plan.assignment;
   if (canAdapt && drill?.focus && !settings.songGoal) plan.focus = drill.focus;
   if (minutes === 3) return { ...plan, options: [] };
-  const warm = warmUps(settings, past, now, plan);
-  const reading = readingPlan(past, now, entryFor(settings, 'reading'));
-  const ear = earPlan(past, now, entryFor(settings, 'ear'));
-  const theory = theoryPlan(settings.theory, past, now, entryFor(settings, 'theory'));
-  const improv = improvPlan(settings.improv, past, now, entryFor(settings, 'improv'));
+  const plans = skillPlans(settings, past, now);
+  const warm = warmUps(settings, past, now, plan, plans);
+  const { reading, ear, theory, improv } = plans;
+  const needs = warm.needs;
   const recent = past.flatMap((r) => {
     const work = r.daily?.coach;
     return work?.outcome && work.lesson
@@ -157,13 +157,19 @@ export function coachedPlan(
   const missed = (a?: import('../curriculum/progress.ts').StudyAttempt) =>
     a?.result === 'retry' && daysBetween(a.ts, now) <= 14;
   const rr = reading.progress
-    .filter((p) => missed(p.last))
+    .filter((p) => missed(p.last) && relevant(entryFor(settings, 'reading'), p.last?.ts))
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
   const er = ear.progress
-    .filter((p) => missed(p.check))
+    .filter((p) => missed(p.check) && relevant(entryFor(settings, 'ear'), p.check?.ts))
     .sort((a, b) => b.check!.ts - a.check!.ts)[0];
   const tr = theory.progress
-    .filter((p) => p.last && !independent(p.last) && daysBetween(p.last.ts, now) <= 14)
+    .filter(
+      (p) =>
+        p.last &&
+        relevant(entryFor(settings, 'theory'), p.last.ts) &&
+        !independent(p.last) &&
+        daysBetween(p.last.ts, now) <= 14
+    )
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
   // One look back, then two steps forward. With every review first, the due
   // list never empties and the next lesson never comes.
@@ -221,7 +227,6 @@ export function coachedPlan(
             : undefined,
       };
   const emphasis = settings.planner?.emphasis;
-  const paper = plan.gentle ? undefined : examNeed(past, now)?.exam.paper;
   // Leave room for a repair or a due review to interrupt the rotation.
   // After five other lessons, the longest-waiting skill takes priority.
   // Only real attempts affect rotation.
@@ -235,6 +240,7 @@ export function coachedPlan(
     done = false
   ) {
     const review = due >= 0;
+    const need = needs.ranked.find((item) => item.key === track)!;
     const aligned = matching[plan.focus] === track;
     const goal = interests.includes(track === 'reading' ? 'songs' : track);
     const gap = recent.length - 1 - recent.lastIndexOf(track);
@@ -242,10 +248,11 @@ export function coachedPlan(
     // What the pianist asked for, and what an exam paper found. Both stay below
     // a repair, and the rotation still brings every other skill back.
     const chosen = emphasis === track;
-    const tested = paper === track;
+    const tested = !plan.gentle && need.paper;
     const reinforce = track === 'theory' && lastInsight === 'helped' && gap !== 0;
     const today = latest !== undefined && daysBetween(latest, now) === 0;
     let weight =
+      (canAdapt ? need.gap + (need.bar ? 38 : 0) : 0) +
       (repair ? 52 : 0) +
       (review ? 42 + Math.min(18, due) : 0) +
       (goal ? 23 : 0) +
@@ -268,6 +275,7 @@ export function coachedPlan(
     if (plan.gentle && done) reason = 'Ease back in with something familiar.';
     else if (repair) reason = 'Pick up where you left off.';
     else if (review) reason = 'Time to try this again from memory.';
+    else if (canAdapt && need.reason) reason = need.reason;
     else if (tested) reason = 'Your last exam paper asked for more of this.';
     else if (rotate) reason = 'Time to bring this skill back into the mix.';
     else if (chosen) reason = 'You chose to give this more time.';
@@ -337,6 +345,7 @@ export function coachedPlan(
     canAdapt &&
     !previous?.applied &&
     (previous?.outcome === 'pass' || previous?.outcome === 'kept') &&
+    !needs.ranked.find((n) => n.key === top.track)?.bar &&
     !top.review &&
     !signals[top.track] &&
     !carry.review &&
@@ -361,12 +370,23 @@ export function coachedPlan(
     plan.gentle,
     warm.path.next ? undefined : warm.path.pieces.find((p) => !p.done)?.id
   );
+  const concert =
+    !choice &&
+    !signal &&
+    !pick.review &&
+    canAdapt &&
+    !warm.rest &&
+    !target.repair &&
+    !warm.path.check
+      ? programmeRehearsal(settings, rows, now)
+      : undefined;
   const consider =
     !choice && !signal && !pick.review && canAdapt && !warm.rest
       ? dailyRehearsal(settings, rows, now)
       : undefined;
   const rehearsal =
-    consider?.kind === 'memory'
+    concert ??
+    (consider?.kind === 'memory'
       ? !target.repair
         ? consider
         : undefined
@@ -375,17 +395,38 @@ export function coachedPlan(
           target.place.song === consider.selection.song &&
           target.place.bar === consider.bar
         ? consider
-        : undefined;
+        : undefined);
+  // Give a required piece two turns, then make room for a skill.
+  // The warm-up can still be a review. Return sessions stay gentle.
+  const stagePiece =
+    !plan.gentle &&
+    warm.path.check &&
+    past
+      .filter(
+        (r) =>
+          r.daily?.coach?.outcome || r.daily?.coach?.applied || r.daily?.coach?.rehearsal
+      )
+      .slice(-2)
+      .filter((r) => r.daily?.coach?.tune?.stagePiece === warm.path.check?.plan.id)
+      .length < 2
+      ? dailyStagePiece(warm.path.check)
+      : undefined;
   const lead =
-    choice || warm.rest
+    choice || warm.rest || concert
       ? undefined
-      : (dailyTune(
-          past,
-          now,
-          warm.path,
-          plan.gentle,
-          !!signal || !!rehearsal || target.repair
-        ) ??
+      : (stagePiece ??
+        (!long && !plan.gentle && !signal && !target.repair && !rehearsal
+          ? diplomaPick(settings, past, now)
+          : undefined) ??
+        (!plan.gentle && warm.path.check
+          ? undefined
+          : dailyTune(
+              past,
+              now,
+              warm.path,
+              plan.gentle,
+              !!signal || !!rehearsal || target.repair
+            )) ??
         (long || plan.gentle
           ? undefined
           : dailyPiece(past, now, warm.path, !!signal || target.repair)));
@@ -416,26 +457,32 @@ export function coachedPlan(
     !lead &&
     (!!rehearsal ||
       (met &&
+        !warm.path.check &&
         (pieceOnly || (target.apply && !pick.review)) &&
         !choice &&
         !signal &&
         !beginner &&
         !plan.gentle));
+  const focusSkill = canAdapt && !warm.rest ? needs.first?.key : undefined;
   const reason = lead
     ? lead.reason
-    : rehearsal?.kind === 'memory'
-      ? 'Time to recall this passage without prompts.'
-      : rehearsal
-        ? 'The same change came up in multiple takes. Connect it twice, slowly.'
-        : apply
-          ? carry === pick &&
-            !target.repair &&
-            (previous?.outcome === 'pass' || previous?.outcome === 'kept')
-            ? previous.outcome === 'kept'
-              ? 'Bring your last idea into this bar.'
-              : 'Use the skill you just passed in a piece.'
-            : target.why
-          : pick.reason;
+    : concert
+      ? concert.kind === 'repair'
+        ? 'Your performance review flagged bar ' + concert.bar + '. Reconnect it slowly.'
+        : 'Start at bar ' + concert.bar + ' from memory for your performance.'
+      : rehearsal?.kind === 'memory'
+        ? 'Time to recall this passage without prompts.'
+        : rehearsal
+          ? 'The same change came up in multiple takes. Connect it twice, slowly.'
+          : apply
+            ? carry === pick &&
+              !target.repair &&
+              (previous?.outcome === 'pass' || previous?.outcome === 'kept')
+              ? previous.outcome === 'kept'
+                ? 'Bring your last idea into this bar.'
+                : 'Use the skill you just passed in a piece.'
+              : target.why
+            : pick.reason;
   const phrase = signal?.focus ?? target.focus ?? drill?.focus;
   if (canAdapt && phrase && (!settings.songGoal || signal || target.repair))
     plan.focus = phrase;
@@ -461,7 +508,13 @@ export function coachedPlan(
     ...(lead
       ? [
           {
-            name: lead.section ? 'Set piece' : 'Tune book',
+            name: lead.stagePiece
+              ? 'Stage piece'
+              : lead.diploma
+                ? 'Diploma'
+                : lead.section
+                  ? 'Set piece'
+                  : 'Tune book',
             title: lead.title,
             label: lead.review ? 'Review' : 'Next',
             reason: lead.reason,
@@ -533,6 +586,13 @@ export function coachedPlan(
     rehearsal: lead ? undefined : rehearsal,
     adaptation: {
       stage: warm.stage,
+      transfer: focusSkill
+        ? {
+            key: focusSkill,
+            title: subjects[focusSkill].title,
+            cue: pieceCues[focusSkill],
+          }
+        : undefined,
       warm: warm.why,
       why: reason,
       work,
@@ -548,6 +608,10 @@ export function todayText(plan: CoachPlan) {
   const warm = introduction(plan);
   const pick = plan.pick;
   if (!pick) return warm ?? 'Hear one phrase, play it and give it your own ending.';
+  if (plan.tune?.stagePiece)
+    return [warm, plan.tune.title + ' · ' + plan.tune.reason + '.']
+      .filter(Boolean)
+      .join(' ');
   if (plan.tune)
     return [warm, 'Then play “' + plan.tune.title + '”.'].filter(Boolean).join(' ');
   if (plan.rehearsal && plan.adaptation)
@@ -570,7 +634,7 @@ export const focusSeconds = 120;
 export const longSeconds = [60, 60, 120, 120, 90, 30];
 /** A tune needs a longer turn, so the phrase work around it gets shorter. */
 export const timing = (plan?: Pick<CoachPlan, 'tune'>) =>
-  plan?.tune?.section
+  plan?.tune?.section || plan?.tune?.stagePiece
     ? { focus: 330, stages: [45, 45, 60, 60, 30, 30] }
     : plan?.tune
       ? { focus: 240, stages: [60, 60, 75, 75, 60, 30] }

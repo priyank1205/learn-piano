@@ -1,6 +1,6 @@
 # Learning path
 
-Open **Path** from the main menu. The gold action opens the first unfinished study in the current stage. Use the arrows beside a lesson to choose a variation or revisit a previous one. All stages are available to explore. **Make this my start** changes the suggested starting point without granting any passes. **How it works** lets you restore your assessment suggestion.
+Open **Path** from the main menu. The gold action opens the next lesson, tune or required piece in your current stage. Use the arrows beside a lesson to choose a variation or revisit a previous one. All stages are available to explore. **Make this my start** changes the suggested starting point without granting any passes. **How it works** lets you restore your assessment suggestion.
 
 Choose [Technique](technique.md) alongside the path for 60 guided movement lessons, scales and arpeggios in all keys, tempo checks and real-score applications. You can bring one exercise into a daily warm-up.
 
@@ -20,20 +20,44 @@ Stages 1 to 5 include short tunes from the [Tune book](tunes.md). Each lesson le
 | 8 · Advanced, Levels 8 and 9 | Four against three, memory starts, voicing | Six set pieces |
 | 9 · Advanced, Level 10 | Double notes, all major keys, four voices | Four set pieces |
 
-Levels are those of the Royal Conservatory. The path ends at Level 10, ready to start diploma study with a teacher on a real piano.
+Levels are those of the Royal Conservatory. After Level 10, [Diploma studio](diploma.md) continues with nine concert works or movements and a final recital. Include live feedback from a teacher on an expressive piano.
 
-From stage 6 every piece is [taught section by section](set-pieces.md), with fingering, its hard spots and short exercises. **With a listener** holds the written reviews. They are optional, because the daily session can't ask for them.
+From stage 6 the [set pieces](set-pieces.md) have section lessons, fingering and short exercises for hard spots. **With a listener** holds optional reflections. The separate [performance programme](performance.md#stage-programmes) contributes to stage mastery.
+
+## Stage pieces in Practise
+
+Once your lessons and tunes are done, the 10-minute session brings the stage piece to you. It gets up to two turns in a row, then another skill gets a turn. The three-minute session stays short. A return after a break starts with something familiar.
+
+1. **Learn a passage.** Work through one hand at a time, then join them. The first three pieces use two bars at a time. The next two use up to four bars and add an independent turn with the beat. Pause after any turn. Practise and Path use the same saved place.
+2. **Try the stage check.** Play from the score on MIDI without key lights. If you already know the music, choose **Practice options → Full check**. Play every bar, with at least 85% of changes on time at the displayed tempo or faster.
+3. **Fix a slip.** A failed attempt takes you to one bar, then back to the passage or full check. Slow practice can prepare the next tempo. A later miss preserves an earned pass.
+
+| Stage | What to play | Right notes | Clean takes |
+| --- | --- | --- | --- |
+| 1 | First Snow, opening two bars, right hand | 90% | 1 |
+| 2 and 3 | All eight bars, both hands | 90% | 1 |
+| 4 and 5 | Complete score, both hands | 97% | 2 |
+
+Count-ins with no playing, interrupted turns and on-screen previews earn no credit. Songs can save a take for comparison even if the grader rejects it. Only a successful, complete, unassisted timed performance with the required evidence can count towards the stage. A guided playthrough is practice.
+
+**Lessons complete** records the course work. [Stage exams](exams.md) show how you do on unfamiliar music separately. Earlier completed stages stay in place after the upgrade and can be rechecked. Exploring a later stage leaves the requirements of earlier stages intact.
+
+## Performing a whole piece
+
+Open **Path → Perform complete pieces**. The first stage builds out all eight bars of First Snow, right hand. Keep your two-bar lesson pass. Later programmes add contrasting scores, with seven selections in the last stage. Each piece has a place to restart from memory and a musical aim. [See the programme and review rules](performance.md#stage-programmes).
 
 ## Starting further along
 
-**Where are you now?** (`#/path?choose`) lists the nine stages by what you can already play. Reach it from the first screen of setup, from the first plan or from Home. Sight-reading, ear training, theory, improvisation, musicality and technique then start at a matching lesson, and everything earlier stays open. `src/curriculum/entry.ts` holds the matches.
+**Where are you now?** (`#/path?choose`) lists the nine stages by what you can already play. Reach it from the first screen of setup, from the first plan or from Home. Sight-reading, ear training, theory, improvisation, musicality and technique then start at a matching lesson, and everything earlier stays open. `src/curriculum/entry.ts` holds the matches. **Check your skills** lets you try or choose a different starting stage for each of the six courses. The [skills view](mastery.md#your-skills) separates course progress, playing unfamiliar music and what you have demonstrated at each stage.
 
 ## Practice
 
+- **First move** isolates one skill in the new study. Try it with the suggested fingers and release the keys at the end. Go to the full study or repeat. For ear work, the demonstration uses a separate example. See [the teaching guide](teaching.md).
 - **Hear it** plays a demonstration. Play one change at a time with lights or work from the staff. Ear studies start with the answer hidden.
 - **Hide lights** starts an independent attempt. Untimed checks require the entire phrase in order without corrections. Timed checks use the count-in, correct pitches and on-time changes at the target tempo. Studies of five or more changes allow a slip or two: up to 15% of changes can slip, and from ten changes up to 10% can be wrong notes. The message still names the one to watch. Shorter studies have to be exact. Legato also asks for at least half the transitions in the calibrated overlap band.
-- After a slip, loop three nearby changes. Return to the study for a complete attempt. Slow attempts and guided repetitions count as practice. After a take you can compare your performance to the example.
-- Connect MIDI to save. On-screen playing is a temporary preview. Saved passes stay earned if a later review needs work. The path recognises plays recorded in Songs, including earlier performances. Reflections are your own notes and include the source of feedback.
+- **Break it down** brings back the first move. **Focus on this change** isolates up to three nearby changes. After a missed attempt, practise the problem spot first, then return to the complete study. Compare your performance to the example after a take.
+- Fast passages start below target tempo. A successful slower check offers a small increase. A retry offers a slower attempt. The last saved MIDI attempt informs the next starting speed. A slower check always counts as practice.
+- Connect MIDI to save. On-screen playing is a temporary preview. Saved passes stay earned if a later review needs work. The path can recognise qualifying performances recorded in Songs for stages 1 to 5. Reflections are your own notes and include the source of feedback.
 - The ten-minute practice can start with a study or a review. When you pass a short one, the next study in that lesson can follow while the warm-up has room. Song assignments have priority. The three-minute practice keeps the short routine. Reviews return after 1, 3, 7, 14 and 30 days of increasing separation, with at most one offered at a time.
 
 ## Daily coach

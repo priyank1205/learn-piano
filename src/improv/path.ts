@@ -1,4 +1,4 @@
-import { nextFrom } from '../curriculum/entry.ts';
+import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
 import { daysBetween } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { Setup, Hit } from './score.ts';
@@ -21,7 +21,7 @@ export function improvPlan(
   state: ImprovState | undefined,
   rows: readonly SessionRow[],
   now: number,
-  from = 0
+  from: Entry = 0
 ) {
   const takes = improvTakes(state, rows).filter((t) => t.ts <= now);
   const kept = new Set(state?.kept);
@@ -44,7 +44,9 @@ export function improvPlan(
     };
   });
   const open = progress.filter((p) => !p.done);
-  const review = progress.filter((p) => p.due >= 0).sort((a, b) => b.due - a.due)[0];
+  const review = progress
+    .filter((p) => p.due >= 0 && relevant(from, p.last?.ts))
+    .sort((a, b) => b.due - a.due)[0];
   // Cycle through the six chapter projects in new keys after the path.
   // Reviews and transfers remain separate from the original 30 goals.
   const projects = progress.filter((p) => (p.index + 1) % 5 === 0);
@@ -52,7 +54,9 @@ export function improvPlan(
     (a, b) => a.keys.size - b.keys.size || a.days - b.days || a.index - b.index
   )[0]!;
   const next =
-    open.filter((p) => p.last).sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
+    open
+      .filter((p) => p.last && relevant(from, p.last.ts))
+      .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
     nextFrom(progress, from, (p) => !p.done) ??
     review ??
     stretch;

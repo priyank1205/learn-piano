@@ -1,17 +1,24 @@
-import { entryFor } from './entry.ts';
+import ProgrammeLink from '../recital/Link.tsx';
+import { readiness } from '../concert/plan.ts';
+import { progress as livePlan, selected as livePiece } from '../live/plan.ts';
+import { journey as ensemblePlan } from '../ensemble/plan.ts';
+import { planFor as expressionPlan } from '../expression/plan.ts';
+import { diplomaPlan } from '../diploma/plan.ts';
+import {
+  courseOf,
+  skillPlans,
+  skillProfile,
+  skillUrl,
+  subjects,
+} from '../mastery/skills.ts';
+import SkillMap, { SkillsLink } from '../mastery/SkillMap.tsx';
 import Why from '../mastery/Why.tsx';
 import { coachedPlan, tracks } from '../daily/coach.ts';
 import Icon from '../Icon.tsx';
 import { useProgressStore } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
-import { earPlan } from '../ear/lessons.ts';
-import { readingPlan } from '../reading/levels.ts';
-import { theoryPlan } from '../theory/course.ts';
-import { musicalityPlan } from '../musicality/plan.ts';
 import { movementPlan } from '../technique/movement.ts';
 import { artPlan } from '../musicality/artistry.ts';
-import { techniquePlan } from '../technique/plan.ts';
-import { improvPlan } from '../improv/path.ts';
 import { barUrl, type Place } from '../song/skills/progress.ts';
 import { piece, songIds } from '../song/catalog.ts';
 import { examPlan } from '../exam/plan.ts';
@@ -20,11 +27,24 @@ import { journey, stageNumber } from './progress.ts';
 import '../reading/reading.css';
 import './roadmap.css';
 
-export default function Roadmap() {
+export default function Roadmap({ query }: { query: URLSearchParams }) {
   const s = useProgressStore();
   const now = usePracticeTime();
   const path = journey(s.settings, s.sessions, now);
   const { active } = path;
+  const exam = examPlan(s.sessions, now, active.number, path.start);
+  const selected = path.stages.find((p) => p.stage.id === query.get('stage')) ?? active;
+  const course = courseOf(query.get('skill'));
+  if (course || query.has('skills'))
+    return (
+      <SkillMap
+        stage={selected}
+        exam={exam.stages[selected.number]!}
+        now={now}
+        query={query}
+        course={course}
+      />
+    );
   const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now);
   const focus = plan.pick!;
   const bar: Place = plan.place ?? {
@@ -44,7 +64,6 @@ export default function Roadmap() {
       .map(({ point }) => point.bar)
   ).size;
 
-  const exam = examPlan(s.sessions, now, active.number, path.start);
   const passed = exam.stages.filter((x) => x.level !== 'open').length;
   const examText = passed
     ? passed + (passed === 1 ? ' stage' : ' stages') + ' passed on unseen music'
@@ -52,78 +71,37 @@ export default function Roadmap() {
       ? exam.current.count + ' of 4 papers passed'
       : 'Check your skills on unseen music';
 
-  const read = readingPlan(s.sessions, now, entryFor(s.settings, 'reading'));
-  const ear = earPlan(s.sessions, now, entryFor(s.settings, 'ear'));
-  const theory = theoryPlan(
-    s.settings.theory,
-    s.sessions,
-    now,
-    entryFor(s.settings, 'theory')
-  );
-  const improv = improvPlan(
-    s.settings.improv,
-    s.sessions,
-    now,
-    entryFor(s.settings, 'improv')
-  );
-  const music = musicalityPlan(s.settings, s.sessions, now);
-  const technique = techniquePlan(
-    s.sessions,
-    now,
-    s.settings.technique,
-    entryFor(s.settings, 'technique')
-  );
+  const plans = skillPlans(s.settings, s.sessions, now);
+  const profile = skillProfile(s.settings, plans, active.number, now);
+  const { technique } = plans;
   const moves = movementPlan(s.settings.technique?.movement, now);
   const readings = artPlan(s.settings.musicality?.artistry, now);
+  const live = livePlan(
+    s.settings.live,
+    livePiece(s.settings.live, undefined, s.settings.songGoal),
+    now
+  );
+  const ensemble = ensemblePlan(s.settings.ensemble, now);
+  const concert = readiness(
+    s.settings,
+    s.sessions,
+    livePiece(s.settings.live, s.settings.concert?.pinned, s.settings.songGoal),
+    now
+  );
+  const expression = expressionPlan(s.settings.musicality?.expression, now);
+  const diploma = diplomaPlan(s.settings, s.sessions, now);
   const skills = [
-    [
-      'Technique',
-      '#/technique',
-      'piano',
-      technique.completed,
-      technique.progress.length,
-      technique.next.lesson.title,
-    ],
-    [
-      'Musicality',
-      '#/musicality',
-      'waveform',
-      music.completed,
-      music.progress.length,
-      music.next.lesson.title,
-    ],
-    [
-      'Sight-reading',
-      '#/reading',
-      'song',
-      read.progress.filter((p) => p.done).length,
-      read.progress.length,
-      read.next.level.title,
-    ],
-    [
-      'Ear training',
-      '#/ear',
-      'ear',
-      ear.progress.filter((p) => p.done).length,
-      ear.progress.length,
-      ear.next.lesson.title,
-    ],
-    [
-      'Music theory',
-      '#/theory',
-      'piano',
-      theory.completed,
-      theory.progress.length,
-      theory.next.topic.title,
-    ],
-    [
-      'Improvisation',
-      '#/improv',
-      'sparkle',
-      improv.completed,
-      improv.progress.length,
-      improv.next.lesson.title,
-    ],
+    ...profile.map(
+      (p) =>
+        [
+          subjects[p.key].title,
+          skillUrl(p.key),
+          subjects[p.key].icon,
+          p.verified.length,
+          p.all.length,
+          p.rest ? 'Rest today' : p.practice.title,
+        ] as const
+    ),
     [
       'Movement coach',
       '#/technique?movement',
@@ -139,6 +117,40 @@ export default function Roadmap() {
       readings.count,
       readings.progress.length,
       readings.next.topic.title,
+    ],
+    [
+      'Diploma studio',
+      '#/diploma',
+      'song',
+      diploma.count + Number(diploma.finished),
+      diploma.pieces.length + 1,
+      diploma.next?.work.name ?? 'Final recital',
+    ],
+    [
+      'Expressive mastery',
+      '#/musicality?expression',
+      'waveform',
+      expression.count,
+      expression.total,
+      expression.title,
+    ],
+    [
+      'Ensemble playing',
+      '#/ensemble',
+      'song',
+      ensemble.count,
+      ensemble.total,
+      ensemble.next?.title ??
+        (ensemble.finished === 3 ? 'Revisit a work' : 'Return another day'),
+    ],
+    ['Live performance', '#/live', 'waveform', live.count, live.total, live.title],
+    [
+      'Concert readiness',
+      '#/concert',
+      'check',
+      concert.count,
+      concert.gates.length,
+      concert.title,
     ],
   ] as const;
   return (
@@ -163,10 +175,12 @@ export default function Roadmap() {
             {active.cleared} / {active.total} steps · {active.title}
           </p>
         </div>
-        <a className="action primary" href={path.finished ? '#/path' : active.url}>
-          {path.finished ? 'Review' : 'Continue'} <Icon name="arrow" />
+        <a className="action primary" href={path.finished ? '#/diploma' : active.url}>
+          {path.finished ? 'Diploma studio' : 'Continue'} <Icon name="arrow" />
         </a>
       </div>
+      <ProgrammeLink index={active.number} now={now} />
+      <SkillsLink stage={active} exam={exam.stages[active.number]!} now={now} />
       <details className="road-stages">
         <summary>
           <Icon name="journey" />
@@ -217,8 +231,12 @@ export default function Roadmap() {
           ? plan.rehearsal.kind === 'memory'
             ? 'From memory'
             : 'Practice loop'
-          : tracks[focus.track].name}{' '}
-        · {plan.adaptation?.apply ? plan.adaptation.work : focus.title}
+          : plan.tune
+            ? 'Piece'
+            : tracks[focus.track].name}{' '}
+        ·{' '}
+        {plan.tune?.title ??
+          (plan.adaptation?.apply ? plan.adaptation.work : focus.title)}
       </p>
       <div className="road-skills">
         {skills.map(([title, url, icon, count, total, next]) => (
@@ -230,7 +248,7 @@ export default function Roadmap() {
               </small>
             </span>
             <progress max={total} value={count} aria-label={title} />
-            {count === total ? 'Course complete · Revisit' : next}
+            {count === total && url !== '#/concert' ? 'Course complete · Revisit' : next}
           </a>
         ))}
       </div>
@@ -274,7 +292,8 @@ export default function Roadmap() {
       <details className="read-tools">
         <summary>How progress works</summary>
         <p>
-          The path counts studies, tunes and pieces. Skipping a stage leaves it open.
+          The path counts studies, tunes and pieces. Stage mastery also needs a
+          performance programme on two different days. Skipping a stage leaves it open.
           Technique counts independent MIDI checks you marked comfortable. Movement and
           artistry count positive personal or human reviews. Musicality counts independent
           listening and editing checks. Piano feedback stays separate. Reading and ear
@@ -285,9 +304,9 @@ export default function Roadmap() {
           can try all four skills there without changing course results.
         </p>
         <p>
-          These are practice milestones. The path ends at Level 10, ready for diploma
-          study with a teacher. Tone, touch, pedalling and live performance need one well
-          before that.
+          After Level 10, Diploma counts nine works and one recital. Its live reviews
+          include tone, touch and continuity. These are practice milestones, with no
+          formal qualification.
         </p>
       </details>
     </section>

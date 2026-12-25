@@ -14,6 +14,7 @@ import { UPPER } from '../lesson/stages.ts';
 import { nameOf } from '../lesson/open.ts';
 import type { PieceId } from '../lesson/plan.ts';
 import { openPieces } from '../lesson/today.ts';
+import { diplomaPick } from '../diploma/plan.ts';
 import { nextStep, setPlan } from '../lesson/progress.ts';
 import { musicalityPlan } from '../musicality/plan.ts';
 import { readingPlan } from '../reading/levels.ts';
@@ -158,27 +159,29 @@ const taskName = (row: SessionRow) => {
     names.add(
       a.exam
         ? 'Exam · ' + paperNames[a.exam.paper]
-        : a.piece
-          ? nameOf(a.piece.id as PieceId).title
-          : a.tune
-            ? (tuneById(a.tune.id)?.title ?? 'Tune book')
-            : a.technique
-              ? 'Technique'
-              : a.reading
-                ? 'Sight-reading'
-                : a.ear
-                  ? 'Ear training'
-                  : a.theory
-                    ? 'Music theory'
-                    : a.improv
-                      ? 'Improvisation'
-                      : a.performance
-                        ? 'Performance'
-                        : a.rehearsal
-                          ? 'Practice loop'
-                          : a.musicality
-                            ? 'Musicality'
-                            : 'Learning path'
+        : a.stagePiece
+          ? piece(a.stagePiece.id).title
+          : a.piece
+            ? nameOf(a.piece.id as PieceId).title
+            : a.tune
+              ? (tuneById(a.tune.id)?.title ?? 'Tune book')
+              : a.technique
+                ? 'Technique'
+                : a.reading
+                  ? 'Sight-reading'
+                  : a.ear
+                    ? 'Ear training'
+                    : a.theory
+                      ? 'Music theory'
+                      : a.improv
+                        ? 'Improvisation'
+                        : a.performance
+                          ? 'Performance'
+                          : a.rehearsal
+                            ? 'Practice loop'
+                            : a.musicality
+                              ? 'Musicality'
+                              : 'Learning path'
     );
   if (row.song) names.add(piece(row.song.id as SongId).title);
   if (row.reps) names.add('Drills');
@@ -212,17 +215,25 @@ export function weekPlan(input: Inputs) {
   const music = musicalityPlan(settings, rows, now).next.lesson;
   const place = coach.place;
   const set = openPieces(setPlan(rows, now), path.active.stage.id, 1).at(-1);
-  const pieces: Block | undefined = set
+  const diploma =
+    !gentle && !technique.pause ? diplomaPick(settings, rows, now, true) : undefined;
+  const pieces: Block | undefined = diploma
     ? {
-        title: 'Set piece',
-        detail: piece(set.piece.id).title + ' · ' + nextStep(set),
-        href: '#/piece?minutes=' + Math.max(10, want.minutes - 10),
+        title: 'Diploma',
+        detail: diploma.title + ' · ' + diploma.reason,
+        href: '#/diploma?work=' + diploma.id,
       }
-    : place && {
-        title: 'Your piece',
-        detail: piece(place.song).title + ' · Bar ' + place.bar,
-        href: barUrl(place),
-      };
+    : set
+      ? {
+          title: 'Set piece',
+          detail: piece(set.piece.id).title + ' · ' + nextStep(set),
+          href: '#/piece?minutes=' + Math.max(10, want.minutes - 10),
+        }
+      : place && {
+          title: 'Your piece',
+          detail: piece(place.song).title + ' · Bar ' + place.bar,
+          href: barUrl(place),
+        };
   // Hands rest for the day after pain, so nothing here asks them to work.
   const moves: Block | undefined = technique.pause
     ? undefined
@@ -310,7 +321,9 @@ export function weekPlan(input: Inputs) {
               detail: 'An easy way back in',
               href: '#/daily',
             }
-          : lesson(track),
+          : n === 0 && coach.tune?.stagePiece
+            ? { title: coach.tune.title, detail: coach.tune.reason, href: '#/daily' }
+            : lesson(track),
       extras,
     };
   });

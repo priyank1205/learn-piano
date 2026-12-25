@@ -1,3 +1,9 @@
+import {
+  isStageSong,
+  stagePieceUrl,
+  stageProgress,
+} from '../../curriculum/stagePiece.ts';
+import { asOf, usePracticeTime } from '../../journey/usePracticeTime.ts';
 import { Guide } from '../../teaching/Classroom.tsx';
 import { scoreLesson } from '../../teaching/score.ts';
 import { correction } from '../../teaching/lesson.ts';
@@ -346,6 +352,11 @@ export default function Practice({
     : saving
       ? 'Saving…'
       : writeError || 'Saved on this device';
+  const now = usePracticeTime();
+  const stage =
+    task.kind === 'run' && result && !preview && !saving && !writeError && isStageSong(id)
+      ? stageProgress(id, store.sessions, asOf(now, store.sessions))
+      : undefined;
   const retryTask = result?.bar
     ? path.find((t) => t.kind === 'learn' && t.from <= result.bar! && t.to >= result.bar!)
     : undefined;
@@ -459,6 +470,15 @@ export default function Practice({
                   : 'Part complete'}
           </h1>
           <p>{result.summary}</p>
+          {stage &&
+            (stage.passed ? (
+              <p>Stage check passed</p>
+            ) : (
+              <a className="text-link" href={stagePieceUrl(stage.plan.id) + '&check'}>
+                Stage check · {stage.count} of {stage.plan.takes} takes ·{' '}
+                {stage.plan.target} bpm <Icon name="arrow" size={15} />
+              </a>
+            ))}
           {(result.passed || result.recording) && <small role="status">{notice}</small>}
           {result.recording && !saving && !writeError && (
             <a className="text-link" href={'#/portfolio?take=' + result.recording.id}>

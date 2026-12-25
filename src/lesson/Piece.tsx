@@ -1,4 +1,6 @@
+import { findWork, workUrl } from '../recital/programmes.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { studioUrl, workFor } from '../diploma/course.ts';
 import { songUrl } from '../song/catalog.ts';
 import Icon from '../Icon.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -117,6 +119,7 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
   const { id, tempo } = piece;
   const { moved, unit } = engraved(id);
   const name = nameOf(id);
+  const concert = !piece.diploma && findWork(id);
   const set = taughtPiece(id);
   const { bars: total, fresh } = useMemo(() => repeats(id), [id]);
   const begun = progress.attempts.length > 0;
@@ -131,8 +134,9 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
           )}
           {levelText(piece)}
         </span>
-        <a className="text-link" href="#/piece">
-          {set ? 'All set pieces' : 'All pieces'} <Icon name="next" size={15} />
+        <a className="text-link" href={piece.diploma ? studioUrl(id) : '#/piece'}>
+          {piece.diploma ? 'Diploma studio' : set ? 'All set pieces' : 'All pieces'}{' '}
+          <Icon name="next" size={15} />
         </a>
       </div>
       <div className="piece-top">
@@ -140,7 +144,7 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
           <h1>{name.title}</h1>
           <p>{piece.intro}</p>
           <div className="piece-go">
-            <a className="action primary" href={pieceUrl(id, next.id)}>
+            <a className="action primary" href={pieceUrl(id, next.id, piece.diploma)}>
               {progress.passed
                 ? 'Play it through'
                 : (begun ? 'Carry on · ' : 'Start · ') +
@@ -148,6 +152,11 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
               <Icon name="arrow" size={16} />
             </a>
             <Listen piece={piece} />
+            {concert && (
+              <a className="text-link" href={workUrl(concert)}>
+                Prepare my performance <Icon name="arrow" size={15} />
+              </a>
+            )}
             {!isOwn(id) && (
               <a className="text-link" href={songUrl(id, 'classical')}>
                 Full score
@@ -168,8 +177,14 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
           <div>
             <dt>{speedOf(tempo, 2)}</dt>
             <dd>
-              {unit === 2 ? 'eighth notes' : 'beats'} a minute to pass. Full speed is{' '}
-              {tempo}.
+              {piece.diploma ? (
+                'bpm for the pulse check. Shape your own tempo in performance.'
+              ) : (
+                <>
+                  {unit === 2 ? 'eighth notes' : 'beats'} a minute to pass. Full speed is{' '}
+                  {tempo}.
+                </>
+              )}
             </dd>
           </div>
         </dl>
@@ -213,7 +228,7 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
                     (s.spots.length === 1 ? ' spot to practise' : ' spots to practise');
           return (
             <li key={s.id}>
-              <a href={pieceUrl(id, s.id)} data-done={passed}>
+              <a href={pieceUrl(id, s.id, piece.diploma)} data-done={passed}>
                 <i data-hard={s.hard} data-same={!!s.same} />
                 <span>
                   <strong>{s.title}</strong>
@@ -229,7 +244,7 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
           );
         })}
         <li>
-          <a href={pieceUrl(id, WHOLE)} data-done={progress.passed}>
+          <a href={pieceUrl(id, WHOLE, piece.diploma)} data-done={progress.passed}>
             <i data-hard={3} />
             <span>
               <strong>The whole piece</strong>
@@ -270,17 +285,19 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
           <p key={note}>{note}</p>
         ))}
         <p>
-          {!set
-            ? 'The app worked out the sections, the hard spots and the finger numbers by itself, and no teacher has checked them. If a finger feels wrong, use one that feels better.'
-            : set.listed
-              ? 'The Royal Conservatory sets this piece at Level ' +
-                set.level +
-                ' (2022 syllabus). ' +
-                fingers
-              : 'This one isn’t in the Royal Conservatory syllabus. Level ' +
-                set.level +
-                ' is this app’s own estimate. ' +
-                fingers}
+          {piece.diploma
+            ? 'These lessons use a practice copy reconstructed from the library score. Check the notation, ornamentation and suggested fingering against your edition with a teacher.'
+            : !set
+              ? 'The app worked out the sections, the hard spots and the finger numbers by itself, and no teacher has checked them. If a finger feels wrong, use one that feels better.'
+              : set.listed
+                ? 'The Royal Conservatory sets this piece at Level ' +
+                  set.level +
+                  ' (2022 syllabus). ' +
+                  fingers
+                : 'This one isn’t in the Royal Conservatory syllabus. Level ' +
+                  set.level +
+                  ' is this app’s own estimate. ' +
+                  fingers}
         </p>
       </div>
     </div>
@@ -379,11 +396,20 @@ function Shelf({
   );
 }
 
-function Open({ progress, section }: { progress: PieceProgress; section: string }) {
+function Open({
+  progress,
+  section,
+  bar,
+}: {
+  progress: PieceProgress;
+  section: string;
+  bar: number;
+}) {
   const device = useMidiState();
   const [preview, setPreview] = useState(!device.connectedInput);
   const visitRef = useRef<string | undefined>(undefined);
   const { piece, sections, whole } = progress;
+  const concert = !piece.diploma && findWork(piece.id);
   const here = sections.find((s) => s.id === section) ?? whole;
   const own = sections.filter((s) => !s.section!.same);
   const at = own.indexOf(here);
@@ -393,10 +419,18 @@ function Open({ progress, section }: { progress: PieceProgress; section: string 
     <div className="reading tune piece">
       <div className="read-top">
         <span>
+          {piece.diploma && (
+            <>
+              <a className="text-link" href={studioUrl(piece.id)}>
+                Diploma studio
+              </a>{' '}
+              <i />{' '}
+            </>
+          )}
           {nameOf(piece.id).title} <i />{' '}
           {here.section ? barsText(here.section) : 'Whole piece'}
         </span>
-        <a className="text-link" href={pieceUrl(piece.id)}>
+        <a className="text-link" href={pieceUrl(piece.id, undefined, piece.diploma)}>
           All sections <Icon name="next" size={15} />
         </a>
       </div>
@@ -404,16 +438,34 @@ function Open({ progress, section }: { progress: PieceProgress; section: string 
         key={here.id}
         piece={piece}
         progress={here}
+        initialBar={bar}
         preview={preview}
         setPreview={setPreview}
         visitRef={visitRef}
         after={
           here === whole ? (
-            <a className="action primary" href="#/path">
-              Back to your path <Icon name="arrow" size={16} />
+            <a
+              className="action primary"
+              href={
+                piece.diploma
+                  ? studioUrl(piece.id)
+                  : concert
+                    ? workUrl(concert)
+                    : '#/path'
+              }
+            >
+              {piece.diploma
+                ? 'Review your performance'
+                : concert
+                  ? 'Prepare my performance'
+                  : 'Back to your path'}{' '}
+              <Icon name="arrow" size={16} />
             </a>
           ) : (
-            <a className="action primary" href={pieceUrl(piece.id, onward?.id ?? WHOLE)}>
+            <a
+              className="action primary"
+              href={pieceUrl(piece.id, onward?.id ?? WHOLE, piece.diploma)}
+            >
               Next · {onward?.section!.title ?? 'The whole piece'}{' '}
               <Icon name="arrow" size={16} />
             </a>
@@ -440,12 +492,34 @@ export default function Piece({ query }: { query: URLSearchParams }) {
         here={stageOf(s.settings, s.sessions, now)}
       />
     );
-  return <One key={id} id={id} section={query.get('section')} now={now} />;
+  const diploma = !!(query.has('diploma') && workFor(id));
+  return (
+    <One
+      key={id + String(diploma)}
+      diploma={diploma}
+      id={id}
+      section={query.get('section')}
+      bar={Number(query.get('bar'))}
+      now={now}
+    />
+  );
 }
 
-function One({ id, section, now }: { id: PieceId; section: string | null; now: number }) {
+function One({
+  id,
+  bar,
+  section,
+  now,
+  diploma,
+}: {
+  diploma: boolean;
+  bar: number;
+  id: PieceId;
+  section: string | null;
+  now: number;
+}) {
   const s = useProgressStore();
-  const piece = useLesson(id);
+  const piece = useLesson(id, diploma);
   const saved = s.pieces.find((p) => p.id === id);
   const progress = useMemo(
     () => pieceProgress(piece, pieceAttempts(s.sessions), now),
@@ -467,7 +541,7 @@ function One({ id, section, now }: { id: PieceId; section: string | null; now: n
       .catch(() => undefined);
   }, [begun, id, piece, saved]);
   return section ? (
-    <Open key={section} progress={progress} section={section} />
+    <Open key={section + '/' + bar} progress={progress} section={section} bar={bar} />
   ) : (
     <Map progress={progress} saved={saved} />
   );

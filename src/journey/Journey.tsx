@@ -302,6 +302,14 @@ export default function Journey({ progress }: { progress: Progress }) {
   const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now);
   return (
     <>
+      <a className="fit-link" href="#/journey?progress">
+        <Icon name="progress" size={22} />
+        <span>
+          <strong>Am I improving?</strong>
+          <small>Weekly check · Compare the same passage and try fresh music.</small>
+        </span>
+        <Icon name="arrow" size={16} />
+      </a>
       <div className="journey-overview">
         <Week rows={rows} now={now} />
         <NextPractice plan={plan} />

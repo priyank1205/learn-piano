@@ -1,6 +1,15 @@
 import { tuneUrl } from '../book/tunes.ts';
 import { Guide } from '../teaching/Classroom.tsx';
-import { coaching, pathLesson } from '../teaching/path.ts';
+import Hands, { Seat } from '../technique/Hands.tsx';
+import '../technique/technique.css';
+import {
+  preparation,
+  studyDetails,
+  startingTempo,
+  studyCue,
+  nextTempo,
+} from '../teaching/pathCoach.ts';
+import { coaching, exampleStudy, pathLesson } from '../teaching/path.ts';
 import { correction } from '../teaching/lesson.ts';
 import {
   useEffect,
@@ -22,7 +31,7 @@ import Icon from '../Icon.tsx';
 import LeanNote from '../keyboard/LeanNote.tsx';
 import { stageOf, studyKey, studyUrl, stageUrl, subjects } from './syllabus.ts';
 import { journey, type Target, type StudyAttempt } from './progress.ts';
-import { names, repair, demonstration, beatLabel } from './patterns.ts';
+import { names, repair, repairStart, demonstration, beatLabel } from './patterns.ts';
 import {
   allowance,
   checkStudy,
@@ -44,6 +53,7 @@ interface Props extends Target {
     more?: Target & { start: (elapsed: number) => void };
   };
 }
+type Focus = 'prepare' | number | undefined;
 type Clock = { kind: 'listen' | 'test'; start: number; end: number };
 type Saved = { attempt: StudyAttempt; events: NormalizedEvent[]; origin: number };
 
@@ -63,19 +73,44 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
   const device = useMidiState();
   const [preview, setPreview] = useState(daily?.preview ?? !device.connectedInput);
   const [paused, pause] = useState(false);
-  const [guided, guide] = useState(
-    !review && lesson.kind !== 'ear' && lesson.kind !== 'read'
+  const intro = useMemo(
+    () => preparation(lesson, index, exampleStudy(lesson, index)),
+    [lesson, index]
   );
-  const [bpm, tempo] = useState(previous?.bpm ?? study.bpm ?? 68);
+  const details = useMemo(() => studyDetails(lesson, study), [lesson, study]);
+  const firstMove: Focus = review
+    ? undefined
+    : !previous
+      ? 'prepare'
+      : previous.result !== 'pass' && previous.trouble !== undefined
+        ? lesson.kind === 'ear'
+          ? 'prepare'
+          : previous.trouble
+        : undefined;
+  const [loop, setLoop] = useState<Focus>(firstMove);
+  const warm = loop === 'prepare';
+  const small = loop !== undefined;
+  const normalLights = !review && lesson.kind !== 'ear' && lesson.kind !== 'read';
+  const [guided, guide] = useState(small || normalLights);
+  const [bpm, tempo] = useState(() => startingTempo(study, previous));
   const [increase, offerIncrease] = useState(false);
-  const [loop, setLoop] = useState<number>();
-  const [laps, lap] = useState(0);
   const [heard, hear] = useState(false);
   const current = useMemo(
-    () => (loop === undefined ? study : repair(study, loop)),
-    [study, loop]
+    () => (warm ? intro.study : typeof loop === 'number' ? repair(study, loop) : study),
+    [study, loop, warm, intro]
   );
-  const board = useMemo(() => keyboardFor(study), [study]);
+  // Anchor the keys to the whole study so the same letter plays the same
+  // pitch through preparation, the full phrase and a repair.
+  const board = useMemo(
+    () =>
+      keyboardFor(
+        lesson.kind === 'ear'
+          ? { ...study, steps: [...study.steps, ...intro.study.steps] }
+          : study
+      ),
+    [lesson.kind, study, intro]
+  );
+  const offset = typeof loop === 'number' ? repairStart(study, loop) : 0;
   const [hand, setHand] = useState(() => new Rehearsal());
   const [, paint] = useReducer((n) => n + 1, 0);
   const [wrong, miss] = useState<number>();
@@ -124,9 +159,20 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
   const waiting = blind && !heard && !listening;
   const showKeys = !test && !blind && (guided || listening);
   const pace = study.bpm;
-  const mode =
-    loop !== undefined
-      ? 'Repair loop'
+  const releasing = small && hand.cursor === current.steps.length;
+  const detail =
+    showKeys && !releasing
+      ? warm
+        ? intro.details[cursor]
+        : details[offset + cursor]
+      : undefined;
+  const digits = detail?.digits;
+  const mode = warm
+    ? ear
+      ? 'Separate example'
+      : 'First move'
+    : loop !== undefined
+      ? 'Tricky change'
       : test
         ? 'Timing check'
         : guided
@@ -161,15 +207,14 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
         ? lesson.studies[index + 1]!.title
         : (tune?.title ?? next?.title ?? 'Stage project');
   const pending = target.keys.filter((k) => !hand.selected.includes(k));
-  const targetNames = names(target.keys, study);
+  const targetNames = names(target.keys, current);
 
-  function reset(hints = guided, spot?: number) {
+  function reset(hints = guided, spot?: Focus) {
     stop();
     cancel();
     setClock(undefined);
     offerIncrease(false);
     setLoop(spot);
-    lap(0);
     setHand(new Rehearsal());
     guide(hints);
     miss(undefined);
@@ -219,6 +264,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
         ms,
         mode: timed ? 'timed' : guided ? 'guided' : 'independent',
         bpm: pace ? bpm : undefined,
+        preparation: small ? (warm ? 'first' : 'repair') : undefined,
         result: feedback.result,
         trouble: feedback.trouble,
       },
@@ -289,7 +335,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
   }
   async function connect() {
     if (!(await prepare(false))) return;
-    if (preview) reset();
+    if (preview) reset(guided, loop);
     else continueTake();
     setPreview(false);
     pause(false);
@@ -303,6 +349,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
       // A timed check needs a fresh count-in. In free practice, keep the
       // position and discard only the unfinished chord and paused time.
       if (test) reset(false);
+      else if (releasing) reset(true, loop);
       else {
         suspendTake();
         miss(undefined);
@@ -346,11 +393,18 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
       return;
     }
     const step = current.steps[hand.cursor];
-    if (!step) return;
+    if (!step && !small) return;
     if (input.event) events.current.push(input.event);
     const t = elapsed.current;
     if (t.last) t.ms += Math.min(10000, Math.max(0, input.ts - t.last));
     t.last = input.ts;
+    if (!step) {
+      hand.record({ ...input, ts: input.ts - breakTime.current.offset }, true);
+      if (!hand.held.size)
+        report({ result: 'practice', message: coaching[lesson.id]![1] }, t.ms);
+      paint();
+      return;
+    }
     if (input.down) miss(step.keys.includes(input.pitch) ? undefined : input.pitch);
     if (
       hand.play(
@@ -363,11 +417,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
     ) {
       miss(undefined);
       if (hand.cursor === current.steps.length) {
-        if (loop !== undefined) {
-          lap((n) => n + 1);
-          setHand(new Rehearsal());
-          events.current = [];
-        } else {
+        if (!small) {
           report(checkNotes(study, guided, hand.corrections, hand.lastMiss), t.ms);
         }
       }
@@ -376,44 +426,66 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
   }
   const progress = cursor + 1;
   const total = current.steps.length;
-  const nextSpeed = increase && pace ? Math.min(pace, bpm + 6) : bpm;
+  const eased = startingTempo(study, { result: 'retry', bpm });
+  const nextSpeed =
+    increase && pace
+      ? nextTempo(pace, bpm)
+      : pace && result?.result === 'retry'
+        ? eased
+        : bpm;
   const nextCheck = () => (pace && !preview ? void timeCheck(nextSpeed) : reset(false));
-  const title = waiting
-    ? 'Listen first'
-    : count
-      ? 'Ready in ' + count
-      : blind
-        ? listening
-          ? 'Listen…'
-          : 'Play it back'
-        : read && !guided
-          ? 'Read the notes'
-          : targetNames;
-  const tip = waiting
-    ? 'Hear the phrase, then play it back. Start on ' +
-      names([study.steps[0]!.keys[0]!], study) +
-      '.'
-    : listening
-      ? 'Listen for the shape of the phrase.'
-      : test
-        ? count
-          ? 'Start after the count.'
-          : 'Keep going through any slips.'
-        : wrong !== undefined
-          ? guided
-            ? correction(wrong, pending.length ? pending : target.keys, study)
-            : 'You played ' +
-              names([wrong], study) +
-              '. Try again, or turn on key guides.'
-          : hand.selected.length
-            ? pending.length
-              ? guided
-                ? 'Add ' + names(pending, study) + '.'
-                : 'Complete the chord.'
-              : 'Strike the notes together.'
-            : preview && guided && target.keys.length > 1
-              ? 'Tap each highlighted note to build the chord.'
-              : lesson.cue;
+  function fix(at: number) {
+    if (pace && result?.result === 'retry') tempo(eased);
+    reset(true, ear ? 'prepare' : at);
+  }
+  const cue =
+    typeof loop === 'number'
+      ? offset + cursor === loop
+        ? 'This was the tricky change. Find the keys before you play.'
+        : 'Connect these notes gently. Keep the same space between beats.'
+      : warm
+        ? intro.action
+        : studyCue(lesson, index);
+  const title = releasing
+    ? 'Let the keys rise'
+    : waiting
+      ? 'Listen first'
+      : count
+        ? 'Ready in ' + count
+        : blind
+          ? listening
+            ? 'Listen…'
+            : 'Play it back'
+          : read && !guided
+            ? 'Read the notes'
+            : targetNames;
+  const tip = releasing
+    ? 'Release the keys to finish this move.'
+    : waiting
+      ? 'Hear the phrase, then play it back. Start on ' +
+        names([study.steps[0]!.keys[0]!], study) +
+        '.'
+      : listening
+        ? 'Listen for the shape of the phrase.'
+        : test
+          ? count
+            ? 'Start after the count.'
+            : 'Keep going through any slips.'
+          : wrong !== undefined
+            ? guided
+              ? correction(wrong, pending.length ? pending : target.keys, current)
+              : 'You played ' +
+                names([wrong], study) +
+                '. Try again, or turn on key guides.'
+            : hand.selected.length
+              ? pending.length
+                ? guided
+                  ? 'Add ' + names(pending, current) + '.'
+                  : 'Complete the chord.'
+                : 'Strike the notes together.'
+              : preview && guided && !warm && target.keys.length > 1
+                ? 'Tap each highlighted note to build the chord.'
+                : detail?.hint || cue;
   const exit = daily ? (
     result ? (
       <span />
@@ -478,6 +550,46 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
             </button>
           )}
         </section>
+      ) : small && result ? (
+        <section className="study-end">
+          <span className="date-line">
+            {preview ? 'Preview · Unsaved' : 'Practice only'} · {current.title}
+          </span>
+          <h1>
+            {intro.setup && warm
+              ? 'You found middle C'
+              : ear
+                ? 'Now listen for it'
+                : 'Now join the phrase'}
+          </h1>
+          <p>
+            {ear
+              ? 'Listen for the same idea in a different example. The lights will be off.'
+              : result.message}
+          </p>
+          {progressError}
+          <div className="study-actions">
+            <button
+              className="primary"
+              disabled={saving || !!failed}
+              onClick={() => reset(warm ? normalLights : true)}
+            >
+              {ear ? 'Go to listening study' : 'Play the full study'}{' '}
+              <Icon name="arrow" />
+            </button>
+            <button disabled={saving} onClick={() => reset(true, loop)}>
+              <Icon name="repeat" size={16} /> Repeat this move
+            </button>
+            {daily && (
+              <button
+                disabled={saving}
+                onClick={() => daily.leave(elapsed.current.total)}
+              >
+                Continue daily
+              </button>
+            )}
+          </div>
+        </section>
       ) : result ? (
         <section className="study-end">
           <span className="date-line">
@@ -503,7 +615,17 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
           <p>
             {preview && result.trouble === undefined
               ? 'Connect your keyboard to take the check and save progress.'
-              : result.message}
+              : pace &&
+                  bpm < pace &&
+                  !increase &&
+                  result.result === 'practice' &&
+                  result.trouble === undefined
+                ? 'Try the beat at ' +
+                  bpm +
+                  ' bpm. We’ll build up to ' +
+                  pace +
+                  ' together.'
+                : result.message}
           </p>
           {!preview && <LeanNote ms={result.lean} />}
           {progressError}
@@ -531,13 +653,13 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               <a className="action primary" href={saving || failed ? undefined : nextUrl}>
                 {preview ? 'Preview' : 'Next'} · {nextTitle} <Icon name="arrow" />
               </a>
-            ) : result.trouble !== undefined && total > 3 ? (
+            ) : result.trouble !== undefined ? (
               <button
                 className="primary"
                 disabled={saving}
-                onClick={() => reset(true, result.trouble)}
+                onClick={() => fix(result.trouble!)}
               >
-                Loop the tricky part
+                {ear ? 'Try a similar example' : 'Practise the tricky part'}
               </button>
             ) : (
               <button className="primary" disabled={saving || busy} onClick={nextCheck}>
@@ -554,9 +676,9 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 Continue daily <Icon name="arrow" />
               </button>
             )}
-            {preview && result.trouble !== undefined && total > 3 && (
-              <button onClick={() => reset(true, result.trouble)}>
-                Loop the tricky part
+            {preview && result.trouble !== undefined && (
+              <button onClick={() => fix(result.trouble!)}>
+                {ear ? 'Try a similar example' : 'Practise the tricky part'}
               </button>
             )}
             {!daily && preview && (
@@ -568,7 +690,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               <button
                 disabled={saving}
                 onClick={() => {
-                  tempo(Math.max(24, Math.round(bpm * 0.8)));
+                  tempo(eased);
                   reset(true);
                 }}
               >
@@ -614,65 +736,114 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 {review ? 'Review' : subjects[lesson.kind]} · Study {index + 1} of{' '}
                 {lesson.studies.length}
               </div>
-              <h1>{lesson.title}</h1>
+              <h1>
+                {typeof loop === 'number'
+                  ? 'Revisit change ' + (loop + 1)
+                  : warm
+                    ? current.title
+                    : lesson.title}
+              </h1>
             </div>
-            <span>{study.title}</span>
+            <span>{small ? lesson.title : study.title}</span>
           </div>
-          {!clock && !busy && loop === undefined && (!hand.cursor || guided) && (
-            <Guide
-              id={'path/' + key}
-              preview={preview}
-              cue={
-                wrong !== undefined && guided
-                  ? 'Slow down just this change.'
-                  : coaching[lesson.id]![0]
-              }
-              help={wrong !== undefined}
-              auto={!review && !hand.cursor}
-              before={() => {
-                if (!guided && !ear) reset(true);
-                else suspendTake();
-              }}
-              after={continueTake}
-              build={() =>
-                pathLesson(
-                  lesson,
-                  index,
-                  bpm,
-                  guided,
-                  wrong !== undefined || cursor ? cursor : previous?.trouble,
-                  previous?.trouble !== undefined && !cursor && wrong === undefined
-                )
-              }
-            />
-          )}
+          {!clock &&
+            !busy &&
+            !releasing &&
+            (!small || wrong !== undefined) &&
+            (!hand.cursor || guided) && (
+              <Guide
+                id={small ? 'move/' + key + '/' + loop : 'path/' + key}
+                preview={preview}
+                cue={
+                  wrong !== undefined && guided
+                    ? 'Slow down just this change.'
+                    : coaching[lesson.id]![0]
+                }
+                help={wrong !== undefined}
+                auto={!small && !review && !hand.cursor}
+                before={() => {
+                  if (!guided && !ear) reset(true);
+                  else suspendTake();
+                }}
+                after={continueTake}
+                build={() =>
+                  small
+                    ? {
+                        title: current.title,
+                        study: current,
+                        showStaff: read,
+                        joined: lesson.kind === 'legato',
+                        separate: ear,
+                        notes: demonstration(current, bpm, lesson.kind === 'legato'),
+                        details: warm
+                          ? intro.details
+                          : details.slice(offset, offset + total),
+                        focus: cursor,
+                        why: coaching[lesson.id]![0],
+                        action: cue,
+                        listen: cue,
+                        apply: coaching[lesson.id]![1],
+                      }
+                    : pathLesson(
+                        lesson,
+                        index,
+                        bpm,
+                        guided,
+                        wrong !== undefined || cursor ? cursor : previous?.trouble,
+                        previous?.trouble !== undefined && !cursor && wrong === undefined
+                      )
+                }
+              />
+            )}
           <section className="study-focus">
             <div className="study-meter">
               {test && beat >= 0
                 ? 'Beat ' + ((Math.floor(beat) % study.meter) + 1)
                 : mode}{' '}
               · {progress} / {total}
-              {loop !== undefined ? ' · Loop ' + (laps + 1) : ''}
             </div>
-            <h2>{title}</h2>
-            <p role="status">{tip}</p>
-            {read && loop === undefined ? (
+            <div className="study-coach">
+              {warm && intro.setup && <Seat />}
+              <div>
+                <h2>{warm && intro.setup && !releasing ? 'Middle C · C4' : title}</h2>
+                {detail?.finger && <strong>{detail.finger}</strong>}
+                <p role="status">{tip}</p>
+                {warm && intro.setup && (
+                  <small>
+                    Feet supported. Forearms near key height. Shoulders at rest.
+                  </small>
+                )}
+              </div>
+              {digits && (
+                <Hands
+                  hand={digits.left ? (digits.right ? 'Both' : 'Left') : 'Right'}
+                  guide={digits}
+                />
+              )}
+            </div>
+            {read ? (
               <Staff cursor={cursor} study={current} />
             ) : (
-              <div className="study-ribbon">
-                {current.steps.slice(cursor, cursor + 5).map((st, i) => (
-                  <div key={st.at} aria-current={!i ? 'step' : undefined}>
-                    <small>
-                      {pace ? beatLabel(st.at, current.meter) : i ? 'Next ' + i : 'Now'}
-                    </small>
-                    <b>{blind ? '?' : names(st.keys, study)}</b>
-                  </div>
-                ))}
+              total > 1 && (
+                <div className="study-ribbon">
+                  {current.steps.slice(cursor, cursor + 5).map((st, i) => (
+                    <div key={st.at} aria-current={!i ? 'step' : undefined}>
+                      <small>
+                        {pace ? beatLabel(st.at, current.meter) : i ? 'Next ' + i : 'Now'}
+                      </small>
+                      <b>{blind ? '?' : names(st.keys, current)}</b>
+                    </div>
+                  ))}
+                </div>
+              )
+            )}
+            {total > 1 && (
+              <div className="study-line">
+                <i
+                  style={{ width: (100 * (releasing ? total : cursor)) / total + '%' }}
+                />
               </div>
             )}
-            <div className="study-line">
-              <i style={{ width: (100 * cursor) / total + '%' }} />
-            </div>
           </section>
           <div style={{ '--whites': board.whites } as React.CSSProperties}>
             <Instrument
@@ -681,11 +852,13 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               range={board.range}
               bindings={board.bindings}
               selected={hand.selected}
-              guide={showKeys ? (listening ? target.keys : pending) : []}
+              guide={showKeys && !releasing ? (listening ? target.keys : pending) : []}
               caption={preview ? 'Preview · Unsaved' : 'MIDI keyboard'}
             >
               {loop !== undefined
-                ? 'Practice only'
+                ? preview && target.keys.length > 1
+                  ? 'Tap each lit key'
+                  : 'Practice only'
                 : pace
                   ? 'Target · ' + pace + ' bpm'
                   : 'At your pace'}
@@ -693,7 +866,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
           </div>
           <div className="study-actions">
             <button
-              disabled={busy}
+              disabled={busy || releasing}
               className={waiting ? 'primary' : ''}
               onClick={() => void listen()}
             >
@@ -701,8 +874,8 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               {clock ? 'Stop' : 'Hear it'}
             </button>
             {loop !== undefined ? (
-              <button className="primary" onClick={() => reset(true)}>
-                Back to study
+              <button onClick={() => reset(warm ? normalLights : true)}>
+                {warm ? 'Skip to study' : 'Back to study'}
               </button>
             ) : (
               <>
@@ -732,43 +905,49 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 )}
               </>
             )}
-            <div className="study-speed">
-              <button
-                aria-label="Slower"
-                disabled={!!clock || bpm <= 24}
-                onClick={() => tempo(Math.max(24, bpm - 6))}
-              >
-                −
-              </button>
-              <button
-                title="Reset to target tempo"
-                disabled={!!clock}
-                onClick={() => tempo(pace ?? 68)}
-              >
-                {bpm} bpm
-              </button>
-              <button
-                aria-label="Faster"
-                disabled={!!clock || bpm >= (pace ?? 96)}
-                onClick={() => tempo(Math.min(pace ?? 96, bpm + 6))}
-              >
-                +
-              </button>
-            </div>
+            {!small && (
+              <div className="study-speed">
+                <button
+                  aria-label="Slower"
+                  disabled={!!clock || bpm <= 24}
+                  onClick={() => tempo(Math.max(24, bpm - 6))}
+                >
+                  −
+                </button>
+                <button
+                  title="Reset to target tempo"
+                  disabled={!!clock}
+                  onClick={() => tempo(pace ?? 68)}
+                >
+                  {bpm} bpm
+                </button>
+                <button
+                  aria-label="Faster"
+                  disabled={!!clock || bpm >= (pace ?? 96)}
+                  onClick={() => tempo(Math.min(pace ?? 96, bpm + 6))}
+                >
+                  +
+                </button>
+              </div>
+            )}
           </div>
           <div className="study-rule">
-            {pace
-              ? (spare
-                  ? 'Pass with the right notes in time at ' +
-                    pace +
-                    ' bpm. ' +
-                    (spare === 1 ? 'One slip is' : spare + ' slips are') +
-                    ' fine.'
-                  : 'Pass with every change on time at ' + pace + ' bpm.') +
-                (lesson.kind === 'legato'
-                  ? ' Briefly overlap at least half the changes.'
-                  : '')
-              : 'Pass with one clean phrase without lights.'}
+            {small
+              ? ear
+                ? 'This example is different from your listening check.'
+                : 'Take your time. Release the keys at the end.'
+              : pace
+                ? (spare
+                    ? 'Pass with the right notes in time at ' +
+                      pace +
+                      ' bpm. ' +
+                      (spare === 1 ? 'One slip is' : spare + ' slips are') +
+                      ' fine.'
+                    : 'Pass with every change on time at ' + pace + ' bpm.') +
+                  (lesson.kind === 'legato'
+                    ? ' Briefly overlap at least half the changes.'
+                    : '')
+                : 'Pass with one clean phrase without lights.'}
             {preview && !daily && (
               <button
                 className="quiet"
@@ -778,7 +957,22 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 Connect MIDI to save <Icon name="cable" size={15} />
               </button>
             )}
-            {previous?.trouble !== undefined && loop === undefined && !clock && (
+            {!small && !clock && (
+              <button
+                className="quiet"
+                onClick={() =>
+                  reset(
+                    true,
+                    !ear && (wrong !== undefined || cursor > 0) ? cursor : 'prepare'
+                  )
+                }
+              >
+                {!ear && (wrong !== undefined || cursor > 0)
+                  ? 'Focus on this change'
+                  : 'Break it down'}
+              </button>
+            )}
+            {!ear && previous?.trouble !== undefined && loop === undefined && !clock && (
               <button className="quiet" onClick={() => reset(true, previous.trouble)}>
                 Revisit change {previous.trouble + 1}
               </button>

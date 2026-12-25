@@ -200,8 +200,11 @@ export function demonstration(study: Study, bpm: number, legato = false): ClipNo
 }
 
 // A short repair loop starts one attack before a slip, on a fresh grid.
+export function repairStart(study: Study, index: number) {
+  return Math.max(0, Math.min(index - 1, study.steps.length - 3));
+}
 export function repair(study: Study, index: number): Study {
-  const start = Math.max(0, Math.min(index - 1, study.steps.length - 3));
+  const start = repairStart(study, index);
   const slice = study.steps.slice(start, start + 3);
   const steps = slice.map((step) => ({ ...step, at: step.at - slice[0]!.at }));
   return { ...study, steps, beats: Math.ceil(steps.at(-1)!.at + 0.5) };

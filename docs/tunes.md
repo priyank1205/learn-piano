@@ -24,9 +24,9 @@ Passed tunes come back after 3, 10, 30 and then every 60 days. Passes on the sam
 
 ## On the path and in daily practice
 
-A lesson leads into its tunes, then into the next lesson. A stage includes its tunes. If you had already moved past a stage, its tunes are optional and your place is unchanged.
+A lesson leads into its tunes, then into the next lesson. A stage includes its tunes. Earlier completed stages keep their place on upgrade. Exploring a harder lesson leaves the tune list intact. Once the lessons and tunes are done, Practise brings in the [stage piece](curriculum.md#stage-pieces-in-practise).
 
-In stages 1 to 3, up to two sessions in a row lead with a tune, then another skill has a turn. When recent playing shows something to repair, the two alternate. Stages 4 to 6 also alternate, because full pieces take over. At most one tune session in three is a review while there are new tunes to learn. After a break, the coach picks a tune you already know.
+In stages 1 to 3, up to two sessions in a row lead with a tune, then another skill has a turn. When recent playing shows something to repair, the two alternate. Stages 4 and 5 alternate while lessons remain. A missed check gets another turn before a review. A clean slow take prepares the next tempo. At most one tune session in three is a review while there are new tunes to learn. After a break, the coach picks a tune you already know.
 
 ## Adding a tune
 

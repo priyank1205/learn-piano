@@ -117,7 +117,13 @@ function Levels({
   );
 }
 
-export default function Reading() {
+export default function Reading({
+  level: chosen,
+  assess = false,
+}: {
+  level?: string | null;
+  assess?: boolean;
+}) {
   const daily = useDailyLesson();
   const { sessions, settings } = useProgressStore();
   const now = usePracticeTime();
@@ -138,10 +144,11 @@ export default function Reading() {
   const [round, set] = useState<Round>(() => {
     const { level, attempts, last } = daily
       ? plan.progress[daily.pick.index]!
-      : plan.next;
+      : (plan.progress.find((p) => p.level.id === chosen) ?? plan.next);
     // Rebuild the exact bar on a return after a miss, once. A saved
     // practice run or a generator change moves on to a different score.
     if (
+      !assess &&
       last?.result === 'retry' &&
       last === attempts.at(-1) &&
       last.reading?.bar !== undefined
@@ -157,9 +164,9 @@ export default function Reading() {
           preview: daily?.preview ?? !midi.connectedInput,
         };
     }
-    const fresh = !!attempts.length;
+    const fresh = assess || !!attempts.length;
     return {
-      page: newPage(level, seen, !attempts.length),
+      page: newPage(level, seen, !fresh),
       part: 'both',
       bpm: level.bpm || 60,
       fresh,

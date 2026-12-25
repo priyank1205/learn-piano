@@ -174,8 +174,23 @@ class ProgressStore {
       // after that so the report on screen is current rather than a memory of
       // what Chrome said on day one.
       this.storage = await requestPersistence();
-      if (firstRun || this.settings.persistGranted !== this.storage.persisted) {
-        await this.writeSettings({ persistGranted: this.storage.persisted });
+      const migrate = this.settings.path?.carried === undefined;
+      if (
+        migrate ||
+        firstRun ||
+        this.settings.persistGranted !== this.storage.persisted
+      ) {
+        const patch: Partial<Settings> = { persistGranted: this.storage.persisted };
+        if (migrate) {
+          const carried = sessions.length
+            ? (await import('../curriculum/progress.ts')).earlierStages(
+                sessions,
+                Date.now()
+              )
+            : [];
+          patch.path = { ...this.settings.path, carried };
+        }
+        await this.writeSettings(patch);
       }
 
       this.status = 'ready';
@@ -410,27 +425,29 @@ class ProgressStore {
           itemId: attempt.key,
           drillId: attempt.rehearsal
             ? 'piece-' + attempt.rehearsal.kind
-            : attempt.piece
-              ? 'set-piece'
-              : attempt.tune
-                ? 'tune-book'
-                : attempt.exam
-                  ? 'examination'
-                  : attempt.musicality
-                    ? 'musicality'
-                    : attempt.technique
-                      ? 'technique'
-                      : attempt.performance
-                        ? 'portfolio'
-                        : attempt.improv
-                          ? 'improvisation'
-                          : attempt.theory
-                            ? 'music-theory'
-                            : attempt.ear
-                              ? 'ear-training'
-                              : attempt.reading
-                                ? 'sight-reading'
-                                : 'curriculum',
+            : attempt.stagePiece
+              ? 'stage-piece'
+              : attempt.piece
+                ? 'set-piece'
+                : attempt.tune
+                  ? 'tune-book'
+                  : attempt.exam
+                    ? 'examination'
+                    : attempt.musicality
+                      ? 'musicality'
+                      : attempt.technique
+                        ? 'technique'
+                        : attempt.performance
+                          ? 'portfolio'
+                          : attempt.improv
+                            ? 'improvisation'
+                            : attempt.theory
+                              ? 'music-theory'
+                              : attempt.ear
+                                ? 'ear-training'
+                                : attempt.reading
+                                  ? 'sight-reading'
+                                  : 'curriculum',
           from: previous?.events.length ?? 0,
           to: (previous?.events.length ?? 0) + events.length,
           promptReadyAt,

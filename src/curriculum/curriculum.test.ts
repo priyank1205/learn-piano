@@ -14,7 +14,9 @@ import {
   type PathSettings,
   type StudyAttempt,
 } from './progress.ts';
-import { tunesFor, tuneUrl } from '../book/tunes.ts';
+import { piecePlan, stageAttempt, isStageSong } from './stagePiece.ts';
+import { wholePart } from '../book/progress.ts';
+import { tuneById, tunesFor, tuneUrl } from '../book/tunes.ts';
 import { buildGrid } from '../grade/sequence.ts';
 import { withTolerances } from '../grade/types.ts';
 import {
@@ -164,7 +166,7 @@ const tunePass = (id: string, ts = now): StudyAttempt => ({
   ...attempt('tune/' + id, 'pass', ts),
   mode: 'timed',
   bpm: 200,
-  tune: { id, part: 'both', accuracy: 1, pulse: 1 },
+  tune: { id, part: wholePart(tuneById(id)!), accuracy: 1, pulse: 1 },
 });
 function row(studies: StudyAttempt[] = [], song?: SessionRow['song']): SessionRow {
   return {
@@ -221,12 +223,13 @@ it('spaces successful checks by distinct days and keeps a return familiar', () =
   expect(warmupFor(journey({}, rows, now), true)?.index).toBe(0);
   expect(warmupFor(journey({}, [], now), true)).toBeUndefined();
 });
-const wholeTake = (id: string): StudyAttempt => ({
+const wholeTake = (id: string, ts = now): StudyAttempt => ({
   key: 'piece/' + id + '/whole',
   result: 'pass',
   mode: 'timed',
   ms: 60000,
-  ts: now,
+  ts,
+  bpm: 200,
   piece: { id, section: 'whole', step: 'beat', accuracy: 1, pulse: 1, good: true },
 });
 it('starts every course near the stage a pianist picked', () => {
@@ -276,57 +279,44 @@ it('requires every piece through the last stage and never waits for a written re
       if (set) {
         const done = () => map().stages[number]!.pieces.find((p) => p.id === id)!.done;
         // One clean take isn’t enough, and neither is a full score played in Songs.
-        rows.push(row([wholeTake(id)]), row([], { id, completed: [0, 1, 2], bpm: 60 }));
+        rows.push(
+          row([wholeTake(id, now - 1)]),
+          row([], { id, completed: [0, 1, 2], bpm: 60 })
+        );
         expect(done()).toBe(false);
         rows.push(row([wholeTake(id)]));
         expect(done()).toBe(true);
         continue;
       }
-      const course = number > 2;
-      if (course) {
-        rows.push(row([], { id, completed: [0, 1, 2], bpm: 60 }));
-        expect(map().active.pieces.find((p) => p.id === id)?.done).toBe(false);
+      if (!isStageSong(id)) throw new Error(id);
+      const plan = piecePlan(id);
+      for (let n = 0; n < plan.takes; n++) {
+        expect(map().active.check?.passed).toBe(false);
+        rows.push(
+          row([
+            stageAttempt(
+              plan,
+              plan.check,
+              { accuracy: 1, pulse: 1, cue: '', clear: true },
+              undefined,
+              plan.target,
+              2000,
+              now - plan.takes + n
+            ),
+          ])
+        );
       }
-      rows.push(
-        row([], {
-          id,
-          completed: [0],
-          bpm: 60,
-          course: course ? { completed: ['run'], last: 'run', compact: true } : undefined,
-          performance:
-            course || !number
-              ? undefined
-              : {
-                  timed: false,
-                  take: {
-                    notes: [{ at: 0, duration: 1, pitch: 60 }],
-                    assisted: false,
-                    corrections: 0,
-                    spanMs: 1000,
-                  },
-                },
-        })
-      );
     }
     expect(map().stages[number]!.done).toBe(true);
   }
   expect(journey({ path }, rows, now).finished).toBe(true);
 });
-it('never sends a player back for the tunes of a stage they have left', () => {
-  const later = syllabus[2]!.lessons[0]!;
+it('keeps earlier tunes required when exploring a later stage', () => {
+  const later = syllabus[5]!.lessons[0]!;
   const before = journey({}, [], now);
   const after = journey({}, [row([attempt(studyKey(later, 0))])], now);
-  expect(before.stages[0]!.optional).toBe(false);
-  expect(before.stages[0]!.total - after.stages[0]!.total).toBe(
-    tunesFor(syllabus[0]!.id).length
-  );
-  expect(after.stages.map((s) => s.optional).slice(0, 4)).toEqual([
-    true,
-    true,
-    false,
-    false,
-  ]);
-  expect(after.stages[0]!.tune).toBeUndefined();
+  expect(after.stages.map((s) => s.total)).toEqual(before.stages.map((s) => s.total));
+  expect(after.stages.every((s) => !s.optional)).toBe(true);
   // A tune is not a study, so it never counts as one.
   expect(journey({}, [row([tunePass('mary')])], now).completed.size).toBe(0);
 });
@@ -375,4 +365,20 @@ it('keeps completed notes on pause but requires the full interrupted chord again
   expect(play(64, 200)).toBe(false);
   expect(play(60, 250)).toBe(true);
   expect(hand.cursor).toBe(2);
+});
+
+it('keeps first moves and repairs resumable without granting credit or delaying a recall', () => {
+  const mini: StudyAttempt = { ...attempt(), preparation: 'first' };
+  const before = journey({}, [row([mini])], now);
+  expect(before.latest.get(first)).toBe(mini);
+  expect(before.completed.has(first)).toBe(false);
+  const later = now + DAY_MS;
+  const repair: StudyAttempt = {
+    ...mini,
+    ts: later,
+    preparation: 'repair',
+    mode: 'guided',
+    result: 'practice',
+  };
+  expect(journey({}, [row([attempt(), repair])], later).due?.lesson.id).toBe('middle-c');
 });

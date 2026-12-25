@@ -149,7 +149,7 @@ export function entry(p: Saved): Entry {
     title: piece(p.selection.song).title,
     subtitle:
       (p.recital
-        ? 'Mock recital · ' +
+        ? (p.livePreparation ? 'Live preparation · ' : 'Mock recital · ') +
           (p.recital === 'audience' ? 'With a listener' : 'Solo') +
           ' · '
         : '') + selectionName(p.selection),

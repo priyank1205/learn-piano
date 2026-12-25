@@ -1,3 +1,4 @@
+import { findWork, workUrl } from '../recital/programmes.ts';
 import { useMemo, useState } from 'react';
 import { useProgressStore } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -156,6 +157,7 @@ function Recital({ selection: s }: { selection: Selection }) {
 export default function Room({ query }: { query: URLSearchParams }) {
   const { settings, sessions } = useProgressStore();
   const clock = usePracticeTime();
+  const concert = findWork(query.get('programme'));
   const [savedAt, saved] = useState(0);
   const now = Math.max(savedAt, clock);
   const [initial] = useState(() =>
@@ -183,7 +185,11 @@ export default function Room({ query }: { query: URLSearchParams }) {
   const request = useMemo(() => {
     const bar = Number(query.get('bar'));
     const step = Number(query.get('step'));
-    const linked = take && Number.isInteger(bar) && bar >= s.from && bar <= s.to;
+    const linked =
+      (take || concert?.id === s.song) &&
+      Number.isInteger(bar) &&
+      bar >= s.from &&
+      bar <= s.to;
     return {
       selection: s,
       kind: mode === 'memory' || mode === 'recover' ? mode : ('repair' as const),
@@ -192,7 +198,7 @@ export default function Room({ query }: { query: URLSearchParams }) {
       pinned: !!linked && !step,
       take,
     };
-  }, [s, query, mode, take]);
+  }, [s, query, mode, take, concert]);
   const count = countBars(s.song, s.full);
   const latest = log.find((t) => selectionKey(t.selection) === key && t.kind === mode);
   const recall = schedule.find((t) => selectionKey(t.selection) === key);
@@ -202,10 +208,14 @@ export default function Room({ query }: { query: URLSearchParams }) {
         <>
           <div className="pf-row pf-between">
             <a
-              href={songUrl(s.song) + (s.full ? '' : '&edition=easy')}
+              href={
+                concert
+                  ? workUrl(concert)
+                  : songUrl(s.song) + (s.full ? '' : '&edition=easy')
+              }
               className="text-link"
             >
-              <Icon name="previous" size={15} /> {title}
+              <Icon name="previous" size={15} /> {concert ? 'My performance' : title}
             </a>
             <a
               className="text-link"
@@ -215,6 +225,9 @@ export default function Room({ query }: { query: URLSearchParams }) {
             </a>
           </div>
           <h1>Performance studio</h1>
+          <a className="text-link" href={'#/live?piece=' + s.song}>
+            Live performance · Nerves, recovery and playing for an audience →
+          </a>
           <details className="train-scope">
             <summary>
               <span>

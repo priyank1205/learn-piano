@@ -14,7 +14,7 @@ import './ear.css';
 
 const Lab = lazy(() => import('./Lab.tsx'));
 
-function Guided() {
+function Guided({ chosen, assess }: { chosen?: string | null; assess?: boolean }) {
   const daily = useDailyLesson();
   const { sessions, settings } = useProgressStore();
   const now = usePracticeTime();
@@ -25,11 +25,13 @@ function Guided() {
   );
   const visitRef = useRef<string>(undefined);
   const [round, setRound] = useState<Round>(() => {
-    const { lesson, heard, last } = daily ? plan.progress[daily.pick.index]! : plan.next;
+    const { lesson, heard, last } = daily
+      ? plan.progress[daily.pick.index]!
+      : (plan.progress.find((p) => p.lesson.id === chosen) ?? plan.next);
     const preview = daily?.preview ?? !midi.connectedInput;
     // Resume the exact short section when the previous MIDI take
     // found a weak spot. Only a new full take can earn another pass.
-    if (last?.result === 'retry' && last.ear?.bar !== undefined) {
+    if (!assess && last?.result === 'retry' && last.ear?.bar !== undefined) {
       const item = generate(lesson, last.ear.seed);
       const bar = last.ear.bar;
       if (item.fingerprint === last.ear.fingerprint && bar >= 0 && bar * 4 < item.beats)
@@ -43,7 +45,7 @@ function Guided() {
         };
     }
     return {
-      item: draw(lesson, heard, last?.ear?.fingerprint, !last),
+      item: draw(lesson, heard, last?.ear?.fingerprint, !last && !assess),
       part: 'full',
       preview,
     };
@@ -77,7 +79,15 @@ function Guided() {
   );
 }
 
-export default function Ear({ lab }: { lab: boolean }) {
+export default function Ear({
+  lab,
+  lesson,
+  assess,
+}: {
+  lab: boolean;
+  lesson?: string | null;
+  assess?: boolean;
+}) {
   return (
     <section className="reading ear-training">
       {lab ? (
@@ -85,7 +95,7 @@ export default function Ear({ lab }: { lab: boolean }) {
           <Lab />
         </Suspense>
       ) : (
-        <Guided />
+        <Guided chosen={lesson} assess={assess} />
       )}
     </section>
   );

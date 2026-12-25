@@ -1,3 +1,4 @@
+import { diplomaPlan } from '../diploma/plan.ts';
 import { entryFor } from './entry.ts';
 import { musicalityPlan } from '../musicality/plan.ts';
 import { techniquePlan } from '../technique/plan.ts';
@@ -18,6 +19,7 @@ export default function PathLink() {
   const s = useProgressStore();
   const now = usePracticeTime();
   const { active, finished } = journey(s.settings, s.sessions, now);
+  const diploma = diplomaPlan(s.settings, s.sessions, now);
   const book = bookPlan(s.sessions, now);
   const tune =
     active.tunes.find((t) => !t.passed) ??
@@ -66,6 +68,20 @@ export default function PathLink() {
         </span>
         <span className="curriculum-link-meter">
           {active.cleared} / {active.total}
+        </span>
+        <Icon name="arrow" size={18} />
+      </a>
+      <a className="curriculum-link" href="#/diploma">
+        <Icon name="song" size={23} />
+        <span>
+          <small>
+            Diploma · {diploma.count} / {diploma.pieces.length} works
+          </small>
+          <strong>
+            {diploma.finished
+              ? 'Revisit your recital'
+              : (diploma.next?.work.name ?? 'Final recital')}
+          </strong>
         </span>
         <Icon name="arrow" size={18} />
       </a>

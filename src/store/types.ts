@@ -235,6 +235,12 @@ export interface Settings {
   barPractice?: import('../song/skills/progress.ts').BarHistory;
   improv?: import('../improv/path.ts').ImprovState;
   theory?: import('../theory/course.ts').TheoryState;
+  validation?: import('../validation/plan.ts').Validation;
+  recital?: import('../recital/plan.ts').RecitalState;
+  live?: import('../live/plan.ts').State;
+  concert?: import('../concert/rubric.ts').State;
+  ensemble?: import('../ensemble/plan.ts').State;
+  diploma?: import('../diploma/plan.ts').DiplomaState;
   path?: import('../curriculum/progress.ts').PathSettings;
   savedSongs?: import('../song/catalog.ts').SongId[];
   songGoal?: import('../song/catalog.ts').SongId;

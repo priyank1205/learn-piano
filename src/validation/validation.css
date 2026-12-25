@@ -1,0 +1,176 @@
+.proof,
+.proof-stack,
+.proof-box {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.proof .fit-top {
+  flex-wrap: wrap;
+}
+.proof .fit-top > select {
+  max-width: min(100%, 260px);
+}
+.proof .proof-hero {
+  padding: clamp(24px, 4vw, 40px);
+  background:
+    linear-gradient(100deg, #151522fa 2%, #191825e8 48%, #19182555 105%),
+    var(--song-art) center/cover;
+  gap: 14px;
+}
+.proof-hero h2 {
+  font-size: clamp(32px, 4vw, 42px);
+}
+.proof-hero p {
+  color: #edeaf1;
+  max-width: 44ch;
+}
+.proof-hero .text-link {
+  font-size: 14px;
+}
+.proof-box {
+  background: var(--glass);
+  border: var(--fit-line);
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 26px);
+  gap: 14px;
+}
+.proof-box > :is(a, button) {
+  justify-self: start;
+}
+.proof .date-line {
+  color: var(--gold);
+  line-height: 1.55;
+}
+.proof-options,
+.proof-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.proof-options > :is(label, button) {
+  border: var(--fit-line);
+  background: #ffffff07;
+  border-radius: 14px;
+  padding: 12px 16px;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 15px;
+  white-space: normal;
+}
+.proof-options > :is(label:has(:checked), button[aria-pressed='true']) {
+  border-color: var(--gold);
+  background: #eec4711c;
+  color: var(--gold);
+}
+.proof fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.proof legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.proof-box label {
+  line-height: 1.55;
+}
+.proof input {
+  accent-color: var(--gold);
+  max-width: 100%;
+}
+.proof input[type='file'] {
+  display: block;
+  margin-top: 10px;
+}
+.proof textarea {
+  display: block;
+  margin-top: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  background: #11121a99;
+  border: var(--fit-line);
+  color: var(--ink);
+  font: inherit;
+  min-height: 94px;
+  border-radius: 12px;
+  padding: 14px;
+}
+.proof-row {
+  justify-content: space-between;
+  text-decoration: none;
+  color: var(--ink);
+  padding-top: 12px;
+  border-top: var(--fit-line);
+}
+.proof-row small {
+  display: block;
+  margin-top: 4px;
+}
+.proof-row > span:last-child,
+.proof-grid span {
+  color: var(--gold);
+  font-size: 14px;
+}
+.proof summary {
+  cursor: pointer;
+}
+.proof details[open] > summary {
+  margin-bottom: 14px;
+}
+.proof .fit-fold[open] {
+  padding-bottom: 22px;
+}
+.proof-box > details {
+  padding-top: 14px;
+  border-top: var(--fit-line);
+}
+.proof-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.proof-grid > div {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: #ffffff07;
+  border-radius: 14px;
+}
+.proof-grid strong {
+  font: 400 clamp(20px, 3vw, 29px)/1.2 var(--serif);
+}
+.proof .reading {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .proof .proof-hero {
+    background:
+      linear-gradient(100deg, #151522f8, #151522b0),
+      var(--song-art) center/cover;
+  }
+  .proof-options > button {
+    flex: 1 0 100%;
+  }
+  .proof .fit-fold {
+    padding-inline: 16px;
+  }
+  .proof .fit-fold summary {
+    font-size: 15px;
+  }
+  .proof .fit-fold summary small {
+    display: none;
+  }
+  .proof-hero .action,
+  .proof-box > button {
+    width: 100%;
+    white-space: normal;
+  }
+  .proof-grid > div {
+    padding: 10px;
+  }
+}

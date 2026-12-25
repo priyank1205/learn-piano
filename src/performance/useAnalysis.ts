@@ -8,6 +8,7 @@ export function useAnalysis(file?: Blob, pair?: number[]) {
     result?: Analysis;
     message?: string;
     truncated?: boolean;
+    seconds?: number;
   }>();
   const low = pair?.[0],
     high = pair?.[1];
@@ -38,6 +39,7 @@ export function useAnalysis(file?: Blob, pair?: number[]) {
           low,
           high,
           result,
+          seconds: buffer.duration,
           truncated: buffer.duration > 45,
           message: result
             ? undefined

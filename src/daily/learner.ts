@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 import { KNOWN, stepsOf, tuneAttempts, tuneProgress } from '../book/progress.ts';
 import { wholePart } from '../book/progress.ts';
 import { tuneById, tunes } from '../book/tunes.ts';
+import { stageProgress, stageAttempt, checkSpeed } from '../curriculum/stagePiece.ts';
 import { journey, type StudyAttempt } from '../curriculum/progress.ts';
 import { studyKey } from '../curriculum/syllabus.ts';
 import type { EarEvidence } from '../ear/lessons.ts';
@@ -9,6 +10,7 @@ import type { ReadingEvidence } from '../reading/levels.ts';
 import { setupFor } from '../improv/score.ts';
 import { byId as improvById } from '../improv/lessons.ts';
 import { byId as phraseById } from '../musicality/course.ts';
+import { speedOf } from '../lesson/plan.ts';
 import { drillKeys, pieceAttempts, pieceProgress, WHOLE } from '../lesson/progress.ts';
 import { taught, taughtPiece } from '../lesson/pieces/index.ts';
 import { UPPER } from '../lesson/stages.ts';
@@ -74,7 +76,6 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
   };
   let still = 0;
   let longest = 0;
-  let sittings = 0;
   let untaught = 0;
   const known = new Set<string>();
   /** A few turns at one section, in the order the lesson screen offers them. */
@@ -100,6 +101,7 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
         ms: 90000,
         mode: step === 'beat' ? 'timed' : 'guided',
         result: clean ? 'pass' : step === 'beat' ? 'retry' : 'practice',
+        bpm: step === 'beat' ? speedOf(piece.tempo, 2) : undefined,
         piece: {
           id: piece.id,
           section: at.id,
@@ -189,7 +191,32 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
     )
       untaught++;
     const learnt = known.size;
-    if (plan.tune?.section) {
+    if (plan.tune?.stagePiece) {
+      const id = plan.tune.stagePiece;
+      for (let n = 0; n < 3; n++) {
+        const {
+          plan: piece,
+          next,
+          passed,
+          count,
+        } = stageProgress(id, rows, ts + DAY / 2, studies);
+        if (passed) break;
+        const pass = attempt([id, next.from, next.kind, next.part].join('/'));
+        const a = stageAttempt(
+          piece,
+          next,
+          { accuracy: pass ? 1 : 0.5, pulse: pass ? 1 : 0.4, clear: pass, cue: '' },
+          pass ? undefined : next.from,
+          checkSpeed(piece, next),
+          60000,
+          ts + 5000 + studies.length
+        );
+        studies.push(a);
+        outcome = a.result;
+        if (pass) known.add(a.key + '/' + count);
+        if (next.kind === 'check') break;
+      }
+    } else if (plan.tune?.section) {
       outcome = 'practice';
       learn(plan.tune as PiecePick, 3, ts, studies);
     } else if (plan.tune) {
@@ -285,13 +312,6 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
     if (long)
       for (const block of longPlan(rows, ts, active.stage.id, minutes - 10))
         learn(block.pick, Math.round(block.minutes / 2), ts, studies);
-    // The stage’s piece takes a few sittings, or a dozen for a full score.
-    const piece =
-      active.number < UPPER && !active.next && !active.tune
-        ? active.pieces.find((p) => !p.done)
-        : undefined;
-    const finished = !!piece && ++sittings >= (active.number < 3 ? 3 : 12);
-    if (finished) sittings = 0;
     rows.push({
       id: String(d),
       startTs: ts,
@@ -306,15 +326,6 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
       correct: 0,
       rollingAccuracy: 0,
       studies,
-      ...(finished && {
-        song: {
-          id: piece.id,
-          completed: [0, 1, 2],
-          bpm: 60,
-          course: { completed: ['run'], last: 'run', compact: true },
-          performance: { timed: false, take: take() },
-        } as SessionRow['song'],
-      }),
       daily: {
         focus: '',
         phrases: 3,
@@ -350,7 +361,7 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
     const after = journey(settings, rows, ts + DAY / 2).active;
     const moved = after.number > active.number || after.cleared > active.cleared;
     // Learning the piece is progress of its own.
-    still = moved || piece || known.size > learnt ? 0 : still + 1;
+    still = moved || known.size > learnt ? 0 : still + 1;
     longest = Math.max(longest, still);
   }
   // The next expression or improvising idea should come, not the same one again.

@@ -374,3 +374,50 @@
     margin-top: 4px;
   }
 }
+
+.study-coach {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+.study-coach p {
+  min-height: 0;
+  max-width: 52ch;
+}
+.study-coach strong {
+  color: var(--gold);
+  font-size: 14px;
+  display: block;
+  margin-bottom: 6px;
+}
+.study-coach small {
+  display: block;
+  color: var(--ink-60);
+  margin-top: 6px;
+}
+.study-coach .tc-hands svg {
+  height: 96px;
+}
+.study-coach .tc-seat {
+  width: 94px;
+}
+@media (max-width: 600px) {
+  .study-coach {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .study-coach > div:first-of-type {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .study-coach .tc-seat {
+    width: 64px;
+  }
+  .study-coach .tc-hands svg {
+    height: 66px;
+  }
+  .study-head > span {
+    display: none;
+  }
+}

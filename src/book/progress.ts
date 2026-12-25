@@ -44,9 +44,17 @@ export const wholePart = (tune: Tune): Part => {
 
 export function passes(
   tune: Tune,
-  take: { part: Part; bar?: number; accuracy: number; pulse?: number; bpm?: number }
+  take: {
+    part: Part;
+    bar?: number;
+    accuracy: number;
+    pulse?: number;
+    bpm?: number;
+    skippedBar?: boolean;
+  }
 ) {
   return (
+    !take.skippedBar &&
     take.part === wholePart(tune) &&
     take.bar === undefined &&
     take.accuracy >= passMarks.accuracy &&
@@ -58,7 +66,12 @@ export function passes(
 export function tuneProgress(tune: Tune, all: readonly StudyAttempt[], now: number) {
   const attempts = all.filter((a) => a.tune?.id === tune.id && a.ts <= now);
   const steps = stepsOf(tune);
-  const clears = attempts.filter((a) => a.result === 'pass');
+  const clears = attempts.filter(
+    (a) =>
+      a.result === 'pass' &&
+      a.mode === 'timed' &&
+      passes(tune, { ...a.tune!, bpm: a.bpm })
+  );
   const known = new Set<Step>(
     attempts
       .filter(
@@ -67,10 +80,22 @@ export function tuneProgress(tune: Tune, all: readonly StudyAttempt[], now: numb
       )
       .map((a) => a.tune!.part)
   );
-  // Reaching a later step shows the earlier ones are ready.
+  // A session can end between a slow take and the check, even if the
+  // player skipped straight to the beat.
+  const ready = attempts.some(
+    (a) =>
+      a.mode === 'timed' &&
+      a.result === 'practice' &&
+      a.tune!.bar === undefined &&
+      a.tune!.part === wholePart(tune) &&
+      a.tune!.accuracy >= passMarks.accuracy &&
+      (a.tune!.pulse ?? 0) >= passMarks.pulse
+  );
   const reached = clears.length
     ? steps.length
-    : steps.findLastIndex((s) => known.has(s)) + 1;
+    : ready
+      ? steps.length - 1
+      : steps.findLastIndex((s) => known.has(s)) + 1;
   const days = [...new Set(clears.map((a) => dayStart(a.ts)))];
   const last = attempts.at(-1);
   const lastClear = clears.at(-1);
@@ -83,6 +108,7 @@ export function tuneProgress(tune: Tune, all: readonly StudyAttempt[], now: numb
     done: steps.slice(0, reached),
     next: steps[Math.min(reached, steps.length - 1)]!,
     passed: clears.length > 0,
+    pace: ready || clears.length ? 1 : 0,
     best: clears.reduce((n, a) => Math.max(n, a.bpm ?? 0), 0) || undefined,
     last,
     /** Days past its next return. Below zero means not yet. */

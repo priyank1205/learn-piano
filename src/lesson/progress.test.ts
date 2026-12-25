@@ -3,7 +3,7 @@ import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { SessionRow } from '../store/types.ts';
 import { hoursFor, yearsText } from './hours.ts';
 import { setPieces, taughtPiece } from './pieces/index.ts';
-import { pieceProgress, WHOLE, type Step } from './progress.ts';
+import { pieceProgress, resumeSpeed, WHOLE, type Step } from './progress.ts';
 import { dailyPiece, longPlan } from './today.ts';
 import type { SavedPiece } from '../store/types.ts';
 
@@ -18,12 +18,15 @@ const take = (
   ts: number,
   step: Step = 'beat',
   good = true
-): StudyAttempt =>
-  ({
-    ts,
-    result: good && step === 'beat' ? 'pass' : 'practice',
-    piece: { id, section, step, accuracy: 1, good },
-  }) as unknown as StudyAttempt;
+): StudyAttempt => ({
+  ts,
+  key: 'piece/' + id + '/' + section,
+  ms: 60000,
+  mode: step === 'beat' ? 'timed' : 'guided',
+  bpm: step === 'beat' ? 200 : undefined,
+  result: good && step === 'beat' ? 'pass' : 'practice',
+  piece: { id, section, step, accuracy: 1, pulse: step === 'beat' ? 1 : undefined, good },
+});
 const twice = (id: string, section: string, ts: number) => [
   take(id, section, ts),
   take(id, section, ts + 1),
@@ -108,4 +111,34 @@ it('spreads the published hours over ten levels', () => {
   expect(hoursFor([4, 5, 6, 7, 8, 9, 10])).toBe(1210);
   expect(yearsText(1210, 60, 6)).toBe('about 4 years');
   expect(yearsText(200, 60, 6)).toBe('about 8 months');
+});
+
+it('resumes at the next tempo after practising a set piece over several days', () => {
+  const attempt = (bpm: number): StudyAttempt => ({
+    ...take(elise.id, WHOLE, start),
+    mode: 'timed',
+    bpm,
+    result: 'practice',
+  });
+  const check = (a: StudyAttempt[]) =>
+    resumeSpeed(100, pieceProgress(elise, a, start + 1).whole);
+  expect(check([])).toBe(0);
+  expect(check([attempt(50)])).toBe(1);
+  expect(check([attempt(50), attempt(70)])).toBe(2);
+});
+
+it('counts each verified set piece take once even after an import', () => {
+  const good = take(elise.id, WHOLE, start);
+  const attempts: StudyAttempt[] = [
+    good,
+    { ...good },
+    { ...good, ts: start + 1, bpm: 20 },
+    { ...good, ts: start + 2, mode: 'guided' },
+    { ...good, ts: start + 3, piece: { ...good.piece!, bar: 2 } },
+    { ...good, ts: start + 4, piece: { ...good.piece!, pulse: 0.7 } },
+  ];
+  expect(pieceProgress(elise, attempts, start + 5).whole).toMatchObject({
+    clean: 1,
+    passed: false,
+  });
 });

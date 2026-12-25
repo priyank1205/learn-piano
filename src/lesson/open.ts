@@ -1,3 +1,4 @@
+import { workFor } from '../diploma/course.ts';
 import { use } from 'react';
 import { courses, isCourse } from '../song/course/plan.ts';
 import { piece as song, type SongId } from '../song/catalog.ts';
@@ -40,4 +41,7 @@ export function lessonFor(id: PieceId) {
 }
 /** Start again with what is stored, after a lesson was changed or removed. */
 export const forget = (id: PieceId) => lessons.delete(id);
-export const useLesson = (id: PieceId) => use(lessonFor(id));
+export function useLesson(id: PieceId, diploma?: boolean) {
+  const ordinary = use(lessonFor(id));
+  return (diploma && workFor(id)) || ordinary;
+}

@@ -445,6 +445,10 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
                   <button className="primary" onClick={rejoin}>
                     Rejoin phrase <Icon name="arrow" size={16} />
                   </button>
+                ) : end < steps.length ? (
+                  <button className="primary" onClick={() => watch(end - 1)}>
+                    Join the next group <Icon name="arrow" size={16} />
+                  </button>
                 ) : (
                   <button className="primary" onClick={close}>
                     Continue lesson <Icon name="arrow" size={16} />
@@ -611,11 +615,12 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
               Rejoin phrase
             </button>
           )}
-          {end < steps.length && (
-            <button className="quiet" onClick={() => watch(end - 1)}>
-              Next group <Icon name="arrow" size={15} />
-            </button>
-          )}
+          {end < steps.length &&
+            (watching || hand.corrections > 0 || observation || size === 2) && (
+              <button className="quiet" onClick={() => watch(end - 1)}>
+                Next group <Icon name="arrow" size={15} />
+              </button>
+            )}
         </div>
       )}
       {(error || audioPlayer.issue) && <p role="alert">{error || audioPlayer.issue}</p>}

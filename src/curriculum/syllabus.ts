@@ -612,7 +612,7 @@ export const syllabus: Stage[] = [
     level: 'Advanced · Level 10',
     fits: 'You can play a Chopin waltz or a movement of a Beethoven sonata.',
     title: 'Ready for a diploma',
-    goal: 'Learn a full Level 10 programme, then take it to a teacher and a real piano. That is where this path ends and diploma study begins.',
+    goal: 'Prepare a Level 10 programme. Check your tone and control with a teacher before entering the Diploma studio.',
     lessons: [
       lesson(
         'double-notes',

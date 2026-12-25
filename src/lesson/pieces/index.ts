@@ -11,5 +11,8 @@ export const taught: TaughtPiece[] = Object.values(setPieces).flat();
 export const taughtPiece = (id: string | null | undefined) =>
   taught.find((p) => p.id === id);
 export const isTaught = (id: string): id is CourseId => !!taughtPiece(id);
-export const pieceUrl = (id: string, section?: string) =>
-  '#/piece?id=' + id + (section ? '&section=' + section : '');
+export const pieceUrl = (id: string, section?: string, diploma?: boolean) =>
+  '#/piece?id=' +
+  id +
+  (diploma ? '&diploma' : '') +
+  (section ? '&section=' + section : '');

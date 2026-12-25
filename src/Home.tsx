@@ -1,3 +1,10 @@
+import LivePrompt from './live/Prompt.tsx';
+import EnsemblePrompt from './ensemble/Prompt.tsx';
+import ExpressivePrompt from './expression/Prompt.tsx';
+import { dueDate, latestCheck } from './validation/plan.ts';
+import './mastery/skills.css';
+import { workUrl } from './recital/programmes.ts';
+import { nextPerformance } from './recital/plan.ts';
 import { freeDay, preferences } from './planner/plan.ts';
 import { pickedStage } from './curriculum/entry.ts';
 import { usePracticeTime } from './journey/usePracticeTime.ts';
@@ -153,7 +160,10 @@ export default function Home() {
   const intro = s.settings.firstSession;
   // Set pieces need longer than ten minutes, unless the pianist says otherwise.
   const picked = intro?.profile ? 0 : pickedStage(s.settings);
-  const upper = stageOf(s.settings, s.sessions, now) >= UPPER;
+  const stage = stageOf(s.settings, s.sessions, now);
+  const upper = stage >= UPPER;
+  const lastCheck = latestCheck(s.settings.validation, now);
+  const concert = nextPerformance(s.settings, s.sessions, now, stage);
   const minutes = upper ? preferences(s.settings.planner, UPPER).minutes : 10;
   const plan = coachedPlan(
     s.settings,
@@ -166,13 +176,7 @@ export default function Home() {
   );
   const later =
     minutes > 10
-      ? longPlan(
-          s.sessions,
-          now,
-          syllabus[stageOf(s.settings, s.sessions, now)]!.id,
-          minutes - 10,
-          s.pieces
-        )
+      ? longPlan(s.sessions, now, syllabus[stage]!.id, minutes - 10, s.pieces, s.settings)
       : [];
   const free =
     freeDay(s.settings.planner, now) &&
@@ -213,9 +217,11 @@ export default function Home() {
                 <Icon name="sparkle" />
                 {skills[plan.focus]}
                 {plan.tune
-                  ? plan.tune.section
-                    ? ' + a set piece'
-                    : ' + a tune'
+                  ? plan.tune.stagePiece
+                    ? ' + ' + plan.tune.title
+                    : plan.tune.section
+                      ? ' + a set piece'
+                      : ' + a tune'
                   : plan.pick
                     ? ' + ' + tracks[plan.pick.track].name
                     : ''}
@@ -246,6 +252,38 @@ export default function Home() {
           </div>
         </div>
       </section>
+      {lastCheck && now >= dueDate(lastCheck.ts) && !resume && (
+        <a className="fit-link" href="#/journey?progress">
+          <Icon name="progress" size={20} />
+          <span>
+            <strong>What stayed with you?</strong>
+            <small>Try your weekly check before warming up · 2 min</small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </a>
+      )}
+      {!resume && (
+        <>
+          <LivePrompt />
+          <ExpressivePrompt />
+          <EnsemblePrompt />
+        </>
+      )}
+      {concert && (
+        <a className="fit-link" href={workUrl(concert.w)}>
+          <Icon name="song" size={20} />
+          <span>
+            <strong>
+              {concert.w.title} · {concert.status}
+            </strong>
+            <small>
+              Stage {concert.index + 1} performance · {Math.min(2, concert.days)} of 2
+              days
+            </small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </a>
+      )}
       <a
         className="first-link"
         href={

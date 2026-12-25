@@ -6,6 +6,7 @@ import { keepRecording } from '../portfolio/save.ts';
 import { archive, firstBar } from '../portfolio/model.ts';
 import { performanceOf } from '../portfolio/capture.ts';
 import { courseProgress } from '../song/course/plan.ts';
+import { piecePlan, stageAttempt, stageProgress } from './stagePiece.ts';
 import { journey, isPathAttempt, type StudyAttempt } from './progress.ts';
 import { lessons as techniqueLessons } from '../technique/course.ts';
 import { saveAttempt, techniquePlan } from '../technique/plan.ts';
@@ -694,4 +695,91 @@ it('backs up added songs, and an older backup leaves them alone', async () => {
   delete backup.pieces;
   await store.importBackup(backup);
   expect(store.pieces).toHaveLength(1);
+});
+
+it('round trips diploma readings and human reviews independently of the library lesson', async () => {
+  await store.load();
+  const ts = Date.now() - 5000;
+  const id = 'mutopia-988';
+  const visit = await store.saveStudy(
+    {
+      ts,
+      mode: 'timed',
+      result: 'pass',
+      ms: 12000,
+      key: 'diploma/' + id + '/d1',
+      piece: {
+        id,
+        diploma: true,
+        section: 'd1',
+        step: 'beat',
+        accuracy: 1,
+        pulse: 1,
+        good: true,
+      },
+    },
+    [],
+    0
+  );
+  const diploma = {
+    active: true,
+    intentions: { [id]: 'Let the bass answer' },
+    reviews: [
+      {
+        id,
+        ts,
+        source: 'listener' as const,
+        flow: true,
+        ease: true,
+        sound: false,
+        bar: 3,
+        note: 'I lost the lower line.',
+      },
+    ],
+  };
+  await store.writeSettings({ diploma });
+  const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup;
+  await store.writeSettings({ diploma: undefined });
+  await store.importBackup(backup);
+  expect(store.settings.diploma).toEqual(diploma);
+  expect(store.sessions.find((s) => s.id === visit)?.studies?.[0]?.piece?.diploma).toBe(
+    true
+  );
+});
+
+it('keeps the same stage repair across a daily save, backup and restore', async () => {
+  await store.load();
+  const ts = Date.now() - 25000;
+  const plan = piecePlan('minuet-in-g');
+  const miss = stageAttempt(
+    plan,
+    plan.check,
+    { accuracy: 0.6, pulse: 0.5, clear: false, cue: '', trouble: 10 },
+    3,
+    plan.target,
+    8000,
+    ts
+  );
+  await store.startSession({
+    mode: 'scheduled',
+    nodeIds: [],
+    budgetMin: 10,
+    now: ts - 10000,
+  });
+  await store.saveStudy(miss, [], 5000, undefined, true);
+  expect(isPathAttempt(miss)).toBe(false);
+  await store.endSession(ts + 1000, {
+    focus: '',
+    phrases: 1,
+    activeMs: 8000,
+    takeaway: '',
+    next: '',
+  });
+  const backup = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup;
+  await store.importBackup(backup);
+  expect(stageProgress(plan.id, store.sessions, Date.now())).toMatchObject({
+    count: 0,
+    next: { kind: 'repair', from: 3 },
+    goal: plan.check,
+  });
 });

@@ -1,0 +1,91 @@
+.stage-room {
+  max-width: 930px;
+  margin: auto;
+}
+.stage-room > a {
+  margin-bottom: 22px;
+}
+.stage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  scroll-margin-top: 22px;
+}
+.stage-player .stage-heading h1 {
+  font: 400 clamp(26px, 3.6vw, 36px)/1.12 var(--serif);
+  letter-spacing: -0.035em;
+  margin-top: 5px;
+}
+.stage-player .stage-heading small {
+  color: var(--gold);
+}
+.stage-heading details {
+  font-size: 14px;
+  max-width: 100%;
+}
+.stage-heading details[open] {
+  flex-basis: 100%;
+}
+.stage-heading summary {
+  cursor: pointer;
+  padding-block: 8px;
+  color: var(--ink-80);
+}
+.stage-choices {
+  padding: 16px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  display: grid;
+  gap: 12px;
+  border-radius: 14px;
+}
+.stage-choices select {
+  display: block;
+  max-width: 100%;
+  font: inherit;
+  padding: 9px;
+  border-radius: 8px;
+  background: #23242b;
+  color: var(--ink);
+  margin-top: 8px;
+}
+.stage-choices a {
+  justify-self: start;
+}
+.stage-player .tune-tools {
+  flex-wrap: wrap;
+}
+.stage-player .tune-tools .segmented button {
+  white-space: normal;
+}
+.stage-player .read-tip {
+  color: var(--ink-80);
+}
+@media (max-width: 560px) {
+  .reading.stage-player {
+    gap: 10px;
+  }
+  .stage-heading {
+    gap: 3px;
+  }
+  .stage-heading summary {
+    font-size: 13px;
+  }
+}
+.stage-hands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stage-hands button {
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.stage-hands button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}

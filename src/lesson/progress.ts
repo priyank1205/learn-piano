@@ -3,7 +3,14 @@ import type { Part } from '../reading/music.ts';
 import type { SavedPiece, SessionRow } from '../store/types.ts';
 import { dayStart, daysBetween } from '../store/weeks.ts';
 import { taught } from './pieces/index.ts';
-import { pass, type LessonPiece, type Section, type TaughtPiece } from './plan.ts';
+import {
+  pass,
+  passed as reachedMark,
+  speedOf,
+  type LessonPiece,
+  type Section,
+  type TaughtPiece,
+} from './plan.ts';
 
 export type Step = 'spots' | Part | 'beat';
 export const steps: Step[] = ['spots', 'treble', 'bass', 'both', 'beat'];
@@ -17,6 +24,7 @@ export const stepNames: Record<Step, string> = {
 /** The whole piece, once its sections are learned. */
 export const WHOLE = 'whole';
 export interface PieceEvidence {
+  diploma?: true;
   id: string;
   /** A section’s id, or 'whole'. */
   section: string;
@@ -35,9 +43,33 @@ export const stepsFor = (section?: Section): Step[] =>
 export const drillKeys = (section?: Section) =>
   section?.spots.flatMap((s) => s.drills.map((_, i) => s.id + '/' + i)) ?? [];
 
-function standing(section: Section | undefined, id: string, all: StudyAttempt[]) {
+function standing(
+  section: Section | undefined,
+  id: string,
+  all: StudyAttempt[],
+  threshold: number
+) {
   const attempts = all.filter((a) => a.piece!.section === id);
-  const clean = attempts.filter((a) => a.result === 'pass').length;
+  // Replaying the same saved event still represents one performance.
+  const seen = new Set<number>();
+  const clears = attempts.filter((a) => {
+    const p = a.piece!;
+    if (
+      a.result !== 'pass' ||
+      a.mode !== 'timed' ||
+      p.step !== 'beat' ||
+      p.bar !== undefined ||
+      p.drill ||
+      !p.good ||
+      !reachedMark(p, 2) ||
+      (a.bpm ?? 0) < threshold ||
+      seen.has(a.ts)
+    )
+      return false;
+    seen.add(a.ts);
+    return true;
+  });
+  const clean = clears.length;
   const good = attempts.map((a) => a.piece!).filter((p) => p.good && p.bar === undefined);
   const drills = new Set(good.flatMap((p) => p.drill ?? []));
   const passed = clean >= pass.takes;
@@ -46,7 +78,10 @@ function standing(section: Section | undefined, id: string, all: StudyAttempt[])
   done.delete('beat');
   if (section && drillKeys(section).every((k) => drills.has(k))) done.add('spots');
   // Reaching a later step shows the earlier ones are ready.
-  const reached = clean ? order.length - 1 : order.findLastIndex((s) => done.has(s)) + 1;
+  const reached =
+    clean || good.some((p) => p.step === 'beat')
+      ? order.length - 1
+      : order.findLastIndex((s) => done.has(s)) + 1;
   for (const s of order.slice(0, reached)) done.add(s);
   if (passed) done.add('beat');
   return {
@@ -54,6 +89,7 @@ function standing(section: Section | undefined, id: string, all: StudyAttempt[])
     section,
     attempts,
     clean,
+    clears,
     passed,
     drills,
     done,
@@ -62,21 +98,39 @@ function standing(section: Section | undefined, id: string, all: StudyAttempt[])
 }
 export type SectionProgress = ReturnType<typeof standing>;
 
+/** Carry a successful slower take into the next sitting, just like “Try faster”. */
+export function resumeSpeed(tempo: number, progress: SectionProgress) {
+  if (progress.clean) return 2;
+  const last = progress.attempts.findLast(
+    (a) =>
+      a.piece?.step === 'beat' &&
+      a.mode === 'timed' &&
+      a.piece.bar === undefined &&
+      a.piece.good &&
+      a.bpm
+  );
+  if (!last?.bpm) return 0;
+  return last.bpm >= speedOf(tempo, 1) ? 2 : 1;
+}
+
 export function pieceProgress<P extends LessonPiece>(
   piece: P,
   all: readonly StudyAttempt[],
   now: number
 ) {
-  const attempts = all.filter((a) => a.piece?.id === piece.id && a.ts <= now);
-  const sections = piece.sections.map((s) => standing(s, s.id, attempts));
-  const whole = standing(undefined, WHOLE, attempts);
+  const attempts = all.filter(
+    (a) => a.piece?.id === piece.id && a.piece.diploma === piece.diploma && a.ts <= now
+  );
+  const threshold = speedOf(piece.tempo, 2);
+  const sections = piece.sections.map((s) => standing(s, s.id, attempts, threshold));
+  const whole = standing(undefined, WHOLE, attempts, threshold);
   // Music that comes back needs no lesson of its own.
   const own = sections.filter((s) => !s.section!.same);
   const ready = own.filter((s) => s.passed).length;
   // Whoever can play all of it has nothing left to prove in the parts.
   const passed = whole.passed;
   const next = passed ? whole : (own.find((s) => !s.passed) ?? whole);
-  const clears = whole.attempts.filter((a) => a.result === 'pass');
+  const { clears } = whole;
   const days = [...new Set(clears.slice(pass.takes - 1).map((a) => dayStart(a.ts)))];
   const last = clears.at(-1);
   const wait = [3, 10, 30, 60][Math.min(days.length, 4) - 1];
@@ -137,12 +191,14 @@ export function nextStep(p: PieceProgress) {
 }
 
 export const levelText = (p: LessonPiece | TaughtPiece) =>
-  !('level' in p)
-    ? 'Lesson made by the app'
-    : [
-        'Level ' + p.level,
-        p.role === 'study' ? 'Study' : p.era,
-        p.pedal && 'Needs a pedal',
-      ]
-        .filter(Boolean)
-        .join(' · ');
+  p.diploma
+    ? 'Diploma practice'
+    : !('level' in p)
+      ? 'Lesson made by the app'
+      : [
+          'Level ' + p.level,
+          p.role === 'study' ? 'Study' : p.era,
+          p.pedal && 'Needs a pedal',
+        ]
+          .filter(Boolean)
+          .join(' · ');

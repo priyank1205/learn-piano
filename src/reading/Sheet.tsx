@@ -904,10 +904,12 @@ function Sheet({
   const dense =
     roomy > 1 ||
     score.marks.some((m) => (score.page.unit === 2 ? m.length < 1 : m.length === 1));
-  const perLine = Math.max(
+  const capacity = Math.max(
     1,
     Math.min(score.bars, 4, Math.floor((space - 66) / ((dense ? 287 : 210) * roomy)))
   );
+  // Keep a four-bar page balanced when only three bars fit on a line.
+  const perLine = whole && score.bars === 4 && capacity === 3 ? 2 : capacity;
   const total = Math.ceil(score.bars / perLine);
   const shown = whole ? total : Math.min(total, 2);
   const first = Math.min(

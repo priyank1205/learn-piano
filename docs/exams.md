@@ -2,6 +2,12 @@
 
 Lessons check material you have practised. An exam checks whether the skill travels. Open `#/exam` from the roadmap, Home or your plan. It opens on the last stage you finished. If you joined the path at a later stage, it starts with that one and never sends you back to a stage you skipped.
 
+## Preparing for a paper
+
+Open **Practise before the paper** on the exam overview or the paper’s opening screen. For technique, choose the hand and pattern, then use **Guide me** to hear and practise short groups. The first stage starts with the left little finger on C below middle C. In stage three you can work on G and D major as well as C. Sight-reading and ear links open the specific levels that feed the paper. For unseen music, rehearse scanning and counting in with a familiar stage piece.
+
+Preparation is optional. The exam draw happens only when you start a paper. The first stage uses the treble staff for sight-reading and unfamiliar pieces. The bass staff enters in stage two.
+
 ## Four papers
 
 | Paper | What you get | To pass |

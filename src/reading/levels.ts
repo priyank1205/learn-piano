@@ -1,4 +1,4 @@
-import { nextFrom } from '../curriculum/entry.ts';
+import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
 import type { SessionRow } from '../store/types.ts';
 import { daysBetween } from '../store/weeks.ts';
 
@@ -222,7 +222,7 @@ export type ReadingEvidence = {
 };
 
 export const goal = 3;
-export function readingPlan(rows: readonly SessionRow[], now: number, from = 0) {
+export function readingPlan(rows: readonly SessionRow[], now: number, from: Entry = 0) {
   const records = rows
     .flatMap((r) => r.studies ?? [])
     .filter((a) => a.reading && a.ts <= now)
@@ -247,11 +247,11 @@ export function readingPlan(rows: readonly SessionRow[], now: number, from = 0) 
   const pending = progress.filter((p) => !p.done);
   const next =
     pending
-      .filter((p) => p.attempts.length)
+      .filter((p) => p.attempts.length && relevant(from, p.attempts.at(-1)?.ts))
       .sort((a, b) => b.attempts.at(-1)!.ts - a.attempts.at(-1)!.ts)[0] ??
     nextFrom(progress, from, (p) => !p.done);
   const due = progress
-    .filter((p) => p.overdue >= 0)
+    .filter((p) => p.overdue >= 0 && relevant(from, p.last?.ts))
     .sort((a, b) => b.overdue - a.overdue)[0];
   return { progress, next: next ?? progress.at(-1)!, finished: !next, due };
 }

@@ -236,6 +236,7 @@ function Plan({
       <div className="observation">
         {!ready ? 'Guided practice uses a MIDI keyboard. ' : ''}Find this plan in{' '}
         <a href="#/journey">Journey</a>, <a href="#/path">view your learning path</a>,{' '}
+        <a href="#/roadmap?skills">check your individual skills</a>,{' '}
         <a href="#/path?choose">start further along</a> or{' '}
         <a href="#/practice-plan">practise individual drills</a>.
       </div>

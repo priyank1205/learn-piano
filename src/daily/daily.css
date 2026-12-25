@@ -824,3 +824,14 @@
     display: none;
   }
 }
+
+.coach-transfer {
+  max-width: 800px;
+  text-wrap: pretty;
+  margin: 8px auto 18px;
+  color: var(--ink-70);
+  font-size: 15px;
+}
+.coach-transfer strong {
+  color: var(--gold);
+}

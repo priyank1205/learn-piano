@@ -1,8 +1,6 @@
-import { entryFor } from '../curriculum/entry.ts';
+import { skillNeed, skillPlans } from './skills.ts';
 import { journey, isPathAttempt, type StudyAttempt } from '../curriculum/progress.ts';
 import { studyKey } from '../curriculum/syllabus.ts';
-import { techniquePlan } from '../technique/plan.ts';
-import { musicalityPlan } from '../musicality/plan.ts';
 import { decks, skills } from '../first/profile.ts';
 import { daysBetween, counts } from '../store/weeks.ts';
 import type { RepRow, SessionRow, Settings } from '../store/types.ts';
@@ -136,16 +134,16 @@ export function warmUps(
   settings: Settings,
   past: readonly SessionRow[],
   now: number,
-  plan: DailyPlan
+  plan: DailyPlan,
+  plans = skillPlans(settings, past, now)
 ) {
   const path = journey(settings, past, now);
-  const technique = techniquePlan(
-    past,
-    now,
-    settings.technique,
-    entryFor(settings, 'technique')
-  );
-  const musicality = musicalityPlan(settings, past, now);
+  const { technique, musicality } = plans;
+  const needs = skillNeed(plans, settings, path.active.number, now);
+  const boost = (key: 'technique' | 'musicality') => {
+    const need = needs.ranked.find((p) => p.key === key)!;
+    return gap(key) > 0 ? need.gap + (need.paper ? 30 : 0) : 0;
+  };
   const recent = past.filter((row) => row.daily && counts(row));
   const turns = recent.flatMap((r) =>
     r.daily?.coach?.technique || r.studies?.some((a) => a.technique)
@@ -243,13 +241,15 @@ export function warmUps(
               !!wanted ||
               !!technique.latest ||
               !!settings.technique?.daily ||
-              !!technique.pinned),
+              !!technique.pinned ||
+              !!settings.path?.placements?.technique),
           settings.technique?.daily === true,
           t.retry,
           t.overdue >= 0,
           !!technique.latest || !!technique.pinned
         ) +
-        (wanted && (!turns.length || gap('technique') > 0) ? 20 : 0) -
+        (wanted && (!turns.length || gap('technique') > 0) ? 20 : 0) +
+        boost('technique') -
         (since(technique.latest?.ts) === 0 ? 22 : 0),
       reason: technique.pinned
         ? 'Return to your chosen movement at ' + t.speed + ' bpm.'
@@ -265,12 +265,18 @@ export function warmUps(
         score(
           'musicality',
           settings.musicality?.daily !== false &&
-            (next || !!musicality.latest || !!repair || !!settings.musicality?.daily),
+            (next ||
+              !!musicality.latest ||
+              !!repair ||
+              !!settings.musicality?.daily ||
+              !!settings.path?.placements?.musicality),
           settings.musicality?.daily === true,
           !!repair || m.retry,
           m.due >= 0,
           !!musicality.latest
-        ) - (since(musicality.latest?.ts) === 0 ? 22 : 0),
+        ) +
+        boost('musicality') -
+        (since(musicality.latest?.ts) === 0 ? 22 : 0),
       reason: repair
         ? 'You marked this sound for more practice at the piano.'
         : m.retry
@@ -299,6 +305,7 @@ export function warmUps(
   }
   return {
     why,
+    needs,
     stage: path.active.number + 1,
     path: path.active,
     rest: technique.pause,

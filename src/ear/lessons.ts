@@ -1,4 +1,4 @@
-import { nextFrom } from '../curriculum/entry.ts';
+import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
 import type { SessionRow } from '../store/types.ts';
 import { daysBetween } from '../store/weeks.ts';
 
@@ -237,7 +237,7 @@ export interface EarEvidence {
   focus?: 'pitch' | 'chord' | 'rhythm';
 }
 
-export function earPlan(rows: readonly SessionRow[], now: number, from = 0) {
+export function earPlan(rows: readonly SessionRow[], now: number, from: Entry = 0) {
   const history = rows
     .flatMap((r) => r.studies ?? [])
     .filter((a) => a.ear && a.ts <= now)
@@ -261,10 +261,14 @@ export function earPlan(rows: readonly SessionRow[], now: number, from = 0) {
   });
   const open = progress.filter((p) => !p.done);
   const next =
-    open.filter((p) => p.last).sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
+    open
+      .filter((p) => p.last && relevant(from, p.last.ts))
+      .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
     nextFrom(progress, from, (p) => !p.done) ??
     progress.at(-1)!;
-  const review = progress.filter((p) => p.due >= 0).sort((a, b) => b.due - a.due)[0];
+  const review = progress
+    .filter((p) => p.due >= 0 && relevant(from, p.check?.ts))
+    .sort((a, b) => b.due - a.due)[0];
   return { progress, next, review, finished: !open.length };
 }
 export type EarPlan = ReturnType<typeof earPlan>;

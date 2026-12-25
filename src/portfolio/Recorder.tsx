@@ -1,3 +1,4 @@
+import { workUrl, type Work } from '../recital/programmes.ts';
 import {
   useState,
   useMemo,
@@ -53,12 +54,14 @@ export type Recording = {
 };
 export default function Recorder({
   project,
+  concert,
   initial,
   first,
   back,
   done,
 }: {
   project?: TechniqueProject | ReturnType<typeof projectFor>;
+  concert?: Work;
   initial: Setup;
   first: boolean;
   back?: () => void;
@@ -107,13 +110,20 @@ export default function Recorder({
   return (
     <>
       <div className="pf-row pf-between">
-        <a href={project?.back ?? '#/journey'} className="text-link">
+        <a
+          href={concert ? workUrl(concert) : (project?.back ?? '#/journey')}
+          className="text-link"
+        >
           <Icon name="previous" size={15} />
-          {project
-            ? project.back.startsWith('#/musicality')
-              ? 'Musicality'
-              : 'Technique'
-            : 'Journey'}
+          {concert
+            ? 'My performance'
+            : project
+              ? project.back.startsWith('#/diploma')
+                ? 'Diploma studio'
+                : project.back.startsWith('#/musicality')
+                  ? 'Musicality'
+                  : 'Technique'
+              : 'Journey'}
         </a>
         {back && <button onClick={back}>Back to takes</button>}
       </div>
@@ -198,7 +208,21 @@ export default function Recorder({
         </a>
       )}
       <section className="pf-panel pf-config">
-        <Passage selection={s} choose={choose} />
+        {concert ? (
+          <p>
+            {selectionName(s)} ·{' '}
+            {timed
+              ? 'Play every bar to link your take to this programme.'
+              : 'Listening only. Use timed MIDI or choose a live review.'}{' '}
+            {!timed && (
+              <a className="text-link" href={workUrl(concert) + '&live'}>
+                Live review
+              </a>
+            )}
+          </p>
+        ) : (
+          <Passage selection={s} choose={choose} />
+        )}
         {empty && (
           <p role="status">
             This hand is resting. Try the other hand or add another bar.

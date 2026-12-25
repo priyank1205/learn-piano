@@ -47,6 +47,8 @@ export interface Section {
 }
 /** What every lesson has, whoever wrote it. */
 export interface LessonPiece {
+  /** A separate course over an existing library score. */
+  diploma?: true;
   id: PieceId;
   /** Beats a minute at full speed. */
   tempo: number;
@@ -134,7 +136,11 @@ export const speeds = [
 ] as const;
 export const speedOf = (tempo: number, i: number) =>
   Math.round((tempo * speeds[i]!.share) / 2) * 2;
-export const passed = (take: { accuracy: number; pulse?: number }, speed: number) =>
+export const passed = (
+  take: { accuracy: number; pulse?: number; skippedBar?: boolean },
+  speed: number
+) =>
+  !take.skippedBar &&
   take.accuracy >= pass.accuracy &&
   (take.pulse ?? 0) >= pass.pulse &&
   speeds[speed]!.share >= pass.tempo;

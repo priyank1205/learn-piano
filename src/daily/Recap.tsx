@@ -1,3 +1,9 @@
+import LivePrompt from '../live/Prompt.tsx';
+import EnsemblePrompt from '../ensemble/Prompt.tsx';
+import ExpressivePrompt from '../expression/Prompt.tsx';
+import { findWork, workUrl } from '../recital/programmes.ts';
+import { workPlan } from '../recital/plan.ts';
+import { describe, stagePieceUrl, stageProgress } from '../curriculum/stagePiece.ts';
 import { journey } from '../curriculum/progress.ts';
 import { pieceUrl } from '../lesson/pieces/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -14,9 +20,19 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
   const { first, latest, preview, focus } = flow;
   const s = useProgressStore();
   const now = usePracticeTime();
-  const path = journey(s.settings, s.sessions, now).active;
+  const at = Math.max(now, s.sessions.at(-1)?.studies?.at(-1)?.ts ?? 0);
+  const path = journey(s.settings, s.sessions, at).active;
   const pair = first && latest;
   const { lesson, tune, outcome, variation, read, insight, applied } = flow.work;
+  const work = !preview && !tune?.diploma && findWork(tune?.id);
+  const concert =
+    work &&
+    (work.id === 'first-snow' || workPlan(work, s.settings, s.sessions, at).learned);
+  const stage =
+    tune?.stagePiece && !preview
+      ? stageProgress(tune.stagePiece, s.sessions, at)
+      : undefined;
+  const perform = concert && (stage ? stage.passed : true);
   return (
     <section className="daily-recap">
       <div className="date-line">
@@ -55,15 +71,31 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
       {tune && outcome && (
         <a
           className="coach-evidence text-link"
-          href={tune.section ? pieceUrl(tune.id) : '#/tunes?tune=' + tune.id}
+          href={
+            perform && work
+              ? workUrl(work)
+              : tune.stagePiece
+                ? stagePieceUrl(tune.stagePiece)
+                : tune.section
+                  ? pieceUrl(tune.id, undefined, tune.diploma)
+                  : '#/tunes?tune=' + tune.id
+          }
         >
           <Icon name="song" />
           {tune.title} ·{' '}
-          {outcome === 'pass'
-            ? tune.section
-              ? 'A clean take'
-              : 'Tune passed'
-            : outcomeText[outcome]}
+          {perform
+            ? 'Prepare my performance'
+            : stage
+              ? stage.passed
+                ? 'Piece passed'
+                : stage.count
+                  ? 'One clean take'
+                  : outcomeText[outcome]
+              : outcome === 'pass'
+                ? tune.section
+                  ? 'A clean take'
+                  : 'Tune passed'
+                : outcomeText[outcome]}
           <Icon name="arrow" size={15} />
         </a>
       )}
@@ -109,7 +141,12 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
       <div className="daily-next">
         <Icon name="sparkle" />
         <span>
-          <strong>Next time</strong> {flow.nextTip}
+          <strong>Next time</strong>{' '}
+          {stage
+            ? stage.passed
+              ? 'Continue with ' + path.title + '.'
+              : stage.plan.title + ' · ' + describe(stage.next)
+            : flow.nextTip}
           {!applied &&
             !flow.work.tune &&
             flow.coach?.place &&
@@ -121,6 +158,11 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
             )}
         </span>
       </div>
+      <>
+        <LivePrompt />
+        <ExpressivePrompt />
+        <EnsemblePrompt />
+      </>
       <div className="daily-actions">
         {flow.after > 0 && (
           <a className="primary action" href={'#/piece?minutes=' + flow.after}>

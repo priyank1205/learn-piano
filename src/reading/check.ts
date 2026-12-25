@@ -16,6 +16,8 @@ export interface Feedback {
   trouble?: number;
   cue: string;
   clear: boolean;
+  /** A whole written bar of attacks was missing despite a high average. */
+  skippedBar?: boolean;
   /** Set when every note was off by about the same amount. */
   lean?: number;
 }
@@ -174,6 +176,26 @@ export function timedFeedback(
   const accuracy = hits.length / perEvent.length;
   const pulse = hits.filter((e) => e.status === 'on-time').length / perEvent.length;
   const errors = perEvent.filter((e) => e.status !== 'on-time');
+  if (accuracy >= 0.9 && pulse >= 0.85 && errors.some((e) => e.status === 'missing')) {
+    const heard = new Set(
+      perEvent
+        .filter((e) => e.index >= 0 && e.onsetTs !== null)
+        .map((e) => barOf(score, e.index))
+    );
+    const skipped = errors.find(
+      (e) => e.status === 'missing' && !heard.has(barOf(score, e.index))
+    );
+    if (skipped)
+      return {
+        accuracy,
+        pulse,
+        clear: false,
+        focus: 'notes',
+        skippedBar: true,
+        trouble: skipped.index,
+        cue: 'A whole bar went by. Practise its first change, then keep the beat through it.',
+      };
+  }
   const slip =
     errors.find(
       (e) => accuracy < 0.9 && ['wrong', 'missing', 'extra'].includes(e.status)

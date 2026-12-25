@@ -22,7 +22,7 @@ export default function Long({ minutes }: { minutes: number }) {
   const [blocks] = useState(() => {
     const at = Math.max(UPPER, stageOf(s.settings, s.sessions, now));
     const { stage } = syllabusStages.find((x) => x.number === at)!;
-    return longPlan(s.sessions, now, stage.id, minutes, s.pieces);
+    return longPlan(s.sessions, now, stage.id, minutes, s.pieces, s.settings);
   });
   const [at, go] = useState(0);
   const [since, start] = useState(now);
@@ -51,7 +51,7 @@ export default function Long({ minutes }: { minutes: number }) {
           <ul className="piece-list">
             {blocks.map(({ pick }) => (
               <li key={pick.id}>
-                <a href={pieceUrl(pick.id)}>
+                <a href={pieceUrl(pick.id, undefined, pick.diploma)}>
                   <i data-hard={0} />
                   <span>
                     <strong>{pick.title}</strong>

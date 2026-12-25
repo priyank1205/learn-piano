@@ -71,6 +71,7 @@ function verdict(
   if (pass && preview)
     return ['That would pass', 'Play it on your keyboard to save it. ' + f.cue];
   if (pass) return [bpm >= tune.bpm ? 'Passed at full speed' : 'Tune passed', f.cue];
+  if (f.skippedBar) return ['One bar to revisit', f.cue];
   if (f.accuracy >= 0.9 && (f.pulse ?? 0) >= 0.85)
     return ['Steady', 'Clean at ' + bpm + ' bpm. Try it a little faster.'];
   return [
@@ -126,7 +127,7 @@ export function Turn(props: TurnProps) {
                   bpm + ' bpm' + (bpm < tune.bpm ? ' · Full speed is ' + tune.bpm : ''),
                 ]
               : turn.wrong !== undefined
-                ? ['Not that one', correction(turn.wrong, step.keys, score.study)]
+                ? ['Try this key', correction(turn.wrong, step.keys, score.study)]
                 : [
                     lit
                       ? 'Play ' + names(step.keys, score.study)
@@ -152,7 +153,13 @@ export function Turn(props: TurnProps) {
           preview={preview}
           help={turn.wrong !== undefined}
           auto={!turn.started}
-          cue="See and hear it one note at a time."
+          cue={
+            turn.wrong !== undefined
+              ? 'Hear this change, then play it slowly.'
+              : tune.id === 'up-the-stairs' && !turn.started
+                ? 'Rest both feet. Put your right thumb on middle C, just left of two black keys.'
+                : tune.tip
+          }
           before={turn.suspend}
           after={turn.resume}
           build={() =>
@@ -296,7 +303,7 @@ export default function Player({
   const [step, go] = useState<Step>(progress.next);
   // Steps finished on screen count for this visit, though nothing is saved.
   const [learned, learn] = useState<readonly Step[]>([]);
-  const [pace, setPace] = useState(progress.passed ? 1 : 0);
+  const [pace, setPace] = useState(progress.pace);
   const [bar, focus] = useState<number>();
   const [band, setBand] = useState(true);
   const [turns, again] = useState(0);
@@ -333,7 +340,15 @@ export default function Player({
   function done(turn: Played): Result {
     const { accuracy, pulse, trouble } = turn.feedback;
     const pass =
-      !turn.silent && passes(tune, { part, bar, accuracy, pulse, bpm: timed ? bpm : 0 });
+      !turn.silent &&
+      passes(tune, {
+        part,
+        bar,
+        accuracy,
+        pulse,
+        skippedBar: turn.feedback.skippedBar,
+        bpm: timed ? bpm : 0,
+      });
     const enough = timed ? pass : accuracy >= KNOWN;
     if (enough && bar === undefined) learn([...learned, step]);
     if (preview) daily?.record(enough ? 'practice' : 'retry');
@@ -347,7 +362,7 @@ export default function Player({
         // Slow and single-hand work is practice. Only a full take can miss.
         result: pass
           ? 'pass'
-          : timed && (accuracy < 0.9 || (pulse ?? 0) < 0.85)
+          : timed && (turn.feedback.skippedBar || accuracy < 0.9 || (pulse ?? 0) < 0.85)
             ? 'retry'
             : 'practice',
         trouble,
@@ -399,7 +414,7 @@ export default function Player({
         </>
       );
     }
-    const clean = f.accuracy >= 0.9 && (f.pulse ?? 0) >= 0.85;
+    const clean = !f.skippedBar && f.accuracy >= 0.9 && (f.pulse ?? 0) >= 0.85;
     const quicker = clean && pace < paces.length - 1 && (
       <button
         className={pass ? '' : 'primary'}

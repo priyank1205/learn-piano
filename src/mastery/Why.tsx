@@ -55,6 +55,9 @@ export default function Why({ plan }: { plan: CoachPlan }) {
               </li>
             ))}
         </ul>
+        <a className="text-link" href="#/roadmap?skills">
+          Check your six skills <Icon name="arrow" size={16} />
+        </a>
         <a className="text-link" href={barUrl(plan.place)}>
           Open {a.work} <Icon name="arrow" size={16} />
         </a>

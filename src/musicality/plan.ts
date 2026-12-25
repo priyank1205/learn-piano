@@ -1,4 +1,4 @@
-import { entryFor, nextFrom } from '../curriculum/entry.ts';
+import { entryFor, nextFrom, relevant } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { Settings, SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -25,6 +25,7 @@ export type PianoNote = {
   clear: boolean;
 };
 export type MusicalityState = {
+  expression?: import('../expression/plan.ts').State;
   artistry?: import('./artistry.ts').ArtState;
   mixes?: Record<string, import('./piece.ts').Mix>;
   sketches?: Version[];
@@ -52,6 +53,7 @@ export function musicalityPlan(
   rows: readonly SessionRow[],
   now: number
 ) {
+  const from = entryFor(settings, 'musicality');
   const all = versions(settings, rows, now);
   const progress = lessons.map((lesson) => {
     const history = all.filter((v) => v.id === lesson.id);
@@ -82,7 +84,7 @@ export function musicalityPlan(
   const piano = progress.filter((p) => p.reviews.length).length;
   const pianoNext =
     progress
-      .filter((p) => p.reviews[0]?.clear === false)
+      .filter((p) => p.reviews[0]?.clear === false && relevant(from, p.reviews[0]?.ts))
       .sort((a, b) => b.reviews[0]!.ts - a.reviews[0]!.ts)[0] ??
     progress.find((p) => p.pianoDays === 1 && daysBetween(p.reviews[0]!.ts, now) > 0) ??
     progress.find((p) => p.done && !p.reviews.length) ??
@@ -101,14 +103,16 @@ export function musicalityPlan(
       latest.days > 1 &&
       independent(latest.lesson, latest.last!) &&
       progress.some((p) => !p.last));
-  const review = progress.filter((p) => p.due >= 0).sort((a, b) => b.due - a.due)[0];
+  const review = progress
+    .filter((p) => p.due >= 0 && relevant(from, p.last?.ts))
+    .sort((a, b) => b.due - a.due)[0];
   const retry = progress
-    .filter((p) => p.retry)
+    .filter((p) => p.retry && relevant(from, p.last?.ts))
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
   const next =
     retry ??
     (!reviewed ? review : undefined) ??
-    nextFrom(progress, entryFor(settings, 'musicality'), (p) => !p.last) ??
+    nextFrom(progress, from, (p) => (typeof from === 'number' ? !p.last : !p.done)) ??
     progress.filter((p) => !p.done).sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
     review ??
     progress.toSorted((a, b) => a.last!.ts - b.last!.ts)[0]!;

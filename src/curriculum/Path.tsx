@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { lazy, Suspense, useState, useRef } from 'react';
 import { TuneRow } from '../book/Book.tsx';
 import Icon from '../Icon.tsx';
 import { store, useProgressStore } from '../store/index.ts';
@@ -25,8 +25,16 @@ import {
   type StageProgress,
   type Reflection,
 } from './progress.ts';
+import { bridge } from '../teaching/pathCoach.ts';
 import Studio from './Studio.tsx';
 import './path.css';
+import { describe, isStageSong } from './stagePiece.ts';
+import { SkillsLink } from '../mastery/SkillMap.tsx';
+import { examPlan } from '../exam/plan.ts';
+import ProgrammeLink from '../recital/Link.tsx';
+import { findWork, workUrl, programmes } from '../recital/programmes.ts';
+const Programme = lazy(() => import('../recital/Programme.tsx'));
+const StagePlayer = lazy(() => import('./StagePlayer.tsx'));
 
 function Project({
   project,
@@ -203,6 +211,9 @@ function Choose({ map }: { map: Journey }) {
   return (
     <div className="curriculum path-choose">
       <h1>Where are you now?</h1>
+      <a className="text-link" href="#/roadmap?skills">
+        Check each skill separately <Icon name="arrow" size={16} />
+      </a>
       <p>
         Pick the last line that’s true for you. You can change it any time, and earlier
         stages stay open.
@@ -252,6 +263,8 @@ function Overview({
   const intro = settings.firstSession?.profile;
   const manual = map.picked >= 0;
   const reminder = map.due;
+  const now = usePracticeTime();
+  const exam = examPlan(store.sessions, now).stages[number]!;
   const previous = next && map.latest.get(studyKey(next.lesson, next.index));
   async function pick(start?: string) {
     fail(false);
@@ -267,19 +280,21 @@ function Overview({
   }
   const go = done
     ? map.finished
-      ? '#/daily'
+      ? '#/diploma'
       : stageUrl(map.active.stage)
     : selected.url;
   const title = done
     ? map.finished
-      ? 'Return to practice'
+      ? 'Continue to Diploma'
       : 'Continue your path'
     : selected.title;
   const cta = done
     ? title
     : next || tune
       ? ((tune ? tune.attempts.length : previous) ? 'Resume' : 'Start') + ' · ' + title
-      : title;
+      : selected.check
+        ? (selected.check.started ? 'Resume · ' : 'Start · ') + title
+        : title;
   const isProject = review !== undefined && selected.projects[review];
   const upper = stage.pieces.some(isTaught);
   const hours = upper
@@ -289,28 +304,48 @@ function Overview({
     <div className="curriculum">
       <div className="section-head">
         <h1>Learning path</h1>
-        <a className="text-link" href="#/reading">
-          <Icon name="song" size={17} /> Sight-reading
-        </a>
-        <a className="text-link" href="#/ear">
-          <Icon name="ear" size={17} /> Ear training
-        </a>
-        <a className="text-link" href="#/theory">
-          <Icon name="piano" size={17} /> Music theory
-        </a>
-        <a className="text-link" href="#/technique">
-          <Icon name="piano" size={16} /> Technique
-        </a>
-        <a className="text-link" href="#/musicality">
-          <Icon name="waveform" size={16} /> Musicality
-        </a>
-        <a className="text-link" href="#/improv">
-          <Icon name="sparkle" size={17} /> Improvisation
-        </a>
-        <a className="text-link" href="#/roadmap">
-          Roadmap
-        </a>
-        <details className="path-about">
+        <details name="path-help" className="path-about path-explore">
+          <summary>Explore</summary>
+          <div>
+            <a className="text-link" href="#/reading">
+              <Icon name="song" size={17} /> Sight-reading
+            </a>
+            <a className="text-link" href="#/ear">
+              <Icon name="ear" size={17} /> Ear training
+            </a>
+            <a className="text-link" href="#/theory">
+              <Icon name="piano" size={17} /> Music theory
+            </a>
+            <a className="text-link" href="#/technique">
+              <Icon name="piano" size={16} /> Technique
+            </a>
+            <a className="text-link" href="#/musicality">
+              <Icon name="waveform" size={16} /> Musicality
+            </a>
+            <a className="text-link" href="#/improv">
+              <Icon name="sparkle" size={17} /> Improvisation
+            </a>
+            <a className="text-link" href="#/diploma">
+              Diploma
+            </a>
+            <a className="text-link" href="#/musicality?expression">
+              Expressive mastery
+            </a>
+            <a className="text-link" href="#/ensemble">
+              Ensemble playing
+            </a>
+            <a className="text-link" href="#/live">
+              Live performance
+            </a>
+            <a className="text-link" href="#/concert">
+              Concert readiness
+            </a>
+            <a className="text-link" href="#/roadmap">
+              Roadmap
+            </a>
+          </div>
+        </details>
+        <details name="path-help" className="path-about">
           <summary>How it works</summary>
           <div>
             <strong>
@@ -321,9 +356,9 @@ function Overview({
                   : 'Start at the beginning or pick a stage.'}
             </strong>
             <p>
-              Play a study with guides, then pass its check on MIDI. Each lesson leads
-              into a tune or two, and later stages are built on set pieces. Pass them to
-              move on. Your next study and reviews appear in daily warm-ups.
+              Tap Practise for one step at a time. Learn with guides, then check your
+              playing on MIDI without key lights. The coach brings the stage piece into
+              practice when you’re ready and remembers where you stopped.
             </p>
             <p>
               Browse any stage. Changing your starting point keeps every saved take. Your
@@ -332,8 +367,8 @@ function Overview({
             </p>
             <p>
               MIDI checks pitches, timing and selected releases. Ask a teacher to review
-              movement, expression and pedalling on an appropriate piano. The path ends at
-              Level 10. Diplomas and concert playing come after it, with a teacher.
+              movement, expression and pedalling on an appropriate piano. After Level 10,
+              the Diploma studio pairs concert works with live reviews.
             </p>
             {manual ? (
               <button disabled={busy} onClick={() => void pick()}>
@@ -372,7 +407,13 @@ function Overview({
           {stageNumber(number)} · {stage.level}
         </div>
         <h2>{stage.title}</h2>
-        <p>{stage.goal}</p>
+        <p>
+          {selected.check
+            ? describe(selected.check.next)
+            : !cleared
+              ? bridge[stage.id]
+              : stage.goal}
+        </p>
         <div className="path-controls">
           {isProject ? (
             <a href={stageUrl(stage)} className="action primary">
@@ -399,9 +440,30 @@ function Overview({
           <div>
             <i style={{ width: (100 * cleared) / total + '%' }} />
           </div>
-          {done ? 'Stage complete' : cleared + ' of ' + total + ' steps'}
+          {done ? 'Lessons complete' : cleared + ' of ' + total + ' steps'}
         </div>
       </section>
+      <ProgrammeLink index={number} now={now} />
+      <SkillsLink stage={selected} exam={exam} now={now} />
+      {done && (
+        <a className="path-proof" href={'#/exam?stage=' + stage.id}>
+          <span>
+            <strong>
+              {exam.level === 'confirmed'
+                ? 'Skills confirmed on fresh music'
+                : exam.level === 'passed'
+                  ? 'One independent check passed'
+                  : 'Check your skills on fresh music'}
+            </strong>
+            <small>
+              {exam.level === 'open'
+                ? exam.count + ' of 4 papers · Independent of your lessons'
+                : 'Sight-reading, technique, ear and a new piece'}
+            </small>
+          </span>
+          <Icon name="arrow" size={18} />
+        </a>
+      )}
       {isProject && (
         <section className="path-box" key={isProject.key}>
           <div className="date-line">Performance review</div>
@@ -410,6 +472,11 @@ function Overview({
       )}
       <div className="path-columns">
         <div className="path-body">
+          {stage.id === 'virtuoso' && (
+            <a className="text-link" href="#/diploma">
+              After Level 10 · Diploma studio <Icon name="arrow" size={16} />
+            </a>
+          )}
           {upper && (
             <section className="path-box path-tunes">
               <div className="section-head">
@@ -492,7 +559,7 @@ function Overview({
                   )}
                   <span>
                     <strong>{p.title}</strong>
-                    <small>{p.done ? 'Played through' : p.detail}</small>
+                    <small>{p.detail}</small>
                   </span>
                   <Icon name={p.done ? 'check' : 'arrow'} size={17} />
                 </a>
@@ -540,6 +607,12 @@ function Overview({
               {p === map.active && !map.finished && <small>Now</small>}
             </a>
           ))}
+          <a href="#/diploma">
+            <span>
+              <Icon name="song" size={14} />
+            </span>
+            Diploma studio
+          </a>
           <p>Explore freely. Only “Make this my start” changes your starting point.</p>
         </section>
       </div>
@@ -565,6 +638,46 @@ export default function Path({ query }: { query: URLSearchParams }) {
     );
   }
   const map = journey(s.settings, s.sessions, now);
+  if (query.has('perform')) {
+    const requested = Number(query.get('perform')) - 1;
+    return (
+      <Suspense fallback={<p role="status">Opening your programme…</p>}>
+        <Programme
+          key={query.toString()}
+          index={programmes[requested] ? requested : map.active.number}
+          query={query}
+          now={now}
+        />
+      </Suspense>
+    );
+  }
+  const song = query.get('piece');
+  if (isStageSong(song)) {
+    const stage = map.stages.find((p) => p.stage.pieces.includes(song))!;
+    const work = findWork(song)!;
+    const concert = query.has('programme');
+    return (
+      <div className="stage-room">
+        <a className="text-link" href={concert ? workUrl(work) : stageUrl(stage.stage)}>
+          <Icon name="previous" size={16} />
+          Stage {stage.number + 1} · {concert ? 'My performance' : stage.stage.title}
+        </a>
+        <Suspense fallback={<p role="status">Opening your music…</p>}>
+          <StagePlayer
+            key={song + query.toString()}
+            wholeMelody={concert}
+            id={song}
+            startCheck={query.has('check')}
+            after={
+              <a className="action primary" href={workUrl(work)}>
+                Prepare my performance <Icon name="arrow" size={15} />
+              </a>
+            }
+          />
+        </Suspense>
+      </div>
+    );
+  }
   if (query.has('choose')) return <Choose map={map} />;
   const selected =
     map.stages.find((p) => p.stage.id === query.get('stage')) ?? map.active;

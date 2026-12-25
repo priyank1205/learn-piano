@@ -12,6 +12,11 @@ import { audio, session, useAudioSession } from './audio/index.ts';
 import { practicePlan } from './first/profile.ts';
 import { counts, store, useProgressStore } from './store/index.ts';
 
+const ProgressCheck = lazy(() => import('./validation/Progress.tsx'));
+const Live = lazy(() => import('./live/Studio.tsx'));
+const Concert = lazy(() => import('./concert/Studio.tsx'));
+const Ensemble = lazy(() => import('./ensemble/Ensemble.tsx'));
+const Diploma = lazy(() => import('./diploma/Diploma.tsx'));
 const Musicality = lazy(() => import('./musicality/Musicality.tsx'));
 const Check = lazy(() => import('./keyboard/Check.tsx'));
 const Exam = lazy(() => import('./exam/Exam.tsx'));
@@ -194,6 +199,10 @@ export default function App() {
                   route === '/ear' ||
                   route === '/theory' ||
                   route === '/improv' ||
+                  route === '/live' ||
+                  route === '/concert' ||
+                  route === '/ensemble' ||
+                  route === '/diploma' ||
                   route === '/roadmap' ||
                   route === '/exam' ||
                   route === '/planner' ||
@@ -216,37 +225,45 @@ export default function App() {
     document.title =
       (first
         ? 'First session'
-        : route === '/performance'
-          ? 'Performance studio'
-          : route === '/portfolio'
-            ? 'Performance portfolio'
-            : route === '/add'
-              ? 'Add a song'
-              : route === '/musicality'
-                ? 'Musicality'
-                : route === '/technique'
-                  ? 'Technique'
-                  : route === '/improv'
-                    ? 'Improvisation'
-                    : route === '/roadmap'
-                      ? 'Your piano roadmap'
-                      : route === '/planner'
-                        ? 'Your plan'
-                        : route === '/exam'
-                          ? 'Stage exams'
-                          : route === '/reading'
-                            ? 'Sight-reading'
-                            : route === '/tunes' || route === '/piece'
-                              ? route === '/tunes'
-                                ? 'Tune book'
-                                : own
-                                  ? 'Your pieces'
-                                  : 'Set pieces'
-                              : route === '/theory'
-                                ? 'Music theory'
-                                : route === '/ear'
-                                  ? 'Ear training'
-                                  : current.label) + ' · Learn Piano';
+        : route === '/concert'
+          ? 'Concert readiness'
+          : route === '/live'
+            ? 'Live performance'
+            : route === '/ensemble'
+              ? 'Ensemble playing'
+              : route === '/diploma'
+                ? 'Diploma studio'
+                : route === '/performance'
+                  ? 'Performance studio'
+                  : route === '/portfolio'
+                    ? 'Performance portfolio'
+                    : route === '/add'
+                      ? 'Add a song'
+                      : route === '/musicality'
+                        ? 'Musicality'
+                        : route === '/technique'
+                          ? 'Technique'
+                          : route === '/improv'
+                            ? 'Improvisation'
+                            : route === '/roadmap'
+                              ? 'Your piano roadmap'
+                              : route === '/planner'
+                                ? 'Your plan'
+                                : route === '/exam'
+                                  ? 'Stage exams'
+                                  : route === '/reading'
+                                    ? 'Sight-reading'
+                                    : route === '/tunes' || route === '/piece'
+                                      ? route === '/tunes'
+                                        ? 'Tune book'
+                                        : own
+                                          ? 'Your pieces'
+                                          : 'Set pieces'
+                                      : route === '/theory'
+                                        ? 'Music theory'
+                                        : route === '/ear'
+                                          ? 'Ear training'
+                                          : current.label) + ' · Learn Piano';
   }, [current, first, route, own]);
   if (
     welcome ||
@@ -335,6 +352,10 @@ export default function App() {
             route === '/improv' ||
             route === '/exam' ||
             route === '/planner' ||
+            route === '/diploma' ||
+            route === '/ensemble' ||
+            route === '/live' ||
+            route === '/concert' ||
             route === '/roadmap' ? (
             <Suspense fallback={<p aria-busy="true">Opening your practice…</p>}>
               {s.status === 'ready' ? (
@@ -348,8 +369,16 @@ export default function App() {
                   <Planner />
                 ) : route === '/exam' ? (
                   <Exam query={query} />
+                ) : route === '/live' ? (
+                  <Live key={query.toString()} query={query} />
+                ) : route === '/concert' ? (
+                  <Concert key={query.toString()} query={query} />
+                ) : route === '/ensemble' ? (
+                  <Ensemble key={query.toString()} query={query} />
+                ) : route === '/diploma' ? (
+                  <Diploma key={query.toString()} query={query} />
                 ) : (
-                  <Roadmap />
+                  <Roadmap key={query.toString()} query={query} />
                 )
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t load your progress. Reload to try again.</p>
@@ -366,7 +395,11 @@ export default function App() {
           ) : route === '/ear' ? (
             <Suspense fallback={<p aria-busy="true">Opening ear training…</p>}>
               {s.status === 'ready' ? (
-                <Ear lab={query.has('lab')} />
+                <Ear
+                  key={query.toString()}
+                  lab={query.has('lab')}
+                  lesson={query.get('lesson')}
+                />
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t open ear training. Reload to try again.</p>
               ) : null}
@@ -374,7 +407,7 @@ export default function App() {
           ) : route === '/reading' ? (
             <Suspense fallback={<p aria-busy="true">Opening your score…</p>}>
               {s.status === 'ready' ? (
-                <Reading />
+                <Reading key={query.toString()} level={query.get('level')} />
               ) : s.status === 'error' ? (
                 <p role="alert">Couldn’t open sight-reading. Reload to try again.</p>
               ) : null}
@@ -438,6 +471,14 @@ export default function App() {
             </Suspense>
           ) : route === '/play' ? (
             <HudScreen />
+          ) : route === '/journey' && query.has('progress') ? (
+            <Suspense fallback={<p aria-busy="true">Opening your checks…</p>}>
+              {s.status === 'ready' ? (
+                <ProgressCheck key={query.toString()} query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load your progress. Reload to try again.</p>
+              ) : null}
+            </Suspense>
           ) : route === '/journey' ? (
             <ProgressScreen />
           ) : (

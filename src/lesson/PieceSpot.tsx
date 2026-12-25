@@ -24,7 +24,7 @@ export default function PieceSpot({
   visitRef?: { current: string | undefined };
   after: ReactNode;
 }) {
-  const piece = useLesson(pick.id as PieceId);
+  const piece = useLesson(pick.id as PieceId, pick.diploma);
   // Where the piece stood when it opened. The lesson tracks the rest.
   const [progress] = useState(() => {
     const p = pieceProgress(piece, pieceAttempts(store.sessions), Date.now());
@@ -35,6 +35,7 @@ export default function PieceSpot({
       <Lesson
         piece={piece}
         progress={progress}
+        initialBar={pick.focusBar}
         preview={preview}
         setPreview={setPreview}
         daily={daily}

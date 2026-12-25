@@ -1,3 +1,6 @@
+import LivePrompt from '../live/Prompt.tsx';
+import EnsemblePrompt from '../ensemble/Prompt.tsx';
+import ExpressivePrompt from '../expression/Prompt.tsx';
 import Why from '../mastery/Why.tsx';
 import { introduction } from '../journey/plan.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -52,9 +55,11 @@ function Ribbon({
       2,
       0,
       plan?.tune
-        ? plan.tune.section
-          ? 'Set piece'
-          : 'Tune'
+        ? plan.tune.stagePiece
+          ? 'Stage piece'
+          : plan.tune.section
+            ? 'Set piece'
+            : 'Tune'
         : plan?.rehearsal
           ? plan.rehearsal.kind === 'memory'
             ? 'Memory'
@@ -916,7 +921,8 @@ export default function Daily({
         now,
         syllabus[stageOf(s.settings, s.sessions, now)]!.id,
         total - 10,
-        s.pieces
+        s.pieces,
+        s.settings
       )
     : [];
   const { focus, gentle, alternate } = plan;
@@ -1056,9 +1062,11 @@ export default function Daily({
                 <small>
                   {(plan.tune ?? plan.pick).review ? 'Due for review' : 'Today’s focus'} ·{' '}
                   {plan.tune
-                    ? plan.tune.section
-                      ? 'Set piece'
-                      : 'Tune'
+                    ? plan.tune.stagePiece
+                      ? 'Stage piece'
+                      : plan.tune.section
+                        ? 'Set piece'
+                        : 'Tune'
                     : plan.rehearsal
                       ? plan.rehearsal.kind === 'memory'
                         ? 'From memory'
@@ -1135,12 +1143,21 @@ export default function Daily({
           )}
           <Why plan={plan} />
         </section>
+        <>
+          <LivePrompt />
+          <ExpressivePrompt />
+          <EnsemblePrompt />
+        </>
         <details className="coach-more">
           <summary>More ways to practise</summary>
           <div className="daily-options">
             <a href="#/path">Learning path</a>
             <a href="#/technique">Technique</a>
             <a href="#/musicality">Musicality</a>
+            <a href="#/musicality?expression">Expressive mastery</a>
+            <a href="#/ensemble">Ensemble playing</a>
+            <a href="#/live">Live performance</a>
+            <a href="#/concert">Concert readiness</a>
             <a href="#/songs">Repertoire</a>
             <a href="#/performance">Performance studio</a>
             <a href="#/reading">Sight-reading</a>

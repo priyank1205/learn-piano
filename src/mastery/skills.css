@@ -1,0 +1,308 @@
+.fit-panel,
+.fit-check,
+.fit-link {
+  --fit-line: 1px solid var(--glass-line);
+  color: var(--ink);
+}
+.fit-panel,
+.fit-check {
+  max-width: 800px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+.fit-panel :is(h1, h2, h3, p),
+.fit-check p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.fit-panel h1 {
+  font: 400 clamp(38px, 5vw, 54px)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+}
+.fit-panel h2 {
+  font: 400 clamp(27px, 3.5vw, 36px)/1.12 var(--serif);
+  letter-spacing: -0.035em;
+}
+.fit-panel h3 {
+  font: 400 25px/1.15 var(--serif);
+}
+.fit-panel p,
+.fit-check p {
+  color: var(--ink-70);
+  line-height: 1.5;
+}
+.fit-panel small,
+.fit-check small,
+.fit-link small {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-60);
+}
+.fit-top,
+.fit-actions,
+.fit-pick label,
+.fit-link,
+.fit-step,
+.fit-fold summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fit-actions {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.fit-top,
+.fit-pick label,
+.fit-fold summary {
+  justify-content: space-between;
+}
+.fit-top .text-link {
+  font-size: 14px;
+}
+.fit-panel select {
+  max-width: 100%;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: #1b1d26;
+  border: var(--fit-line);
+  border-radius: 12px;
+}
+.fit-link,
+.fit-fold,
+.fit-steps,
+.fit-hero,
+.fit-list,
+.fit-check {
+  background: var(--glass);
+  border-radius: 18px;
+  border: var(--fit-line);
+}
+.fit-link {
+  padding: 15px 20px;
+  text-decoration: none;
+}
+.fit-link span,
+.fit-info,
+.fit-step span {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+}
+.fit-link strong,
+.fit-info strong,
+.fit-latest strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+.fit-link .icon,
+.fit-step .icon,
+.fit-row .icon {
+  color: var(--gold);
+}
+.fit-hero {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse at top right, #543e4480, transparent 74%),
+    linear-gradient(115deg, #282836, #211e29);
+  padding: clamp(20px, 4vw, 32px);
+}
+.fit-hero .date-line {
+  color: var(--gold);
+}
+.fit-hero .action {
+  margin-top: 5px;
+}
+.fit-hero p {
+  max-width: 55ch;
+}
+.fit-list {
+  overflow: hidden;
+}
+.fit-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px 22px;
+}
+.fit-row,
+.fit-step {
+  text-decoration: none;
+  color: inherit;
+}
+.fit-info small {
+  text-wrap: pretty;
+}
+.fit-row + .fit-row,
+.fit-step {
+  border-top: var(--fit-line);
+}
+.fit-state {
+  font-size: 13px;
+  color: var(--ink-60);
+}
+.fit-state[data-state='Revisit'],
+.fit-state[data-state='Review'] {
+  color: var(--gold);
+}
+.fit-state[data-state='Stage goals met'] {
+  color: var(--aqua);
+}
+.fit-row:hover,
+.fit-link:hover,
+.fit-step[href]:hover {
+  background: var(--gold-14);
+}
+.fit-symbol {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: #ffffff08;
+}
+.fit-steps {
+  padding: 20px 24px;
+}
+.fit-steps p {
+  margin: 6px 0 14px;
+  font-size: 15px;
+}
+.fit-step {
+  padding: 14px 0;
+  font-size: 15px;
+}
+.fit-steps .text-link {
+  margin-top: 10px;
+}
+.fit-fold {
+  padding: 0 22px;
+}
+.fit-fold summary {
+  cursor: pointer;
+  min-height: 58px;
+}
+.fit-fold summary::after {
+  content: '+';
+  font-size: 20px;
+  color: var(--gold);
+}
+.fit-fold summary small {
+  margin-left: auto;
+}
+.fit-fold[open] summary::after {
+  content: '−';
+}
+.fit-pick {
+  display: grid;
+  gap: 14px;
+  padding: 18px 0 22px;
+  border-top: var(--fit-line);
+}
+.fit-pick label,
+.fit-latest {
+  font-size: 15px;
+}
+.fit-check {
+  margin-bottom: 18px;
+  gap: 7px;
+  padding: 14px 18px;
+}
+.fit-check[data-result='true'] {
+  background: #21212b;
+  border-color: var(--gold);
+  position: sticky;
+  top: 10px;
+  z-index: 5;
+}
+.fit-check .fit-actions button {
+  padding: 9px 14px;
+}
+@media (max-width: 600px) {
+  .fit-panel {
+    gap: 14px;
+  }
+  .fit-panel .fit-top select {
+    max-width: 52%;
+    font-size: 13px;
+  }
+  .fit-top {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .fit-row {
+    gap: 5px 10px;
+    grid-template-columns: auto 1fr auto;
+    padding: 14px;
+  }
+  .fit-symbol {
+    grid-row: 1/3;
+    align-self: start;
+  }
+  .fit-state {
+    grid-row: 2;
+    grid-column: 2;
+  }
+  .fit-row > .icon {
+    grid-area: 1/3/3;
+  }
+  .fit-steps,
+  .fit-link {
+    padding: 15px;
+  }
+  .fit-fold {
+    padding: 0 14px;
+  }
+  .fit-pick label {
+    display: grid;
+  }
+  .fit-fold summary {
+    font-size: 15px;
+    gap: 7px;
+  }
+  .fit-pick select {
+    width: 100%;
+  }
+  .fit-panel p,
+  .fit-check p {
+    font-size: 14px;
+  }
+  .fit-check {
+    position: static;
+    gap: 8px;
+  }
+  .fit-actions {
+    gap: 12px;
+  }
+  .fit-actions button,
+  .fit-actions a {
+    font-size: 14px;
+  }
+}
+
+.fit-proof {
+  font-size: 14px;
+}
+.fit-proof strong {
+  color: var(--aqua);
+}
+.fit-state small,
+.fit-history {
+  display: block;
+  margin-top: 4px;
+}
+@media (min-width: 601px) {
+  .fit-state {
+    text-align: right;
+  }
+}
+@media (max-width: 600px) {
+  .fit-state small {
+    display: inline;
+    margin-left: 10px;
+  }
+}

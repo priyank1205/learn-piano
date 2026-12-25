@@ -5,6 +5,7 @@ import Icon, { type IconName } from '../Icon.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useProgressStore } from '../store/index.ts';
 import { outline } from './draw.ts';
+import Prepare from './Prepare.tsx';
 import Paper from './Paper.tsx';
 import {
   examPlan,
@@ -48,6 +49,7 @@ function Papers({ current }: { current: Standing }) {
           <div>
             <h2>{paperNames[paper]}</h2>
             <p>{about[paper]}</p>
+            <Prepare kind={paper} stage={current.stage} />
             {last && (
               <small>
                 {day.format(last.ts)} · {pct(last.exam.accuracy)} notes

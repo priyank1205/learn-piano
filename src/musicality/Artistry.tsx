@@ -258,6 +258,15 @@ export default function Artistry({ query }: { query: URLSearchParams }) {
         count={plan.count}
         href={artUrl}
       />
+      {saved && (
+        <a href="#/musicality?expression" className="mu-apply">
+          <span>
+            <b>Expressive mastery</b>
+            <small>Carry one sound into a longer performance.</small>
+          </span>
+          →
+        </a>
+      )}
       {!saved && (
         <Steps
           labels={['Listen', 'Shape', 'Perform']}

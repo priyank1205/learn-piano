@@ -1,0 +1,236 @@
+.rc {
+  max-width: 780px;
+  padding-bottom: 44px;
+  overflow-wrap: anywhere;
+}
+.rc > *,
+.rc-box > *,
+.rc label,
+.rc .fit-info {
+  min-width: 0;
+}
+.rc .fit-top select {
+  max-width: 75%;
+}
+.rc .fit-top > small {
+  text-align: right;
+}
+.rc .fit-top > a {
+  flex-shrink: 0;
+}
+.rc-cover,
+.rc-box,
+.rc-live {
+  display: grid;
+  gap: 16px;
+  padding: clamp(20px, 4vw, 32px);
+  background: var(--glass);
+  border: var(--fit-line);
+  border-radius: 22px;
+}
+.rc-cover {
+  justify-items: start;
+  background:
+    linear-gradient(90deg, #121320f7 0%, #151623c9 48%, #16162133 92%),
+    var(--song-art) center/cover;
+  min-height: 225px;
+  align-content: center;
+}
+.rc-cover p,
+.rc-cover h2 {
+  max-width: min(470px, 80%);
+}
+.rc-cover p {
+  color: var(--ink);
+}
+.rc .date-line,
+.rc .fit-row[data-next='true'] .fit-state {
+  color: var(--gold);
+}
+.rc .fit-fold[open] {
+  display: grid;
+  gap: 14px;
+  padding-bottom: 20px;
+}
+.rc .fit-fold[open] summary {
+  border-bottom: var(--fit-line);
+}
+.rc-links {
+  display: grid;
+}
+.rc-links a {
+  display: flex;
+  padding: 14px 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--gold);
+  text-decoration: none;
+}
+.rc-links a + a {
+  border-top: var(--fit-line);
+}
+.rc-number,
+.rc-progress span {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  width: 34px;
+  border: var(--fit-line);
+  border-radius: 50%;
+  color: var(--ink-70);
+}
+.rc-progress {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+}
+.rc-progress li {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  line-height: 1.4;
+  font-size: 15px;
+}
+.rc-progress span {
+  height: 21px;
+  width: 21px;
+  flex-shrink: 0;
+}
+.rc-progress li[data-done='true'] span,
+.rc-number:has(svg) {
+  background: #88ead418;
+  color: var(--aqua);
+}
+.rc-dots {
+  display: flex;
+  gap: 5px;
+}
+.rc-dots i {
+  width: 18px;
+  height: 5px;
+  border-radius: 10px;
+  background: var(--glass-line);
+}
+.rc-dots i[data-done='true'] {
+  background: var(--aqua);
+}
+.rc-note {
+  border-left: 2px solid var(--gold);
+  display: grid;
+  gap: 6px;
+  padding: 2px 15px;
+}
+.rc-note p {
+  color: var(--ink);
+  white-space: pre-line;
+}
+.rc p.rc-saved {
+  color: var(--aqua);
+}
+.rc-box label {
+  display: grid;
+  gap: 9px;
+  line-height: 1.45;
+}
+.rc-box :is(textarea, input[type='number']) {
+  width: 100%;
+  font: inherit;
+  color: var(--ink);
+  padding: 12px 14px;
+  background: #13141b;
+  border: var(--fit-line);
+  border-radius: 12px;
+  resize: vertical;
+}
+.rc-box fieldset {
+  padding: 0;
+  border: none;
+  margin: 0;
+  min-width: 0;
+}
+.rc-box legend {
+  color: var(--gold);
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.rc-box label.rc-tick,
+.rc-box label.rc-bar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 0;
+  font-size: 15px;
+}
+.rc-tick {
+  cursor: pointer;
+  border-bottom: var(--fit-line);
+}
+.rc-tick input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: var(--gold);
+}
+.rc-box .rc-bar input {
+  max-width: 88px;
+}
+.rc-live {
+  justify-items: center;
+  text-align: center;
+  padding: 60px 20px;
+  gap: 24px;
+}
+.rc-halo {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border: 1px solid #ffdfa644;
+  background: #ffdfa609;
+  border-radius: 50%;
+  color: var(--gold);
+  box-shadow: 0 0 60px #ffdfa614;
+}
+.rc .rc-score {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+.rc-score .read-sheet {
+  margin-top: 16px;
+}
+@media (max-width: 600px) {
+  .rc-cover p,
+  .rc-cover h2 {
+    max-width: 100%;
+  }
+  .rc-cover {
+    background:
+      linear-gradient(90deg, #111320ed, #171829a3),
+      var(--song-art) center/cover;
+  }
+  .rc .fit-actions .action {
+    width: 100%;
+    justify-content: center;
+  }
+  .rc .fit-top select {
+    max-width: 70%;
+  }
+  .rc .fit-top > small {
+    font-size: 12px;
+  }
+  .rc .fit-top > a {
+    max-width: 60%;
+  }
+  .rc-dots i {
+    width: 12px;
+  }
+}
+.rc-box button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-14);
+}

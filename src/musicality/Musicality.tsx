@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { lazy, useState, useMemo } from 'react';
 import { store, useProgressStore } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { piece } from '../song/catalog.ts';
@@ -20,6 +20,7 @@ import AtPiano from './AtPiano.tsx';
 import Session from './Session.tsx';
 import './musicality.css';
 
+const Expression = lazy(() => import('../expression/Studio.tsx'));
 type Plan = ReturnType<typeof musicalityPlan>;
 function Course({ plan }: { plan: Plan }) {
   const [filter, set] = useState('All');
@@ -266,6 +267,7 @@ export default function Musicality({ query }: { query: URLSearchParams }) {
   );
   const l = byId(query.get('lesson')) ?? plan.next.lesson;
   const map = query.has('lessons');
+  if (query.has('expression')) return <Expression query={query} />;
   if (query.has('artistry')) return <Artistry query={query} />;
   return (
     <section className="mu">
@@ -278,6 +280,8 @@ export default function Musicality({ query }: { query: URLSearchParams }) {
             Study
           </a>
           <a href="#/musicality?artistry">Concert artistry</a>
+          <a href="#/musicality?expression">Expressive mastery</a>
+          <a href="#/ensemble">Ensemble playing</a>
           <a href="#/musicality?lessons" aria-current={map ? 'page' : undefined}>
             All lessons
           </a>

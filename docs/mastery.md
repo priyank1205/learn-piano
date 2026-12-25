@@ -2,7 +2,30 @@
 
 Connect your keyboard and tap **Practise**. **Tonight → Adjust today’s plan** shows one suggested focus. Change it for this session or choose **3 min** for a shorter visit. The **Why this plan?** panel on that page and on **My roadmap** shows what the coach noticed.
 
+## Your skills
+
+Open **Path → Check your skills** or [Your skills](#/roadmap?skills). Start with the one suggested action or open a skill to inspect the evidence. The stage selector changes the goals you are looking at. It leaves your starting points alone.
+
+**Check or change my level** opens a trial for one skill at a time. Choose a stage, try its first lesson and use the result to stay there or try another stage. A setup check on MIDI can suggest a trial for ear training, technique or theory. Personal stage choices override that suggestion. You can also choose **Start here** directly, or return to **Use path starting point**. The selection applies to that course and its daily turns. Earlier history remains visible. A new choice takes priority over earlier unfinished work.
+
+| Skill | What meets a lesson goal |
+| --- | --- |
+| Sight-reading | Three different successful first reads on MIDI |
+| Ear training | The lesson’s required number of different successful listening prompts on MIDI |
+| Music theory | A correct first prediction and application without mistakes or hints |
+| Improvisation | An idea you chose to keep with key lights off |
+| Technique | A successful independent MIDI check you marked comfortable |
+| Musicality | An independent listening check and a clear piano review from you, a listener or a teacher |
+
+A lesson can count in its course before it meets the extra goal for a stage. In particular, a kept improvisation with lights and a listening exercise without a piano review remain useful course work. No single trial certifies a whole stage. A review can go back to an easier exercise without erasing the highest stage demonstrated in that skill.
+
+**Stage mastery** combines all six sets of goals, the path lessons and repertoire, the [performance programme](performance.md#stage-programmes) and the four [stage papers](exams.md). You can continue your path while filling gaps. The course does not certify artistic quality. The keyboard cannot report movement or touch.
+
+**Try it in a piece** appears after you start a skill. Reading, ear, theory and improvisation use a short passage with the selected skill active. Technique opens the corresponding performance project and musicality opens the score shaping exercise. Only saved evidence changes the plan.
+
 ## How the coach decides
+
+- **Skill gaps.** The coach compares your working positions with the current piano stage. An easier review leaves your forward position intact. A recent exam miss or a bar you needed help with can bring the skill forward. A clean return to the same bar and hand clears that signal. On a tune or set piece day, the coach can give one specific prompt for the focus skill.
 
 - **Warm up.** Path, Technique and Musicality share this slot with recall and song work. A scheduled song assignment or a gentle return takes priority. A preferred course can take the next eligible warm-up. Both courses have an opt-out. A same-day request to rest rules out another technique warm-up.
 - **Early stages.** In stages 1 to 3 the path takes about two warm-ups in three, and no more than one of those looks back. A course that needs a repair can still step in.

@@ -186,3 +186,65 @@
     gap: 2px;
   }
 }
+
+.ex-prep {
+  max-width: 100%;
+  text-align: left;
+  min-width: 0;
+  margin: 10px 0;
+}
+.ex-prep[open] {
+  border-left: 2px solid var(--gold);
+  padding-left: 14px;
+}
+.ex-prep summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 14px;
+  padding: 6px 0;
+}
+.ex-prep select {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  padding: 9px;
+  margin: 8px 0 14px;
+  color: var(--ink);
+  background: var(--surface, #22232b);
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+}
+.ex-prep .teach-invite {
+  margin: 8px 0;
+}
+.ex-prep > div {
+  margin: 10px 0;
+}
+.ex-prep .text-link {
+  font-size: 14px;
+}
+.ex-prep small {
+  color: var(--ink-60);
+}
+
+.ex-papers section > div {
+  min-width: 0;
+}
+.ex-papers section:has(.ex-prep[open]) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 600px) {
+  .ex-papers section:has(.ex-prep[open]) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .ex-papers section:has(.ex-prep[open]) > :last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .ex-prep[open] {
+    padding-left: 8px;
+  }
+  .ex-prep .teach-invite {
+    flex-wrap: wrap;
+  }
+}

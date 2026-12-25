@@ -1,3 +1,5 @@
+import { diplomaPick } from '../diploma/plan.ts';
+import type { Settings } from '../store/types.ts';
 import type { TunePick } from '../book/today.ts';
 import type { SavedPiece, SessionRow } from '../store/types.ts';
 import { daysBetween } from '../store/weeks.ts';
@@ -81,7 +83,8 @@ export function longPlan(
   stage: string,
   minutes: number,
   /** Pieces the pianist chose to keep practising. */
-  mine: readonly SavedPiece[] = []
+  mine: readonly SavedPiece[] = [],
+  settings?: Settings
 ): LongBlock[] {
   const plan = setPlan(rows, now);
   const due = plan
@@ -104,6 +107,8 @@ export function longPlan(
   const turns: PieceProgress[] = open.slice(0, joins ? count - 1 : count);
   if (joins) turns.push(own);
   const work = turns.map((p) => pickOf(p, carryOn(p)));
+  const diploma = settings && diplomaPick(settings, rows, now, true);
+  if (diploma) work.unshift(diploma);
   const known = plan
     .filter((p) => p.passed && p !== due)
     .sort((a, b) => a.last!.ts - b.last!.ts)[0];
@@ -113,7 +118,7 @@ export function longPlan(
       ? pickOf(old, 'You know this one. Play it through to keep it.', true)
       : undefined;
   const picks = [...work.slice(0, review ? Math.max(1, count - 1) : count)];
-  if (review) picks.push(review);
+  if (review && (!diploma || picks.length < count)) picks.push(review);
   // New work gets the most time, while the hands are fresh.
   const share = minutes / (picks.reduce((n, p) => n + (p.review ? 0.6 : 1), 0) || 1);
   return picks.map((pick) => ({

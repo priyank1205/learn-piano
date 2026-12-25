@@ -1,4 +1,4 @@
-import { nextFrom } from '../curriculum/entry.ts';
+import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -144,16 +144,16 @@ export function techniquePlan(
   rows: readonly SessionRow[],
   now: number,
   settings?: TechniqueState,
-  from = 0
+  from: Entry = 0
 ) {
   const all = attempts(rows, now);
   const progress = lessons.map((l) => progressFor(l, all, now));
   const completed = progress.filter((p) => p.done).length;
   const resume = progress
-    .filter((p) => p.last && (!p.done || p.retry))
+    .filter((p) => p.last && relevant(from, p.last.ts) && (!p.done || p.retry))
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
   const due = progress
-    .filter((p) => p.overdue >= 0)
+    .filter((p) => p.overdue >= 0 && relevant(from, p.last?.ts))
     .sort((a, b) => b.overdue - a.overdue);
   const alreadyReviewed = progress.some(
     (p) =>
@@ -173,7 +173,7 @@ export function techniquePlan(
   const review = alreadyReviewed || lookedBack ? undefined : due[0];
   const focus = settings?.focus;
   const pinned =
-    focus && focus.since <= now
+    focus && relevant(from, focus.since) && focus.since <= now
       ? progress.find(
           (p) =>
             p.lesson.studio &&

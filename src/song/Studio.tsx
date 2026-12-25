@@ -1,3 +1,5 @@
+import { findWork, workUrl } from '../recital/programmes.ts';
+import { isStageSong, stagePieceUrl, stageProgress } from '../curriculum/stagePiece.ts';
 import { Guide } from '../teaching/Classroom.tsx';
 import { correction } from '../teaching/lesson.ts';
 import { songLesson } from '../teaching/song.ts';
@@ -5,7 +7,7 @@ import { useState } from 'react';
 import BarRoom from './skills/BarRoom.tsx';
 import { ScoreStrip, Tempo } from './Sheet.tsx';
 import { masteryPlan, type Assignment } from './mastery.ts';
-import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { asOf, usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useProgressStore } from '../store/index.ts';
 import Icon from '../Icon.tsx';
 import { useMidiState } from '../midi.ts';
@@ -108,6 +110,14 @@ function Recap({
     ? { kind: 'Connect', phrase: 1, bpm: 54, song: flow.song }
     : plan.task;
   const completed = flow.result === 'performance';
+  const concert = findWork(flow.song);
+  const stage =
+    isStageSong(flow.song) &&
+    !flow.preview &&
+    completed &&
+    save === 'Saved on this device'
+      ? stageProgress(flow.song, sessions, asOf(now, sessions))
+      : undefined;
   const change =
     take.notes.length && trouble !== undefined ? changeAt(full, trouble) : null;
   return (
@@ -118,7 +128,9 @@ function Recap({
       </div>
       <h1>
         {completed
-          ? 'You played all eight bars.'
+          ? timed && !flow.performance!.correct
+            ? 'A take to learn from'
+            : 'You played all eight bars.'
           : !take.notes.length
             ? 'Ready for another try?'
             : 'Let’s take it slower.'}
@@ -181,6 +193,19 @@ function Recap({
           Compare in portfolio <Icon name="arrow" size={15} />
         </a>
       )}
+      {concert && completed && !flow.preview && save === 'Saved on this device' && (
+        <a className="text-link" href={workUrl(concert)}>
+          Prepare my performance <Icon name="arrow" size={15} />
+        </a>
+      )}
+      {stage &&
+        (stage.passed ? (
+          <p>Stage check passed</p>
+        ) : (
+          <a className="text-link" href={stagePieceUrl(stage.plan.id) + '&check'}>
+            Try the stage check · {stage.plan.target} bpm <Icon name="arrow" size={15} />
+          </a>
+        ))}
       <button onClick={leave}>
         Back to song <Icon name="arrow" />
       </button>

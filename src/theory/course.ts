@@ -1,4 +1,4 @@
-import { nextFrom } from '../curriculum/entry.ts';
+import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
 import type { SessionRow } from '../store/types.ts';
 import { daysBetween } from '../store/weeks.ts';
 import type { Draft } from './studio.ts';
@@ -119,7 +119,7 @@ export function theoryPlan(
   state: TheoryState | undefined,
   rows: readonly SessionRow[],
   now: number,
-  from = 0
+  from: Entry = 0
 ) {
   const records = [
     ...(state?.checks ?? []),
@@ -149,11 +149,15 @@ export function theoryPlan(
   });
   const waiting = progress.filter((p) => !p.passed);
   const next =
-    progress.find((p) => p.pending) ??
-    waiting.filter((p) => p.last).sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
+    progress.find((p) => p.pending && relevant(from, p.pending.ts)) ??
+    waiting
+      .filter((p) => p.last && relevant(from, p.last.ts))
+      .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
     nextFrom(progress, from, (p) => !p.passed) ??
     progress.at(-1)!;
-  const review = progress.filter((p) => p.due >= 0).sort((a, b) => b.due - a.due)[0];
+  const review = progress
+    .filter((p) => p.due >= 0 && relevant(from, p.last?.ts))
+    .sort((a, b) => b.due - a.due)[0];
   return {
     progress,
     next,

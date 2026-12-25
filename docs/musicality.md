@@ -42,6 +42,21 @@ Open **Musicality → Concert artistry** (`#/musicality?artistry`). Start with t
 
 Explore [Bach’s broken-chord prelude](https://www.bachvereniging.nl/en/bwv/bwv-846), [Juilliard’s Clementi practice guide](https://courses.edx.org/asset-v1%3AJuilliardX%2BJX005x%2B3T2017%2Btype%40asset%2Bblock/Sonatina_in_C_Major__Op._36__No._1_I._Allegro_Muzio_Clementi_Practice_Guide.pdf), [Pianist’s Chopin lesson](https://www.pianistmagazine.com/piano-lesson-on-chopins-prelude-op-28-no-4/) and [Henle’s Satie edition](https://www.henle.de/en/Gymnopedies/HN-1072).
 
+## Expressive mastery
+
+Open **Musicality → Expressive mastery** at `#/musicality?expression`. Choose **Add to Practise** for one optional suggestion each day. The first two studies use the opening of Für Elise. The remaining eighteen take you into the nine works and movements in [Diploma studio](diploma.md).
+
+1. **Choose one change.** Play the same bars twice. For example, let the opening sound intimate, then searching. Keep the pace easy. Use **Fit score to screen** to hide the controls.
+2. **Listen for the difference.** Pick the reading you want to keep. Describe one moment you heard. For a fresh opinion, select **Listener** or **Teacher** and pass the screen before you explain your idea. With a suggested interpretation, they describe a moment before seeing the two choices. A different or uncertain answer prompts another try.
+3. **Come back on a different day.** Play a longer phrase before opening your notes. Can you bring back the same character in context? A clear, comfortable result on both days completes the study. After two weeks the studio can suggest a refresher.
+4. **Shape a complete performance.** Choose one lyrical and one dramatic work. For each, finish both passage studies, then play the entire work on a responsive piano with a sustain pedal on two different days. Log a teacher’s feedback on at least one successful day per work. Use the pedal only where it serves the music.
+
+Fixed touch works for phrasing and releases. Touch, dynamics and voicing checks need a responsive instrument. Pedalling also needs a sustain pedal. You can explore any study and save your notes on the instrument you have.
+
+**Measure with MIDI** compares matched written attacks. Depending on the input, it shows timing, the space between single notes, velocity, the difference between the outer notes of chords, and sustain pedal presses and lifts. It cannot identify the feeling, judge inner voices or measure pedal depth. **Record and listen** lets you compare your own audio. Download clips before leaving. Saved readings contain notes and any measurement summaries, without raw audio.
+
+These checks use feedback you record yourself. The app cannot verify a reviewer’s identity. The results stay separate from path grades and diploma progress.
+
 ## At the piano
 
 The Casio CTK-2400 sends fixed loudness and no pedal messages. MIDI preserves notes, timing and releases. The editor models loudness, voice balance and sustain with changes to playback gain and note length. A shallow pedal here is a shorter ring. It cannot reproduce the full resonance of a particular piano.
