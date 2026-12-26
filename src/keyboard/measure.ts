@@ -117,7 +117,7 @@ export function lateOne(taps: readonly Tap[]): Tap | undefined {
 export function keysOf(low: number, high: number) {
   const count = high - low + 1;
   // A 61-key keyboard starts on C2. Transpose and octave buttons move all of it.
-  const moved = count === 61 ? low - 36 : 0;
+  const moved = count === 61 ? low - 36 : count === 88 ? low - 21 : 0;
   return {
     count,
     moved,

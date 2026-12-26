@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startToday } from './daily/start.ts';
 import {
   counts,
   downloadBackup,
@@ -456,7 +457,7 @@ export default function ProgressScreen() {
           <section className="panel">
             <div className="section-head">
               <h2>Last practice · {lastDaily.daily.focus}</h2>
-              <a href="#/daily" className="text-link">
+              <a href="#/daily?start" onClick={() => startToday()} className="text-link">
                 Practise <Icon name="arrow" />
               </a>
             </div>

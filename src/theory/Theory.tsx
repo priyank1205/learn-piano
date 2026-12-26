@@ -126,6 +126,9 @@ function Contents({
             .toLowerCase()
             .includes(filter)
         ) && <p>No matching lesson. Try “chord” or “minor”.</p>}
+      <a className="text-link" href="#/musicianship">
+        Apply harmony by ear →
+      </a>
       <a className="text-link" href={writer}>
         Write four bars <Icon name="arrow" />
       </a>

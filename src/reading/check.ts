@@ -1,3 +1,4 @@
+import { graded, type Signal } from '../teaching/diagnosis.ts';
 import { timedSpecification } from '../curriculum/check.ts';
 import { names } from '../curriculum/patterns.ts';
 import { gradeSequence } from '../grade/sequence.ts';
@@ -10,6 +11,7 @@ import type { ReadingEvidence } from './levels.ts';
 import { decorates, type Score } from './music.ts';
 
 export interface Feedback {
+  problem?: Signal;
   accuracy: number;
   pulse?: number;
   focus?: ReadingEvidence['focus'];
@@ -192,6 +194,11 @@ export function timedFeedback(
         clear: false,
         focus: 'notes',
         skippedBar: true,
+        problem: {
+          at: skipped.index,
+          kind: 'pulse',
+          evidence: 'A whole bar went by without a note registering.',
+        },
         trouble: skipped.index,
         cue: 'A whole bar went by. Practise its first change, then keep the beat through it.',
       };
@@ -224,6 +231,13 @@ export function timedFeedback(
           accuracy,
           pulse,
           focus: 'holds',
+          problem: {
+            at: event.index,
+            kind: 'length',
+            evidence:
+              names([note.pitch], score.study) +
+              (short ? ' ended early.' : ' continued past its written length.'),
+          },
           trouble: event.index,
           clear: false,
           cue:
@@ -270,6 +284,7 @@ export function timedFeedback(
   return {
     accuracy,
     pulse,
+    problem: graded(slip, lean, trouble),
     focus: timing ? 'pulse' : 'notes',
     trouble,
     clear,

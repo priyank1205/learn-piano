@@ -44,7 +44,7 @@ Explore [Bach’s broken-chord prelude](https://www.bachvereniging.nl/en/bwv/bwv
 
 ## Expressive mastery
 
-Open **Musicality → Expressive mastery** at `#/musicality?expression`. Choose **Add to Practise** for one optional suggestion each day. The first two studies use the opening of Für Elise. The remaining eighteen take you into the nine works and movements in [Diploma studio](diploma.md).
+Open **Musicality → Expressive mastery** at `#/musicality?expression`. Choose **Add to Practise** to include these studies in the [daily rotation](mastery.md#one-step-for-today). The first two studies use the opening of Für Elise. The remaining eighteen take you into the nine works and movements in [Diploma studio](diploma.md).
 
 1. **Choose one change.** Play the same bars twice. For example, let the opening sound intimate, then searching. Keep the pace easy. Use **Fit score to screen** to hide the controls.
 2. **Listen for the difference.** Pick the reading you want to keep. Describe one moment you heard. For a fresh opinion, select **Listener** or **Teacher** and pass the screen before you explain your idea. With a suggested interpretation, they describe a moment before seeing the two choices. A different or uncertain answer prompts another try.

@@ -1,3 +1,4 @@
+import { startToday } from '../daily/start.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { session, audio, useAudioSession } from '../audio/index.ts';
@@ -219,9 +220,9 @@ function Plan({
         ))}
       </ol>
       <div className="first-actions">
-        <a className="action primary" href={ready ? '#/daily?start' : '#/daily'}>
+        <a className="action primary" href="#/daily?start" onClick={() => startToday()}>
           <Icon name="play" size={16} />
-          {ready ? 'Start practising' : 'Set up practice'}
+          Practise
         </a>
         {run.goals.includes('improv') ? (
           <a className="action" href="#/improv">

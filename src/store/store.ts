@@ -231,6 +231,10 @@ class ProgressStore {
   async removePiece(id: SavedPiece['id']): Promise<void> {
     await stores.pieces.removeItem(id);
     this.pieces = this.pieces.filter((p) => p.id !== id);
+    if (this.settings.transfer?.active === id && id.startsWith('own-'))
+      await this.writeSettings({
+        transfer: { ...this.settings.transfer, active: undefined },
+      });
     this.bump();
   }
 
@@ -751,7 +755,12 @@ class ProgressStore {
         ...DEFAULT_SETTINGS,
         ...backup.settings,
         // The check belongs to the equipment in use now, not to the backup.
-        keyboard: this.settings.keyboard ?? backup.settings.keyboard,
+        ...(this.settings.piano || this.settings.keyboard
+          ? {
+              piano: this.settings.piano,
+              keyboard: this.settings.keyboard,
+            }
+          : {}),
       });
     }
 

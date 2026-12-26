@@ -1,3 +1,4 @@
+import { slips, type Signal } from './diagnosis.ts';
 import { useEffect, useReducer, useRef, useState, type CSSProperties } from 'react';
 import Icon from '../Icon.tsx';
 import { session, audio, useAudioTick, type ClipNote } from '../audio/index.ts';
@@ -33,6 +34,7 @@ type Playback = {
   offset?: number;
 };
 type Props = {
+  coach: (signal: Signal, screen: boolean) => void;
   lesson: Lesson;
   id: string;
   preview: boolean;
@@ -40,7 +42,14 @@ type Props = {
   close: () => void;
 };
 
-export default function Walkthrough({ lesson: l, id, preview, daily, close }: Props) {
+export default function Walkthrough({
+  lesson: l,
+  id,
+  preview,
+  daily,
+  close,
+  coach,
+}: Props) {
   const prefs = useProgressStore().settings.teaching;
   const [plan] = useState(() => source(l, prefs?.places?.[id]));
   const { steps, focus } = plan;
@@ -237,6 +246,21 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
     pace(0.5);
     watch(Math.max(0, point - 1), 2, point);
   };
+  function investigate() {
+    stop();
+    const slip = slips(slice, hand.take().notes, hand.targets);
+    const where = slip ? start + slip.at : observation ? start + observation.at : pos;
+    // The demonstration may include grace notes before printed attacks.
+    const time = (steps[where]!.at * (l.bpm ?? 60)) / 60;
+    const printed = l.staff?.steps.findIndex((s) => s.at + 0.0002 >= time) ?? where;
+    const at = printed < 0 ? where : printed;
+    coach(
+      observation
+        ? { at, kind: observation.kind, evidence: observation.tip }
+        : { ...slip, at, kind: !slip && blind ? 'memory' : undefined },
+      screen
+    );
+  }
   const checkpoint = steps[pos]!;
   const title = watching
     ? l.title
@@ -410,9 +434,9 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
             )}
             {trying && (
               <>
-                {hand.corrections > 1 && wrong !== undefined && (
-                  <button className="primary" onClick={handleRepair}>
-                    Break it down
+                {wrong !== undefined && (
+                  <button className="primary" onClick={investigate}>
+                    Work through it
                   </button>
                 )}
                 <button
@@ -438,8 +462,8 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
             {!watching && !trying && (
               <>
                 {hand.corrections || observation ? (
-                  <button className="primary" onClick={handleRepair}>
-                    Practise that change
+                  <button className="primary" onClick={investigate}>
+                    Work through it
                   </button>
                 ) : size === 2 && steps.length > 2 ? (
                   <button className="primary" onClick={rejoin}>
@@ -467,8 +491,18 @@ export default function Walkthrough({ lesson: l, id, preview, daily, close }: Pr
         )}
       </div>
 
+      {watching && !busy && (
+        <button className="quiet" onClick={investigate}>
+          I’m stuck here · Work through it
+        </button>
+      )}
       {phase === 'apply' && (
         <div className="teach-remedy">
+          {!hand.corrections && !observation && (
+            <button className="quiet" onClick={investigate}>
+              Work on this spot
+            </button>
+          )}
           <button className="quiet" aria-expanded={stuck} onClick={() => expand(!stuck)}>
             {stuck ? 'Close extra help' : 'Still tricky?'}
           </button>

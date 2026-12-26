@@ -1,8 +1,9 @@
+import { compactScore, rangeUrl } from '../keyboard/range.ts';
 import { studies, link as expressionLink } from '../expression/course.ts';
 import { useState } from 'react';
 import Icon from '../Icon.tsx';
-import { journey } from '../curriculum/progress.ts';
-import { examPlan } from '../exam/plan.ts';
+import { progression } from '../mastery/progression.ts';
+import { Evidence } from '../mastery/Checkpoint.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { speedOf } from '../lesson/plan.ts';
 import { stepNames, WHOLE } from '../lesson/progress.ts';
@@ -23,26 +24,33 @@ import './diploma.css';
 const finalUrl = '#/diploma?recital';
 function Readiness({ now }: { now: number }) {
   const { settings, sessions } = useProgressStore();
-  const path = journey(settings, sessions, now);
-  const last = path.stages.at(-1)!;
-  const exam = examPlan(sessions, now).stages.at(-1)!;
+  const route = progression(settings, sessions, now);
+  const last = route.at(route.path.stages.at(-1)!);
   return (
     <details className="dp-info">
-      <summary>Am I ready for this?</summary>
+      <summary>
+        {route.ready
+          ? 'Selected stages mastered'
+          : 'Am I ready for this? · Path checks open'}
+      </summary>
       <p>
         Start here when you can play a Level 10 programme with reliable pulse, independent
         voices and comfortable movement. Already studied elsewhere? Try the stage exam or
         ask a teacher to hear a complete work.
       </p>
-      <div className="dp-actions">
-        <a className="text-link" href="#/path?stage=virtuoso">
-          Level 10 ·{' '}
-          {last.done ? 'Complete' : last.cleared + ' / ' + last.total + ' steps'}
-        </a>
-        <a className="text-link" href="#/exam?stage=virtuoso">
-          Unseen exam · {exam.level === 'open' ? exam.count + ' / 4 papers' : exam.level}
-        </a>
-      </div>
+      <strong>
+        Level 10 · {last.complete ? 'Mastery demonstrated' : 'Your progress'}
+      </strong>
+      <Evidence check={last} />
+      {!route.ready && (
+        <p>
+          Explore freely or return to your path.{' '}
+          <a className="text-link" href={route.href}>
+            Stage {route.focus.number + 1} ·{' '}
+            {route.next?.task?.title ?? route.focus.title} <Icon name="arrow" size={15} />
+          </a>
+        </p>
+      )}
       <p>
         Each work needs two clean MIDI readings at practice tempo or a teacher’s positive
         live check. Then show control on two days, including one listener or teacher. A
@@ -174,6 +182,9 @@ function Learn({ p }: { p: WorkProgress }) {
         <a className="text-link" href={lessonUrl(w)}>
           All sections &amp; drills <Icon name="arrow" size={15} />
         </a>
+        <a className="text-link" href={rangeUrl(w.id)}>
+          Check the 88-key version →
+        </a>
         <a className="text-link" href={songUrl(w.id, 'classical')}>
           Full score
         </a>
@@ -198,7 +209,11 @@ function Shape({ p }: { p: WorkProgress }) {
   const { work: w } = p;
   const focus = p.repair?.bar ?? w.recover;
   const total = courses[w.id].bars;
-  const s = { ...whole(w), from: Math.max(1, focus - 1), to: Math.min(total, focus + 2) };
+  const s = {
+    ...whole(w, compactScore(useProgressStore().settings)),
+    from: Math.max(1, focus - 1),
+    to: Math.min(total, focus + 2),
+  };
   return (
     <div className="dp-stack">
       <h2>Start at bar {focus}</h2>
@@ -236,7 +251,7 @@ function Shape({ p }: { p: WorkProgress }) {
 function Perform({ p, now }: { p: WorkProgress; now: number }) {
   const { work: w, runs, score } = p;
   const { settings } = useProgressStore();
-  const [written, set] = useState(false);
+  const [written, set] = useState(!compactScore(settings));
   const intention = settings.diploma?.intentions?.[w.id];
   return (
     <div className="dp-stack">
@@ -253,7 +268,7 @@ function Perform({ p, now }: { p: WorkProgress; now: number }) {
           checked={written}
           onChange={(e) => set(e.target.checked)}
         />{' '}
-        Record pitches as written (default is 61 keys)
+        Record pitches as written
       </label>
       <div className="dp-actions">
         <a
@@ -285,6 +300,7 @@ function Perform({ p, now }: { p: WorkProgress; now: number }) {
   );
 }
 function Sample({ work, from }: { work: Work; from: number }) {
+  const compact = compactScore(useProgressStore().settings);
   useScore(work.id);
   const { listening, listenScore, busy, issue } = useAudition();
   const span = { from, to: Math.min(from + 1, courses[work.id].bars) };
@@ -296,7 +312,7 @@ function Sample({ work, from }: { work: Work; from: number }) {
           void listenScore(
             work.id,
             performanceClip(
-              passage(work.id, span, 'together', true),
+              passage(work.id, span, 'together', compact),
               speedOf(work.tempo, 1)
             )
           )

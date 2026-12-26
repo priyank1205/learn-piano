@@ -1,3 +1,4 @@
+import { slips } from '../teaching/diagnosis.ts';
 import { tuneUrl } from '../book/tunes.ts';
 import { Guide } from '../teaching/Classroom.tsx';
 import Hands, { Seat } from '../technique/Hands.tsx';
@@ -628,6 +629,24 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 : result.message}
           </p>
           {!preview && <LeanNote ms={result.lean} />}
+          {!silent &&
+            lesson.kind !== 'ear' &&
+            result.result !== 'pass' &&
+            (result.problem || result.trouble !== undefined) && (
+              <Guide
+                id={'path/' + key}
+                auto={false}
+                preview={preview}
+                cue="Try one small exercise, then reconnect the phrase."
+                problem={
+                  result.problem ??
+                  slips(study.steps, take?.notes ?? [], hand.targets) ?? {
+                    at: result.trouble!,
+                  }
+                }
+                build={() => pathLesson(lesson, index, bpm, true, result.trouble)}
+              />
+            )}
           {progressError}
           <div className="study-actions">
             {daily && (result.result === 'pass' || preview) ? (
@@ -760,6 +779,11 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                     : coaching[lesson.id]![0]
                 }
                 help={wrong !== undefined}
+                problem={
+                  wrong !== undefined && !ear
+                    ? { at: cursor, played: [wrong] }
+                    : undefined
+                }
                 auto={!small && !review && !hand.cursor}
                 before={() => {
                   if (!guided && !ear) reset(true);

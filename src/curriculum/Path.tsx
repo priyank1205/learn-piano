@@ -30,7 +30,8 @@ import Studio from './Studio.tsx';
 import './path.css';
 import { describe, isStageSong } from './stagePiece.ts';
 import { SkillsLink } from '../mastery/SkillMap.tsx';
-import { examPlan } from '../exam/plan.ts';
+import { progression, type Progression } from '../mastery/progression.ts';
+import { StageFinish } from '../mastery/Checkpoint.tsx';
 import ProgrammeLink from '../recital/Link.tsx';
 import { findWork, workUrl, programmes } from '../recital/programmes.ts';
 const Programme = lazy(() => import('../recital/Programme.tsx'));
@@ -247,16 +248,17 @@ function Choose({ map }: { map: Journey }) {
 }
 
 function Overview({
-  map,
+  route,
   selected,
   review,
 }: {
-  map: Journey;
+  route: Progression;
   selected: StageProgress;
   review?: number;
 }) {
   const { stage, number, next, tune, done, cleared, total } = selected;
-  const current = map.active === selected;
+  const map = route.path;
+  const current = route.focus === selected;
   const [error, fail] = useState(false);
   const [busy, save] = useState(false);
   const { settings } = useProgressStore();
@@ -264,7 +266,7 @@ function Overview({
   const manual = map.picked >= 0;
   const reminder = map.due;
   const now = usePracticeTime();
-  const exam = examPlan(store.sessions, now).stages[number]!;
+  const check = route.at(selected);
   const previous = next && map.latest.get(studyKey(next.lesson, next.index));
   async function pick(start?: string) {
     fail(false);
@@ -278,19 +280,9 @@ function Overview({
       save(false);
     }
   }
-  const go = done
-    ? map.finished
-      ? '#/diploma'
-      : stageUrl(map.active.stage)
-    : selected.url;
-  const title = done
-    ? map.finished
-      ? 'Continue to Diploma'
-      : 'Continue your path'
-    : selected.title;
-  const cta = done
-    ? title
-    : next || tune
+  const title = selected.title;
+  const cta =
+    next || tune
       ? ((tune ? tune.attempts.length : previous) ? 'Resume' : 'Start') + ' · ' + title
       : selected.check
         ? (selected.check.started ? 'Resume · ' : 'Start · ') + title
@@ -330,6 +322,12 @@ function Overview({
             </a>
             <a className="text-link" href="#/musicality?expression">
               Expressive mastery
+            </a>
+            <a className="text-link" href="#/artistry">
+              Independent artistry
+            </a>
+            <a className="text-link" href="#/musicianship">
+              Advanced musicianship
             </a>
             <a className="text-link" href="#/ensemble">
               Ensemble playing
@@ -394,76 +392,71 @@ function Overview({
           {map.stages.map((p) => (
             <option key={p.stage.id} value={p.stage.id}>
               {p.number + 1} · {p.stage.level}
-              {p === map.active ? ' · Current' : ''}
+              {p === route.focus ? ' · Current' : ''}
             </option>
           ))}
         </select>
       </label>
-      <section
-        className="path-hero"
-        style={artwork(stage.art ?? stage.pieces[0] ?? 'after-hours')}
-      >
-        <div className="date-line">
-          {stageNumber(number)} · {stage.level}
-        </div>
-        <h2>{stage.title}</h2>
-        <p>
-          {selected.check
-            ? describe(selected.check.next)
-            : !cleared
-              ? bridge[stage.id]
-              : stage.goal}
-        </p>
-        <div className="path-controls">
-          {isProject ? (
-            <a href={stageUrl(stage)} className="action primary">
-              <Icon name="previous" size={16} /> Back to stage
-            </a>
-          ) : (
-            <a className="action primary" href={go}>
-              {cta} <Icon name="arrow" size={16} />
-            </a>
-          )}
-          {!current && !done && (
-            <button disabled={busy} onClick={() => void pick(stage.id)}>
-              Make this my start
-            </button>
-          )}
-          {!current && (
-            <a className="text-link" href="#/path">
-              My stage
-            </a>
-          )}
-        </div>
-        {error && <p role="alert">Couldn’t save that change. Try again.</p>}
-        <div className="path-count">
-          <div>
-            <i style={{ width: (100 * cleared) / total + '%' }} />
-          </div>
-          {done ? 'Lessons complete' : cleared + ' of ' + total + ' steps'}
-        </div>
-      </section>
-      <ProgrammeLink index={number} now={now} />
-      <SkillsLink stage={selected} exam={exam} now={now} />
-      {done && (
-        <a className="path-proof" href={'#/exam?stage=' + stage.id}>
-          <span>
-            <strong>
-              {exam.level === 'confirmed'
-                ? 'Skills confirmed on fresh music'
-                : exam.level === 'passed'
-                  ? 'One independent check passed'
-                  : 'Check your skills on fresh music'}
-            </strong>
-            <small>
-              {exam.level === 'open'
-                ? exam.count + ' of 4 papers · Independent of your lessons'
-                : 'Sight-reading, technique, ear and a new piece'}
-            </small>
-          </span>
-          <Icon name="arrow" size={18} />
-        </a>
+      {done && !isProject ? (
+        <StageFinish check={check} route={route} now={now} />
+      ) : (
+        <>
+          <section
+            className="path-hero"
+            style={artwork(stage.art ?? stage.pieces[0] ?? 'after-hours')}
+          >
+            <div className="date-line">
+              {stageNumber(number)} · {stage.level}
+            </div>
+            <h2>{stage.title}</h2>
+            <p>
+              {selected.check
+                ? describe(selected.check.next)
+                : !cleared
+                  ? bridge[stage.id]
+                  : stage.goal}
+            </p>
+            <div className="path-controls">
+              {isProject ? (
+                <a href={stageUrl(stage)} className="action primary">
+                  <Icon name="previous" size={16} /> Back to stage
+                </a>
+              ) : (
+                <a className="action primary" href={selected.url}>
+                  {cta} <Icon name="arrow" size={16} />
+                </a>
+              )}
+              {!current && !done && map.active !== selected && (
+                <button disabled={busy} onClick={() => void pick(stage.id)}>
+                  Make this my start
+                </button>
+              )}
+              {!current && (
+                <a className="text-link" href="#/path">
+                  My stage
+                </a>
+              )}
+            </div>
+            {error && <p role="alert">Couldn’t save that change. Try again.</p>}
+            <div className="path-count">
+              <div>
+                <i style={{ width: (100 * cleared) / total + '%' }} />
+              </div>
+              {done ? 'Lessons complete' : cleared + ' of ' + total + ' steps'}
+            </div>
+          </section>
+          <ProgrammeLink programme={check.programme} />
+          <SkillsLink check={check} />
+        </>
       )}
+      {route.pending &&
+        route.pending.stage !== selected &&
+        route.pending.waiting.length > 0 && (
+          <a href={stageUrl(route.pending.stage.stage)} className="text-link">
+            Stage {route.pending.stage.number + 1} · See checks for later{' '}
+            <Icon name="arrow" size={15} />
+          </a>
+        )}
       {isProject && (
         <section className="path-box" key={isProject.key}>
           <div className="date-line">Performance review</div>
@@ -472,7 +465,7 @@ function Overview({
       )}
       <div className="path-columns">
         <div className="path-body">
-          {stage.id === 'virtuoso' && (
+          {stage.id === 'virtuoso' && !done && (
             <a className="text-link" href="#/diploma">
               After Level 10 · Diploma studio <Icon name="arrow" size={16} />
             </a>
@@ -597,14 +590,18 @@ function Overview({
               aria-current={selected === p ? 'page' : undefined}
             >
               <span>
-                {p.done ? (
+                {p.done && route.at(p).complete ? (
                   <Icon name="check" size={14} />
                 ) : (
                   String(p.number + 1).padStart(2, '0')
                 )}
               </span>
               {p.stage.level}
-              {p === map.active && !map.finished && <small>Now</small>}
+              {p === route.focus && !route.ready ? (
+                <small>Now</small>
+              ) : (
+                p.done && !route.at(p).complete && <small>Lessons done</small>
+              )}
             </a>
           ))}
           <a href="#/diploma">
@@ -679,12 +676,13 @@ export default function Path({ query }: { query: URLSearchParams }) {
     );
   }
   if (query.has('choose')) return <Choose map={map} />;
+  const route = progression(s.settings, s.sessions, now, map);
   const selected =
-    map.stages.find((p) => p.stage.id === query.get('stage')) ?? map.active;
+    map.stages.find((p) => p.stage.id === query.get('stage')) ?? route.focus;
   return (
     <Overview
       key={selected.stage.id}
-      map={map}
+      route={route}
       selected={selected}
       review={query.has('review') ? Number(query.get('review')) : undefined}
     />

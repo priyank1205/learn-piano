@@ -239,7 +239,13 @@ export default function Ensemble({ query }: { query: URLSearchParams }) {
         <span className="mu-label">Phase 4 · Collaboration</span>
       </div>
       {study || project ? (
-        <Rehearsal task={study} c={c} refresh={refresh} direct={query.has('live')} />
+        <Rehearsal
+          task={study}
+          c={c}
+          refresh={refresh}
+          direct={query.has('live')}
+          solo={query.has('solo')}
+        />
       ) : (
         <Home plan={plan} c={c} active={!!state?.active} />
       )}

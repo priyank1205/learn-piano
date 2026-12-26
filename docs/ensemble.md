@@ -1,6 +1,6 @@
 # Ensemble playing
 
-Open **Path → Ensemble playing** or `#/ensemble`. Pick a role and start with one passage. **Add to Practise** brings one optional suggestion to Tonight and Practise. A saved rehearsal clears the suggestion for today.
+Open **Path → Ensemble playing** or `#/ensemble`. Pick a role and start with one passage. **Add to Practise** includes ensemble studies in the [daily rotation](mastery.md#one-step-for-today). Choose **Partner** under **Adjust today** when someone can rehearse with you.
 
 ## First rehearsal
 

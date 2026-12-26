@@ -1,3 +1,5 @@
+import { useProgressStore } from '../store/index.ts';
+import { compactScore } from '../keyboard/range.ts';
 import { courses } from '../song/course/plan.ts';
 import { passage, performanceClip } from '../song/course/music.ts';
 import { trainingUrl } from '../performance/plan.ts';
@@ -20,7 +22,8 @@ export default function Concert({
   const { song } = lesson;
   const arc = arcs[song]!;
   const course = courses[song];
-  const full = { ...artSelection(lesson), from: 1, to: course.bars };
+  const compact = compactScore(useProgressStore().settings);
+  const full = { ...artSelection(lesson, compact), from: 1, to: course.bars };
   return (
     <details
       className="coach-info concert-arc"
@@ -46,7 +49,7 @@ export default function Concert({
                   void sound.play(
                     key,
                     performanceClip(
-                      passage(song, span, 'together', true),
+                      passage(song, span, 'together', compact),
                       Math.round(0.82 * course.tempo)
                     )
                   );

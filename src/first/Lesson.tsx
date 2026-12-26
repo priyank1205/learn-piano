@@ -210,6 +210,7 @@ function Guided({
           cue="Watch the keys move before you try."
           auto={!part}
           help={!!help}
+          problem={help && kind !== 'ear' ? { at: part, evidence: help } : undefined}
           build={() => ({
             title: content.title,
             why:

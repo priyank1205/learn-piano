@@ -54,7 +54,9 @@ export function useTaps(preview: boolean, done: (times: number[], run: Run) => v
   const onTap = useEffectEvent(tap);
   useEffect(() => {
     if (preview) return;
-    return midi.subscribe((e) => e.type === 'on' && onTap(e.ts));
+    return midi.subscribe(
+      (e) => e.type === 'on' && e.portId === midi.connectedInput?.id && onTap(e.ts)
+    );
   }, [preview]);
   useEffect(() => {
     const before = audio.mode;

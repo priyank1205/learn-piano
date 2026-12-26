@@ -1,3 +1,4 @@
+import { notate } from '../auto/notate.ts';
 import { make } from '../auto/index.ts';
 import { barsIn } from '../music.ts';
 import type { OwnId } from '../plan.ts';
@@ -71,11 +72,19 @@ export const nameFrom = (file: string) =>
     .trim();
 
 /** Everything about a song that can be shown before it is saved. */
-export function draft(id: OwnId, source: Source, roles: Roles, point: number) {
+export function draft(
+  id: OwnId,
+  source: Source,
+  roles: Roles,
+  point: number,
+  compact = true
+) {
   const raw = toRaw(source, roles, point);
   if (raw.notes.length < 8)
     throw new Error('Choose at least one line with some notes in it.');
-  const { score, lesson } = make(id, raw);
+  // Keep the existing section map stable for a later switch in either direction.
+  const { score: copy, lesson } = make(id, raw);
+  const score = compact || !copy.moved.length ? copy : notate(raw, false);
   const bars = score.bars - (score.first ? 0 : 1);
   const notes = [
     ...source.notes,
@@ -85,15 +94,19 @@ export function draft(id: OwnId, source: Source, roles: Roles, point: number) {
     ...(source.tempo
       ? []
       : ['The file doesn’t say how fast to play, so the app guessed.']),
-    ...(score.moved.length > score.bars / 3
-      ? [
-          'It was written for a bigger keyboard. Notes were moved an octave in ' +
-            score.moved.length +
-            ' bars.',
-        ]
-      : score.moved.length
-        ? [barsIn(score.moved) + ' had notes moved an octave to fit 61 keys.']
-        : []),
+    ...(!compact
+      ? score.moved.length
+        ? ['Some notes go beyond 88 keys and have moved into the piano’s range.']
+        : []
+      : score.moved.length > score.bars / 3
+        ? [
+            'It was written for a bigger keyboard. Notes were moved an octave in ' +
+              score.moved.length +
+              ' bars.',
+          ]
+        : score.moved.length
+          ? [barsIn(score.moved) + ' had notes moved an octave to fit 61 keys.']
+          : []),
   ];
   return {
     raw,

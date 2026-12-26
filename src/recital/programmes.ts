@@ -255,12 +255,12 @@ export function completeScore(w: Work, compact = true): Selection {
   return {
     song: w.id,
     full: isCourse(w.id),
-    compact,
+    compact: !isCourse(w.id) || compact,
     part: w.id === 'first-snow' ? 'right' : 'together',
     from: 1,
     to: w.bars,
   };
 }
-export function recallScore(w: Work): Selection {
-  return { ...completeScore(w), from: w.restart, to: w.restart + 1 };
+export function recallScore(w: Work, compact = true): Selection {
+  return { ...completeScore(w, compact), from: w.restart, to: w.restart + 1 };
 }

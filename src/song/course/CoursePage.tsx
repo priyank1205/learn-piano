@@ -1,8 +1,9 @@
+import { compactScore, rangeUrl } from '../../keyboard/range.ts';
 import { useMemo, useState, useRef } from 'react';
 import { useMidiState } from '../../midi.ts';
 import { trainingUrl } from '../../performance/plan.ts';
 import type { Performance } from '../../portfolio/capture.ts';
-import { store } from '../../store/index.ts';
+import { store, useProgressStore } from '../../store/index.ts';
 import Icon from '../../Icon.tsx';
 import { pieceUrl } from '../../lesson/pieces/index.ts';
 import { piece, shelfUrl, songUrl, type Shelf } from '../catalog.ts';
@@ -51,7 +52,10 @@ export default function CoursePage({
     ? nextTask(path, previewed, previewLast)
     : nextTask(path, progress.completed, progress.last);
   const [open, expand] = useState(next.chapter.start);
-  const [compact, setCompact] = useState(link?.compact ?? progress.compact);
+  const equipment = useProgressStore().settings;
+  const [compact, setCompact] = useState(
+    link?.compact ?? compactScore(equipment, progress.compact)
+  );
   const [bpm, tempo] = useState(
     progress.bpm ?? Math.max(36, Math.round(course.tempo * 0.5))
   );
@@ -327,6 +331,11 @@ export default function CoursePage({
           </label>
         )}
       </div>
+      {hasRangeChoice && (
+        <a className="text-link" href={rangeUrl(id)}>
+          Compare the changed bars →
+        </a>
+      )}
       <div className="course-meter" aria-hidden="true">
         {course.chapters.map((c) => (
           <i

@@ -1,15 +1,10 @@
-import LivePrompt from './live/Prompt.tsx';
-import EnsemblePrompt from './ensemble/Prompt.tsx';
-import ExpressivePrompt from './expression/Prompt.tsx';
-import { dueDate, latestCheck } from './validation/plan.ts';
+import { sizeOf } from './keyboard/range.ts';
+import { planDay } from './daily/schedule.ts';
+import { startToday } from './daily/start.ts';
 import './mastery/skills.css';
-import { workUrl } from './recital/programmes.ts';
-import { nextPerformance } from './recital/plan.ts';
-import { freeDay, preferences } from './planner/plan.ts';
 import { pickedStage } from './curriculum/entry.ts';
 import { usePracticeTime } from './journey/usePracticeTime.ts';
 import { useState } from 'react';
-import { session } from './audio/index.ts';
 import { itemsForNode, planSession } from './drills/index.ts';
 
 import {
@@ -20,16 +15,14 @@ import {
   type SessionRow,
 } from './store/index.ts';
 import type { NodeProgress } from './schedule/index.ts';
-import { practicePlan, skills } from './first/profile.ts';
-import { coachedPlan, todayText, tracks } from './daily/coach.ts';
+import { practicePlan } from './first/profile.ts';
+import { opening } from './daily/steps.ts';
 import { count } from './words.ts';
 
 import Icon from './Icon.tsx';
 import type { IconName } from './Icon.tsx';
 import type { Track } from './tree.ts';
-import { stageOf, UPPER } from './lesson/stages.ts';
-import { longPlan } from './lesson/today.ts';
-import { syllabus } from './curriculum/syllabus.ts';
+
 import PathLink from './curriculum/PathLink.tsx';
 import SongLink from './song/SongLink.tsx';
 import './home.css';
@@ -160,33 +153,24 @@ export default function Home() {
   const intro = s.settings.firstSession;
   // Set pieces need longer than ten minutes, unless the pianist says otherwise.
   const picked = intro?.profile ? 0 : pickedStage(s.settings);
-  const stage = stageOf(s.settings, s.sessions, now);
-  const upper = stage >= UPPER;
-  const lastCheck = latestCheck(s.settings.validation, now);
-  const concert = nextPerformance(s.settings, s.sessions, now, stage);
-  const minutes = upper ? preferences(s.settings.planner, UPPER).minutes : 10;
-  const plan = coachedPlan(
-    s.settings,
-    s.recentReps,
-    s.sessions,
+  const day = planDay({
+    settings: s.settings,
+    rows: s.sessions,
+    reps: s.recentReps,
     now,
-    10,
-    undefined,
-    minutes > 10
+  });
+  const { coach: plan, total: minutes, mode, bookmark } = day;
+  const continuing = mode === 'resume' || !!bookmark;
+  const fresh = (mode === 'focus' || mode === 'timed') && !continuing;
+  const today = dayStart(now);
+  const played = new Set(
+    s.sessions
+      .filter((r) => counts(r) && r.startTs >= weekStart(now) && r.startTs <= now)
+      .map((r) => dayStart(r.startTs))
   );
-  const later =
-    minutes > 10
-      ? longPlan(s.sessions, now, syllabus[stage]!.id, minutes - 10, s.pieces, s.settings)
-      : [];
-  const free =
-    freeDay(s.settings.planner, now) &&
-    !s.sessions.some((r) => counts(r) && dayStart(r.startTs) === dayStart(now));
-  const welcome =
-    (free ? 'A free day in your plan. Play if you feel like it. ' : '') +
-    todayText(plan) +
-    (later.length
-      ? ' After that, ' + later.map((p) => p.pick.title).join(', then ') + '.'
-      : '');
+  const free = day.free && !played.has(today) && fresh;
+  const cue =
+    day.lead?.cue ?? (mode === 'timed' && !bookmark ? opening(plan) : day.detail);
   const blocks = practicePlan(intro?.profile, s.recentReps);
   const firstPlan = intro?.profile && !s.sessions.some(counts) ? blocks : null;
   const focus = firstPlan
@@ -198,132 +182,155 @@ export default function Home() {
 
   return (
     <div className="home">
-      <section className="hero">
+      <section className="hero tonight">
         <div className="hero-content">
           <div className="date-line">
-            <Icon name="moon" size={17} />
+            <Icon name={mode === 'done' ? 'check' : 'moon'} size={17} />
             {dateFormat.format(now)}
           </div>
-          <h1>Tonight’s practice</h1>
           {s.status === 'error' ? (
             <p role="alert">Couldn’t load your progress. {s.error}</p>
           ) : (
-            <div className="plan-meta">
-              <span>
-                <Icon name="clock" />
-                {minutes} min
-              </span>
-              <span>
-                <Icon name="sparkle" />
-                {skills[plan.focus]}
-                {plan.tune
-                  ? plan.tune.stagePiece
-                    ? ' + ' + plan.tune.title
-                    : plan.tune.section
-                      ? ' + a set piece'
-                      : ' + a tune'
-                  : plan.pick
-                    ? ' + ' + tracks[plan.pick.track].name
-                    : ''}
-                {later.length > 0 && !plan.tune && ' + set pieces'}
-              </span>
-            </div>
+            <>
+              <h1>{day.title}</h1>
+              {(fresh || continuing) && (
+                <div className="plan-meta">
+                  <span>
+                    <Icon name={continuing ? 'repeat' : 'clock'} size={16} />
+                    {continuing ? 'In progress' : minutes + ' min'}
+                    {free
+                      ? ' · Free day'
+                      : day.lead
+                        ? ' · ' + day.lead.label
+                        : plan.gentle
+                          ? ' · Welcome back'
+                          : ''}
+                  </span>
+                </div>
+              )}
+              <p>
+                {free ? 'Play if you feel like it. ' : ''}
+                {cue}
+              </p>
+              <div className="hero-actions">
+                <a
+                  className="action primary"
+                  href="#/daily?start"
+                  onClick={() => startToday()}
+                >
+                  <Icon name={fresh ? 'piano' : 'arrow'} />
+                  {day.action}
+                </a>
+                {fresh && minutes !== 3 && (
+                  <a
+                    className="quick-try"
+                    href="#/daily?minutes=3&start"
+                    onClick={() => startToday(3)}
+                  >
+                    Just 3 minutes
+                  </a>
+                )}
+                {(fresh || continuing) && (
+                  <a className="quick-try" href="#/daily">
+                    {mode === 'resume'
+                      ? 'Reflect & finish'
+                      : bookmark
+                        ? 'Finish or change plan'
+                        : 'Adjust today'}{' '}
+                    <Icon name="sliders" size={15} />
+                  </a>
+                )}
+              </div>
+            </>
           )}
-          {welcome && <p>{welcome}</p>}
-          <div className="hero-actions">
-            <a
-              className="action primary"
-              href={'#/daily?start' + (upper ? '&minutes=' + minutes : '')}
-              onClick={() => void session.start()}
-            >
-              <Icon name="piano" />
-              Start practising
-            </a>
-            <a
-              className="action secondary"
-              href="#/daily?minutes=3&start"
-              onClick={() => void session.start()}
-            >
-              <Icon name="clock" size={16} />3 min
-            </a>
-            <a href="#/daily" className="text-link">
-              Adjust today’s plan <Icon name="sliders" size={16} />
-            </a>
-          </div>
         </div>
       </section>
-      {lastCheck && now >= dueDate(lastCheck.ts) && !resume && (
-        <a className="fit-link" href="#/journey?progress">
-          <Icon name="progress" size={20} />
+      <details className="home-drawer">
+        <summary>
           <span>
-            <strong>What stayed with you?</strong>
-            <small>Try your weekly check before warming up · 2 min</small>
-          </span>
-          <Icon name="arrow" size={16} />
-        </a>
-      )}
-      {!resume && (
-        <>
-          <LivePrompt />
-          <ExpressivePrompt />
-          <EnsemblePrompt />
-        </>
-      )}
-      {concert && (
-        <a className="fit-link" href={workUrl(concert.w)}>
-          <Icon name="song" size={20} />
-          <span>
-            <strong>
-              {concert.w.title} · {concert.status}
-            </strong>
+            This week{' '}
             <small>
-              Stage {concert.index + 1} performance · {Math.min(2, concert.days)} of 2
-              days
+              {played.size
+                ? count(played.size, 'day') + ' played'
+                : mode === 'done'
+                  ? 'Reflection saved'
+                  : mode === 'rest'
+                    ? 'Rest day'
+                    : 'Start when you’re ready'}
             </small>
           </span>
-          <Icon name="arrow" size={16} />
-        </a>
-      )}
-      <a
-        className="first-link"
-        href={
-          unchecked
-            ? '#/check'
-            : picked
-              ? '#/path?choose'
-              : resume || !intro?.profile
-                ? '#/first'
-                : firstPlan
-                  ? '#/fingerprint'
-                  : '#/plan'
-        }
-      >
-        <Icon name="sparkle" />
-        {unchecked
-          ? 'Check your keyboard so your timing is marked fairly · 1 min'
-          : picked
-            ? 'You started at stage ' + (picked + 1) + ' · Change it'
-            : resume
-              ? 'Resume first session'
-              : firstPlan
-                ? 'Your musical fingerprint'
-                : intro?.profile
-                  ? 'Your 10-minute practice plan'
-                  : 'Find your starting point · 5 min'}{' '}
-        <Icon name="arrow" size={17} />
-      </a>
-      <PathLink />
-      <div className="dashboard">
-        <PracticeFocus
-          nodes={
-            focus.length
-              ? focus
-              : available.filter((p) => p.lifecycle === 'complete').slice(0, 3)
-          }
-        />
+          <span className="week-dots" aria-hidden="true">
+            {Array.from({ length: 7 }, (_, i) => {
+              const at = new Date(weekStart(now));
+              at.setDate(at.getDate() + i);
+              return (
+                <i
+                  key={i}
+                  className={
+                    played.has(at.getTime())
+                      ? 'played'
+                      : at.getTime() === today
+                        ? 'today'
+                        : ''
+                  }
+                />
+              );
+            })}
+          </span>
+        </summary>
         <WeekCard sessions={s.sessions} now={now} />
-      </div>
-      <SongLink recommendation={plan.place?.song} />
+      </details>
+      <details className="home-drawer">
+        <summary>
+          Explore your learning path <small>Pieces, drills &amp; piano setup</small>
+        </summary>
+        <div className="home-extra">
+          <a
+            className="first-link"
+            href={
+              unchecked
+                ? '#/check'
+                : picked
+                  ? '#/path?choose'
+                  : resume || !intro?.profile
+                    ? '#/first'
+                    : firstPlan
+                      ? '#/fingerprint'
+                      : '#/plan'
+            }
+          >
+            <Icon name="sparkle" />
+            {unchecked
+              ? 'Check your keyboard so your timing is marked fairly · 1 min'
+              : picked
+                ? 'You started at stage ' + (picked + 1) + ' · Change it'
+                : resume
+                  ? 'Resume first session'
+                  : firstPlan
+                    ? 'Your musical fingerprint'
+                    : intro?.profile
+                      ? 'Your 10-minute practice plan'
+                      : 'Find your starting point · 5 min'}{' '}
+            <Icon name="arrow" size={17} />
+          </a>
+          <PathLink />
+          <a className="text-link" href="#/piano">
+            My piano · {sizeOf(s.settings)} keys ·{' '}
+            {sizeOf(s.settings) === 61 ? 'Switch to 88 keys' : 'Check changed bars'}{' '}
+            <Icon name="arrow" size={16} />
+          </a>
+
+          <PracticeFocus
+            nodes={
+              focus.length
+                ? focus
+                : available.filter((p) => p.lifecycle === 'complete').slice(0, 3)
+            }
+          />
+
+          <SongLink recommendation={plan.place?.song} />
+        </div>
+      </details>
       {s.backupOverdue() && (
         <a className="text-link" href="#/journey">
           Back up your practice history <Icon name="arrow" />

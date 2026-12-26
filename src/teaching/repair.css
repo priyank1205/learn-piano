@@ -1,0 +1,109 @@
+.repair {
+  max-width: 720px;
+}
+.repair-card {
+  border: 1px solid var(--glass-line);
+  border-radius: 20px;
+  padding: clamp(18px, 3vw, 32px);
+  background: linear-gradient(130deg, #222139, #171821);
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.repair-card h1 {
+  font: 400 clamp(28px, 4vw, 42px)/1.08 var(--serif);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.repair-card :is(h1, p),
+.repair-more p {
+  margin: 0;
+}
+.repair-card p,
+.repair-more p {
+  color: var(--ink-80);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.repair-more {
+  margin: 12px 0;
+  color: var(--ink-70);
+  font-size: 14px;
+}
+.repair-more summary {
+  cursor: pointer;
+  padding: 5px 0;
+  color: var(--gold);
+}
+.repair-more p,
+.repair-more .teach-choices {
+  margin-top: 10px;
+}
+.repair-card small,
+.repair > small {
+  color: var(--ink-60);
+}
+.repair-reason {
+  padding: 4px 0 4px 15px;
+  border-left: 2px solid var(--gold-40);
+}
+.repair-reason b,
+.repair-line span[aria-current],
+.repair-land span {
+  color: var(--gold);
+  font-weight: 500;
+}
+.repair-land {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 14px;
+}
+.repair-land svg {
+  max-height: 105px;
+  width: 100%;
+}
+.repair-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
+}
+.repair-line span {
+  display: grid;
+  flex: 1 1 65px;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 5px;
+  border-radius: 10px;
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  text-align: center;
+}
+.repair-line span[aria-current] {
+  border-color: var(--gold-40);
+  background: var(--gold-14);
+}
+.repair-line span[data-past='true'] {
+  color: var(--ok);
+}
+.repair .first-board {
+  overflow-x: auto;
+}
+.repair .teach-choices button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold-40);
+}
+@media (max-width: 500px) {
+  .repair .teach-controls .primary {
+    width: 100%;
+  }
+  .repair-card {
+    gap: 10px;
+  }
+  .repair-line span {
+    flex-basis: 46px;
+    font-size: 14px;
+  }
+}

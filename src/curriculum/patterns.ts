@@ -19,7 +19,7 @@ export interface Study {
 
 export function pitch(name: string) {
   const key = Note.midi(name);
-  if (key === null || key < 36 || key > 96) throw new RangeError(name);
+  if (key === null || key < 21 || key > 108) throw new RangeError(name);
   return key;
 }
 

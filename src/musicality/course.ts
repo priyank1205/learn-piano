@@ -484,7 +484,7 @@ const places: Place[] = [
   ['prelude-in-e-minor', 1, 2, 'together'],
   ['prelude-in-e-minor', 23, 25, 'together'],
 ];
-export function projectFor(id: string | null) {
+export function projectFor(id: string | null, compact = true) {
   const l = byId(id);
   if (!l) return;
   const [song, from, to, part] = places[l.stage]!;
@@ -494,7 +494,7 @@ export function projectFor(id: string | null) {
     to: l.stage === 0 && (l.skill === 'Voicing' || l.skill === 'Pedalling') ? 2 : to,
     part: l.skill === 'Voicing' || l.skill === 'Pedalling' ? 'together' : part,
     full: true,
-    compact: true,
+    compact,
   };
   const goal = {
     Dynamics:
@@ -515,7 +515,7 @@ export function projectFor(id: string | null) {
       bar: from,
       side: selection.part === 'together' ? undefined : selection.part,
       full: true,
-      compact: true,
+      compact,
     },
   };
 }

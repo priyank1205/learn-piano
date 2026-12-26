@@ -308,6 +308,7 @@ export function warmUps(
     needs,
     stage: path.active.number + 1,
     path: path.active,
+    journey: path,
     rest: technique.pause,
     technique: t,
     music: mPick,

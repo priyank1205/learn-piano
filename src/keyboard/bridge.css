@@ -1,0 +1,198 @@
+.piano-bridge,
+.bridge-panel,
+.bridge-stack {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.piano-bridge {
+  max-width: 760px;
+  margin: auto;
+}
+.bridge-panel {
+  padding: clamp(18px, 4vw, 34px);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+}
+.bridge-hero {
+  background: linear-gradient(128deg, #222338, #151525 85%);
+}
+.bridge-panel h2 {
+  font: 400 clamp(28px, 4vw, 38px)/1.1 var(--serif);
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.bridge-panel p,
+.piano-bridge small {
+  color: var(--ink-70);
+  line-height: 1.5;
+  margin: 0;
+  text-wrap: pretty;
+}
+.bridge-meta,
+.bridge-panel strong,
+.bridge-live {
+  color: var(--gold);
+  font-weight: 500;
+}
+.bridge-live:empty {
+  display: none;
+}
+.bridge-live {
+  position: fixed;
+  bottom: 24px;
+  right: 22px;
+  pointer-events: none;
+  background: #1e1d30;
+  padding: 10px 16px;
+  border-radius: 12px;
+  z-index: 4;
+  animation: bridge-save 2.4s forwards;
+}
+@keyframes bridge-save {
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.bridge-meta,
+.bridge-panel label,
+.bridge-axis,
+.bridge-panel summary,
+.bridge-totals {
+  font-size: 14px;
+}
+.bridge-actions,
+.bridge-axis,
+.bridge-totals {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.bridge-totals,
+.bridge-axis {
+  justify-content: space-between;
+  color: var(--ink-70);
+}
+.bridge-totals {
+  border-block: 1px solid var(--glass-line);
+  padding: 14px 0;
+}
+.bridge-panel button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: #e9b86815;
+}
+.bridge-panel :is(input:not([type='checkbox']), select) {
+  max-width: 100%;
+  min-width: 0;
+  color: var(--ink);
+  border: 1px solid var(--glass-line);
+  border-radius: 10px;
+  padding: 10px;
+  background: #202031;
+  font: inherit;
+}
+.bridge-panel :is(.bridge-piece, form label) {
+  display: grid;
+  gap: 6px;
+  color: var(--ink-70);
+}
+.bridge-piece select {
+  font-size: 17px;
+}
+.bridge-panel summary {
+  cursor: pointer;
+  color: var(--ink-70);
+  overflow-wrap: anywhere;
+}
+.bridge-panel details[open] summary {
+  margin-bottom: 14px;
+}
+.bridge-panel :is(.action, button) {
+  justify-self: start;
+}
+.bridge-panel .read-sheet {
+  border-radius: 14px;
+  padding: 12px;
+  overflow: auto;
+  background: #faf4e9;
+  color: #26232a;
+}
+.bridge-keys {
+  height: clamp(54px, 9vw, 90px);
+  display: flex;
+  gap: 1px;
+  margin-bottom: -8px;
+  isolation: isolate;
+}
+.bridge-keys i {
+  flex: 1;
+  position: relative;
+  border-radius: 1px 1px 3px 3px;
+  background: #f2ecdd;
+}
+.bridge-keys i[data-new='true'] {
+  background: #e1bd7b;
+}
+.bridge-keys i.black {
+  height: 62%;
+  z-index: 1;
+  flex: 0;
+}
+.bridge-keys i.black::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 100%;
+  width: clamp(3px, 1vw, 8px);
+  background: #10111d;
+  border-radius: 0 0 2px 2px;
+}
+.bridge-keys i[data-off='true'] {
+  opacity: 0.22;
+}
+.bridge-keys i[data-c='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 8%;
+  left: 15%;
+  width: 70%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #9d5b16;
+}
+@media (max-width: 540px) {
+  .bridge-panel {
+    gap: 14px;
+  }
+  .bridge-totals {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .bridge-actions {
+    gap: 8px;
+  }
+  .bridge-keys {
+    gap: 0.5px;
+  }
+}
+
+/* The 61-key compass starts nine white keys in, with seven beyond C7. */
+.bridge-axis {
+  position: relative;
+}
+.bridge-axis[data-short='true'] {
+  padding: 0 13.46% 0 17.31%;
+}
+.bridge-axis strong {
+  position: absolute;
+  left: 45%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}

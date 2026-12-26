@@ -1,0 +1,35 @@
+# Advanced musicianship
+
+Choose **Path → Advanced musicianship** or open `#/musicianship`. Start with **Hear home**. Each study uses one three-part piano example and one musical decision at a time. The studies work across 12 keys on either a 61-key or 88-key instrument.
+
+## A ten-minute study
+
+1. **Hear**. Sing the requested voice, then play it back in the same register. Listen again as often as you need. Isolate the line, hear a difficult change slowly or reveal the notes to make it guided practice.
+2. **Understand**. Follow the lines, play the parts separately and answer a question about the music. The harmony labels and explanation appear after the correct answer.
+3. **Interpret**. Record A and B. Compare both in context and choose the reading that communicates your intention. Different studies use a change of touch, a breath, a delayed resolution or a broader ending.
+4. **Create**. Replace the top line. Sketch one note per change at your own pace or play over the other voices at 76 bpm after four clicks. Replay the result. You can keep revising and compare your latest line with the first version.
+
+You can leave after any completed step. The next visit returns to the unfinished study. Changing key starts the study again. Completed versions stay in **My listening library**.
+
+## The chapters
+
+| Chapter | Study material | Project |
+| --- | --- | --- |
+| Hear the destination | Cadences, deceptive endings, suspensions, minor leading notes | Make one ending sound open and another final. |
+| Follow the harmony | Applied dominants, mode mixture, augmented sixths, pivot chords | Compare a plain and a chromatic reading of a passage. |
+| Think in voices | Ground bass, pedal points, guide tones, tritone substitution | Make an inner line recognisable to a listener. |
+| Develop an idea | Imitation, chromatic descent, irregular accents, ternary form | Turn a bar into a miniature with a contrasting middle. |
+
+After exploring the four studies in a chapter, try the project in your repertoire. Write down your intention, what you or a listener heard and one specific revision. These reflections stay separate from measured work.
+
+## Evidence and scheduling
+
+Select **Add to daily practice** or **Adjust today → Studios in my rotation → Musicianship**. The coach can suggest unfinished work, projects and new-key checks in sessions of at least ten minutes. Rest, short visits and the regular practice option still take priority.
+
+- **Explored** counts completed studies, including screen sketches. Each skill bar uses the latest all-MIDI run for each study.
+- **Transferred** requires an earlier all-MIDI study and a successful return on a later local day in another key. The return asks for a second voice and a different question. Match the pitches without hints or corrections, preserve the written spacing at your own pace and answer on the first try. A guided restart in the same key that day remains guided.
+- In the listening check, each gap between attacks is divided by its written beat length. The largest deviation from the median must be at most 35% on the return. The interpretation check looks for a difference of at least 15 percentage points in the selected timing measure. These are practice criteria. They still need calibration with musicians.
+- Play the creative response live for a transfer check. Its first attack at each change, allowing an anticipation of 0.18 beats, supplies the outline. Extra notes stay audible. The app checks the stated constraint and requires a replay and your listening judgement. It cannot decide artistic quality, tone, voicing or stylistic authenticity.
+- This device keeps unfinished steps, summaries, the three latest completed versions per study and four reflections per project. Replays use note events, timing and releases. They contain no microphone audio. No course grades or concert-readiness checks are awarded.
+
+Run `npm test -- src/musicianship src/daily/schedule.test.ts` for the listening, capture, analysis, interpretation, creation and scheduling checks.

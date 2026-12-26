@@ -1,3 +1,8 @@
+import { correction, sizeOf } from './keyboard/range.ts';
+import { useMidiState } from './midi.ts';
+import { currentVisit } from './daily/schedule.ts';
+import { startToday } from './daily/start.ts';
+import { usePracticeTime } from './journey/usePracticeTime.ts';
 import Classroom from './teaching/Classroom.tsx';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Inspector from './Inspector.tsx';
@@ -15,9 +20,14 @@ import { counts, store, useProgressStore } from './store/index.ts';
 const ProgressCheck = lazy(() => import('./validation/Progress.tsx'));
 const Live = lazy(() => import('./live/Studio.tsx'));
 const Concert = lazy(() => import('./concert/Studio.tsx'));
+const Artistry = lazy(() => import('./artistry/Studio.tsx'));
+const Musicianship = lazy(() => import('./musicianship/Studio.tsx'));
 const Ensemble = lazy(() => import('./ensemble/Ensemble.tsx'));
 const Diploma = lazy(() => import('./diploma/Diploma.tsx'));
 const Musicality = lazy(() => import('./musicality/Musicality.tsx'));
+import { validVisit } from './teaching/returns.ts';
+const Notebook = lazy(() => import('./teaching/Notebook.tsx'));
+const PianoBridge = lazy(() => import('./keyboard/PianoBridge.tsx'));
 const Check = lazy(() => import('./keyboard/Check.tsx'));
 const Exam = lazy(() => import('./exam/Exam.tsx'));
 const Planner = lazy(() => import('./planner/Planner.tsx'));
@@ -48,6 +58,7 @@ const NAV = [
 ] as const;
 
 const WORKSHOP = [
+  { path: '/piano', label: 'My piano', icon: 'piano' },
   { path: '/check', label: 'Keyboard check', icon: 'metronome' },
   { path: '/grader', label: 'Grader bench', icon: 'sliders' },
   { path: '/audio', label: 'Sound & clock', icon: 'sound' },
@@ -77,7 +88,6 @@ function useHashRoute() {
   return {
     raw,
     query: params,
-    minutes: params.get('minutes') === '3' ? (3 as const) : (10 as const),
     // A longer session is the daily ten minutes, then set pieces.
     total: Math.min(60, Number(params.get('minutes')) || 0),
     launch: params.has('start'),
@@ -155,21 +165,17 @@ function Workshop({ route }: { route: string }) {
 }
 
 export default function App() {
-  const {
-    raw,
-    route,
-    query,
-    deck,
-    piece,
-    view,
-    easy,
-    opening,
-    minutes,
-    total,
-    launch,
-    own,
-  } = useHashRoute();
+  const { raw, route, query, deck, piece, view, easy, opening, total, launch, own } =
+    useHashRoute();
   const s = useProgressStore();
+  const now = usePracticeTime();
+  const savedVisit = currentVisit(s.settings.coach, now);
+  const visit =
+    (savedVisit?.task.area === 'coaching' &&
+      !validVisit(savedVisit.task.href, s.settings)) ||
+    (savedVisit?.task.area === 'range' && sizeOf(s.settings) !== 88)
+      ? undefined
+      : savedVisit;
   const first = ['/first', '/fingerprint', '/plan'].includes(route);
   const profile = s.settings.firstSession?.profile;
   const welcome =
@@ -201,6 +207,8 @@ export default function App() {
                   route === '/improv' ||
                   route === '/live' ||
                   route === '/concert' ||
+                  route === '/artistry' ||
+                  route === '/musicianship' ||
                   route === '/ensemble' ||
                   route === '/diploma' ||
                   route === '/roadmap' ||
@@ -217,7 +225,8 @@ export default function App() {
   useEffect(() => {
     void store.load();
   }, []);
-  const shift = s.settings.keyboard?.shiftMs ?? 0;
+  const port = useMidiState().connectedInput?.id;
+  const shift = correction(s.settings, port);
   useEffect(() => {
     session.shiftMs = shift;
   }, [shift]);
@@ -225,45 +234,51 @@ export default function App() {
     document.title =
       (first
         ? 'First session'
-        : route === '/concert'
-          ? 'Concert readiness'
-          : route === '/live'
-            ? 'Live performance'
-            : route === '/ensemble'
-              ? 'Ensemble playing'
-              : route === '/diploma'
-                ? 'Diploma studio'
-                : route === '/performance'
-                  ? 'Performance studio'
-                  : route === '/portfolio'
-                    ? 'Performance portfolio'
-                    : route === '/add'
-                      ? 'Add a song'
-                      : route === '/musicality'
-                        ? 'Musicality'
-                        : route === '/technique'
-                          ? 'Technique'
-                          : route === '/improv'
-                            ? 'Improvisation'
-                            : route === '/roadmap'
-                              ? 'Your piano roadmap'
-                              : route === '/planner'
-                                ? 'Your plan'
-                                : route === '/exam'
-                                  ? 'Stage exams'
-                                  : route === '/reading'
-                                    ? 'Sight-reading'
-                                    : route === '/tunes' || route === '/piece'
-                                      ? route === '/tunes'
-                                        ? 'Tune book'
-                                        : own
-                                          ? 'Your pieces'
-                                          : 'Set pieces'
-                                      : route === '/theory'
-                                        ? 'Music theory'
-                                        : route === '/ear'
-                                          ? 'Ear training'
-                                          : current.label) + ' · Learn Piano';
+        : route === '/teacher'
+          ? 'Practice notes'
+          : route === '/concert'
+            ? 'Concert readiness'
+            : route === '/live'
+              ? 'Live performance'
+              : route === '/artistry'
+                ? 'Independent artistry'
+                : route === '/musicianship'
+                  ? 'Advanced musicianship'
+                  : route === '/ensemble'
+                    ? 'Ensemble playing'
+                    : route === '/diploma'
+                      ? 'Diploma studio'
+                      : route === '/performance'
+                        ? 'Performance studio'
+                        : route === '/portfolio'
+                          ? 'Performance portfolio'
+                          : route === '/add'
+                            ? 'Add a song'
+                            : route === '/musicality'
+                              ? 'Musicality'
+                              : route === '/technique'
+                                ? 'Technique'
+                                : route === '/improv'
+                                  ? 'Improvisation'
+                                  : route === '/roadmap'
+                                    ? 'Your piano roadmap'
+                                    : route === '/planner'
+                                      ? 'Your plan'
+                                      : route === '/exam'
+                                        ? 'Stage exams'
+                                        : route === '/reading'
+                                          ? 'Sight-reading'
+                                          : route === '/tunes' || route === '/piece'
+                                            ? route === '/tunes'
+                                              ? 'Tune book'
+                                              : own
+                                                ? 'Your pieces'
+                                                : 'Set pieces'
+                                            : route === '/theory'
+                                              ? 'Music theory'
+                                              : route === '/ear'
+                                                ? 'Ear training'
+                                                : current.label) + ' · Learn Piano';
   }, [current, first, route, own]);
   if (
     welcome ||
@@ -274,7 +289,12 @@ export default function App() {
   if (route === '/daily' && s.status === 'ready')
     return (
       <Suspense fallback={<main aria-busy="true" />}>
-        <Daily key={minutes} minutes={minutes} total={total} launch={launch} />
+        <Daily
+          key={query.toString()}
+          total={total}
+          launch={launch}
+          routine={query.has('routine')}
+        />
       </Suspense>
     );
   if (first && s.status === 'ready')
@@ -299,7 +319,7 @@ export default function App() {
               <a
                 key={r.path}
                 href={'#' + r.path + (r.path === '/daily' ? '?start' : '')}
-                onClick={r.path === '/daily' ? () => void session.start() : undefined}
+                onClick={r.path === '/daily' ? () => startToday() : undefined}
                 aria-current={current === r ? 'page' : undefined}
               >
                 <Icon name={r.icon} size={17} /> {r.label}
@@ -314,6 +334,24 @@ export default function App() {
         </div>
       </header>
       <main>
+        {visit && route !== '/' ? (
+          <a className="coach-return" href="#/daily">
+            <Icon name="piano" size={17} />
+            <span>
+              <strong>{visit.task.title}</strong> <span>{visit.task.cue}</span>
+            </span>{' '}
+            <strong>Reflect &amp; finish</strong>
+          </a>
+        ) : (
+          query.has('checkpoint') && (
+            <a
+              className="text-link"
+              href={'#/path?stage=' + encodeURIComponent(query.get('checkpoint')!)}
+            >
+              <Icon name="previous" size={15} /> Review stage progress
+            </a>
+          )
+        )}
         <Classroom key={route}>
           {workshop && route !== '/check' && (
             <h1 className="page-title">{workshop.label}</h1>
@@ -322,6 +360,18 @@ export default function App() {
             <Inspector />
           ) : route === '/audio' ? (
             <AudioScreen />
+          ) : route === '/teacher' ? (
+            <Suspense fallback={<p aria-busy="true">Opening practice notes…</p>}>
+              <Notebook key={query.toString()} query={query} />
+            </Suspense>
+          ) : route === '/piano' ? (
+            <Suspense fallback={<p aria-busy="true">Opening your piano…</p>}>
+              {s.status === 'ready' ? (
+                <PianoBridge key={query.toString()} query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load your progress. Reload to try again.</p>
+              ) : null}
+            </Suspense>
           ) : route === '/check' ? (
             <Suspense fallback={<p aria-busy="true">Opening the check…</p>}>
               {s.status === 'ready' ? (
@@ -353,6 +403,8 @@ export default function App() {
             route === '/exam' ||
             route === '/planner' ||
             route === '/diploma' ||
+            route === '/artistry' ||
+            route === '/musicianship' ||
             route === '/ensemble' ||
             route === '/live' ||
             route === '/concert' ||
@@ -373,6 +425,10 @@ export default function App() {
                   <Live key={query.toString()} query={query} />
                 ) : route === '/concert' ? (
                   <Concert key={query.toString()} query={query} />
+                ) : route === '/artistry' ? (
+                  <Artistry />
+                ) : route === '/musicianship' ? (
+                  <Musicianship key={query.toString()} query={query} />
                 ) : route === '/ensemble' ? (
                   <Ensemble key={query.toString()} query={query} />
                 ) : route === '/diploma' ? (

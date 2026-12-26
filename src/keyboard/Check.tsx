@@ -1,3 +1,4 @@
+import { checkedPiano, sizeOf } from './range.ts';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { audio, session } from '../audio/index.ts';
 import Instrument from '../first/Instrument.tsx';
@@ -61,14 +62,16 @@ function Card({
 }
 
 function Keys({ done }: { done: (low?: number, high?: number) => void }) {
+  const port = useMidiState().connectedInput?.id;
+  const size = sizeOf(useProgressStore().settings);
   const [[low, high], press] = useState<number[]>([]);
   useEffect(
     () =>
       midi.subscribe((e) => {
-        if (e.type !== 'on') return;
+        if (e.type !== 'on' || e.portId !== port) return;
         press((k) => (k.length < 2 && !k.includes(e.pitch) ? [...k, e.pitch] : k));
       }),
-    []
+    [port]
   );
   const range = low !== undefined && high !== undefined ? keysOf(low, high) : undefined;
   const steps = Math.abs(range?.moved ?? 0);
@@ -125,8 +128,12 @@ function Keys({ done }: { done: (low?: number, high?: number) => void }) {
       <Instrument
         preview={false}
         onKey={() => {}}
-        range={[36, 96]}
-        guide={range ? [] : [low === undefined ? 36 : 96]}
+        range={[21, 108]}
+        guide={
+          range
+            ? []
+            : [low === undefined ? (size === 88 ? 21 : 36) : low === 21 ? 108 : 96]
+        }
         caption="MIDI · Listening"
       >
         {[low, high]
@@ -268,6 +275,7 @@ export default function Check() {
   const { prepare, busy, issue } = useAudition();
   const [preview, setPreview] = useState(false);
   const [step, go] = useState<Step>();
+  const [inputId, identify] = useState<string>();
   const [ends, setEnds] = useState<[number, number]>();
   const [reading, setReading] = useState<Reading>();
   const [shift, setShift] = useState(0);
@@ -281,12 +289,20 @@ export default function Check() {
 
   async function save(next: Partial<KeyboardCheck>) {
     if (preview) return;
+    if (step && inputId !== connectedInput?.id) {
+      fail(true);
+      return;
+    }
     fail(false);
     try {
       const base = { at: Date.now(), shiftMs: 0, spreadMs: 0, delayMs: null };
-      await store.writeSettings({
-        keyboard: { ...base, ...store.settings.keyboard, ...next, at: Date.now() },
-      });
+      await store.writeSettings(
+        checkedPiano(
+          store.settings,
+          { ...base, ...store.settings.keyboard, ...next, at: Date.now() },
+          next.spreadMs !== undefined ? connectedInput : undefined
+        )
+      );
     } catch {
       fail(true);
     }
@@ -314,6 +330,8 @@ export default function Check() {
     setTaps(inOrder(times, run.start + shift, run.beats))
   );
   async function start(screen: boolean) {
+    setEnds(undefined);
+    identify(undefined);
     setPreview(screen);
     if (!(await prepare(screen))) return;
     audio.resetCounters();
@@ -383,6 +401,12 @@ export default function Check() {
       </div>
 
       {!step && (
+        <a href="#/piano" className="text-link">
+          {sizeOf(settings)} keys · Switch piano or check changed bars{' '}
+          <Icon name="arrow" size={16} />
+        </a>
+      )}
+      {!step && (
         <Card
           title={saved ? allowed(saved.shiftMs) : 'Three quick steps'}
           detail={
@@ -417,7 +441,9 @@ export default function Check() {
 
       {step === 'keys' && (
         <Keys
+          key={connectedInput?.id}
           done={(low, high) => {
+            identify(connectedInput?.id);
             setEnds(low === undefined || high === undefined ? undefined : [low, high]);
             move('beat');
           }}

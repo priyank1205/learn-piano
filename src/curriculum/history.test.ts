@@ -783,3 +783,82 @@ it('keeps the same stage repair across a daily save, backup and restore', async 
     goal: plan.check,
   });
 });
+
+it('preserves lesson passes, timings, raw MIDI and annotations when changing piano and importing a backup', async () => {
+  const {
+    remember: mark,
+    switchPiano,
+    checkedPiano,
+    sizeOf,
+    transferPlan,
+  } = await import('../keyboard/range.ts');
+  const { pieceAttempts, pieceProgress } = await import('../lesson/progress.ts');
+  await store.load();
+  const piece = taughtPiece('fur-elise')!;
+  const section = piece.sections[0]!;
+  const ts = Date.now() - 6000;
+  const bars = [89, 99, 101, 125];
+  const calibration = {
+    low: 36,
+    high: 96,
+    at: ts,
+    shiftMs: 18,
+    delayMs: null,
+    spreadMs: 6,
+  };
+  await store.writeSettings(
+    checkedPiano(store.settings, calibration, { name: 'Keyboard', id: 'small' })
+  );
+  const event = decodeMessage([144, 60, 100], 6500, {
+    portId: 'small',
+    seq: 1,
+    now: () => 6500,
+  })!;
+  for (const offset of [0, 1000]) {
+    await store.saveStudy(
+      {
+        key: 'piece/' + piece.id + '/' + section.id,
+        mode: 'timed',
+        bpm: piece.tempo,
+        result: 'pass',
+        ts: ts + offset,
+        ms: 4500,
+        piece: {
+          id: piece.id,
+          section: section.id,
+          step: 'beat',
+          accuracy: 1,
+          pulse: 1,
+          good: true,
+        },
+      },
+      [event],
+      6000
+    );
+  }
+  const status = () =>
+    pieceProgress(piece, pieceAttempts(store.sessions), Date.now()).sections[0]!.passed;
+  expect(status()).toBe(true);
+  const before = await store.exportBackup();
+  await store.writeSettings(switchPiano(store.settings, 88));
+  expect(status()).toBe(true);
+  expect(store.settings.keyboard).toBeUndefined();
+  expect(transferPlan(store.settings.transfer, piece.id, bars, Date.now()).next).toBe(89);
+  const transfer = mark(undefined, piece.id, bars, 89, {
+    printed: 'p.4',
+    fingering: 'LH 5',
+    range: { by: 'self', clear: true, ts },
+  });
+  await store.writeSettings({ transfer });
+  const saved = JSON.parse(JSON.stringify(await store.exportBackup())) as Backup;
+  await store.writeSettings({ ...switchPiano(store.settings, 61), transfer: undefined });
+  await store.importBackup(saved);
+  expect(sizeOf(store.settings)).toBe(61);
+  expect(store.settings.keyboard).toEqual(calibration);
+  expect(status()).toBe(true);
+  expect(store.settings.transfer).toEqual(transfer);
+  expect(transferPlan(store.settings.transfer, piece.id, bars, Date.now()).next).toBe(99);
+  const after = await store.exportBackup();
+  expect(after.sessionLog).toEqual(before.sessionLog);
+  expect(after.rawMidi).toEqual(before.rawMidi);
+});

@@ -4,7 +4,9 @@ import Icon, { type IconName } from '../Icon.tsx';
 import TakePlayer from '../daily/TakePlayer.tsx';
 import { demonstration, takeaway, type Focus } from '../daily/music.ts';
 import { skills } from '../first/profile.ts';
-import { session } from '../audio/index.ts';
+import { opening } from '../daily/steps.ts';
+import { startToday } from '../daily/start.ts';
+import { planDay, type DayPlan } from '../daily/schedule.ts';
 import { dayStart, useProgressStore } from '../store/index.ts';
 import type { NodeProgress } from '../schedule/mastery.ts';
 import { pieceFor, recordings, sequence, type Recording } from './plan.ts';
@@ -17,13 +19,7 @@ import {
   skillMap,
   weekStory,
 } from './insights.ts';
-import {
-  coachedPlan,
-  todayText,
-  tracks,
-  outcomeText,
-  type CoachPlan,
-} from '../daily/coach.ts';
+import { tracks, outcomeText, type CoachPlan } from '../daily/coach.ts';
 import PathLink from '../curriculum/PathLink.tsx';
 import SongLink from '../song/SongLink.tsx';
 import './journey.css';
@@ -58,27 +54,31 @@ function Week({ rows, now }: { rows: Recording[]; now: number }) {
   );
 }
 
-function NextPractice({ plan }: { plan: CoachPlan }) {
-  const piece = pieceFor(plan.focus, plan.alternate);
+function NextPractice({ day }: { day: DayPlan }) {
+  const play = day.mode === 'timed' || day.mode === 'focus';
   return (
     <section className="panel journey-next">
       <div className="date-line">
         <Icon name="moon" size={16} />
-        {plan.gentle ? 'Welcome back' : 'Next practice'} · 10 min
+        Daily coach
+        {day.bookmark || day.mode === 'resume'
+          ? ' · In progress'
+          : play && ' · ' + day.total + ' min'}
       </div>
-      <h2>{piece.title}</h2>
-      <p>{todayText(plan) ?? piece.tip}</p>
+      <h2>{day.title}</h2>
+      <p>
+        {day.lead?.cue ??
+          (day.mode === 'timed' && !day.bookmark ? opening(day.coach) : day.detail)}
+      </p>
       <div className="journey-cta">
-        <a
-          href="#/daily?start"
-          onClick={() => void session.start()}
-          className="primary action"
-        >
-          Start practising <Icon name="arrow" size={16} />
+        <a href="#/daily?start" onClick={() => startToday()} className="primary action">
+          {day.action} <Icon name="arrow" size={16} />
         </a>
-        <a href="#/daily?minutes=3" className="text-link">
-          Try 3 min
-        </a>
+        {(play || day.mode === 'resume') && (
+          <a href="#/daily" className="text-link">
+            {day.mode === 'resume' ? 'Reflect & finish' : 'Adjust today'}
+          </a>
+        )}
       </div>
     </section>
   );
@@ -277,8 +277,8 @@ function MapView({
           <p>{piece.tip}</p>
         </div>
         {active ? (
-          <a className="text-link" href="#/daily">
-            Practise this <Icon name="arrow" size={15} />
+          <a className="text-link" href="#/daily?start" onClick={() => startToday()}>
+            Today’s practice <Icon name="arrow" size={15} />
           </a>
         ) : target ? (
           <a className="text-link" href={'#/free?deck=' + target.nodeId}>
@@ -299,7 +299,13 @@ export default function Journey({ progress }: { progress: Progress }) {
   const s = useProgressStore();
   const now = usePracticeTime();
   const rows = recordings(s.sessions);
-  const plan = coachedPlan(s.settings, s.recentReps, s.sessions, now);
+  const day = planDay({
+    settings: s.settings,
+    reps: s.recentReps,
+    rows: s.sessions,
+    now,
+  });
+  const plan = day.coach;
   return (
     <>
       <a className="fit-link" href="#/journey?progress">
@@ -312,7 +318,7 @@ export default function Journey({ progress }: { progress: Progress }) {
       </a>
       <div className="journey-overview">
         <Week rows={rows} now={now} />
-        <NextPractice plan={plan} />
+        <NextPractice day={day} />
       </div>
       <a className="song-link portfolio-link" href="#/portfolio">
         <Icon name="waveform" size={33} />
@@ -324,6 +330,16 @@ export default function Journey({ progress }: { progress: Progress }) {
           Open portfolio <Icon name="arrow" size={16} />
         </span>
       </a>
+      {!!s.settings.teaching?.checks?.length && (
+        <a className="fit-link" href="#/teacher">
+          <Icon name="sparkle" size={22} />
+          <span>
+            <strong>Practice notes</strong>
+            <small>See what helped and recheck a tricky spot.</small>
+          </span>
+          <Icon name="arrow" size={16} />
+        </a>
+      )}
       <PathLink />
       <SongLink recommendation={plan.place?.song} />
       <Archive rows={rows} plan={plan} now={now} />

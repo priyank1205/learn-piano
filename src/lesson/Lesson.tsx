@@ -1,3 +1,5 @@
+import { compactScore } from '../keyboard/range.ts';
+import { useEdition } from './score.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Turn, type DailyTune, type Result } from '../book/Player.tsx';
 import { practicePace } from '../diploma/pace.ts';
@@ -10,9 +12,9 @@ import type { WriteStudy } from '../daily/lesson.ts';
 import Icon from '../Icon.tsx';
 import { barOf } from '../reading/check.ts';
 import { timeOf, type Part } from '../reading/music.ts';
-import { store } from '../store/index.ts';
+import { store, useProgressStore } from '../store/index.ts';
 import { drillFor } from './drills.ts';
-import { barsIn, sectionPage, spotFor, wholePage } from './music.ts';
+import { barsIn, startOf, sectionPage, spotFor, wholePage } from './music.ts';
 import { nameOf } from './open.ts';
 import { pieceUrl } from './pieces/index.ts';
 import { pass, passed, speedOf, speeds, type Spot, type LessonPiece } from './plan.ts';
@@ -55,13 +57,12 @@ export default function Lesson({
   const drills = spots.flatMap((s, i) => s.drills.map((_, j) => [i, j] as const));
   const drillKey = (i: number, j: number) => spots[i]!.id + '/' + j;
   const single =
-    piece.diploma &&
     section &&
     initialBar !== undefined &&
     Number.isInteger(initialBar) &&
-    initialBar >= section.from &&
+    initialBar >= startOf(id, section) &&
     initialBar <= section.to
-      ? initialBar - section.from
+      ? initialBar - startOf(id, section)
       : undefined;
   const [step, go] = useState<Step>(single === undefined ? progress.next : 'beat');
   const [at, choose] = useState<readonly [number, number]>(
@@ -69,11 +70,13 @@ export default function Lesson({
   );
   const [bar, focus] = useState<number | undefined>(single);
   const [speed, setSpeed] = useState(() =>
-    piece.diploma
-      ? progress.clean && single === undefined
-        ? 2
-        : 0
-      : resumeSpeed(tempo, progress)
+    single !== undefined
+      ? 0
+      : piece.diploma
+        ? progress.clean
+          ? 2
+          : 0
+        : resumeSpeed(tempo, progress)
   );
   const pace =
     piece.diploma && !isOwn(id) ? practicePace(id, tempo, progress) : undefined;
@@ -85,11 +88,13 @@ export default function Lesson({
   const [failed, retry] = useState<Parameters<WriteStudy>>();
   const clean = Math.max(progress.clean, takes);
 
+  const compact = compactScore(useProgressStore().settings);
+  const edition = useEdition(piece.id, compact);
   const drilling = step === 'spots';
   const spot = drilling ? spots[at[0]]! : undefined;
   const drill = useMemo(
-    () => (spot ? drillFor(piece, spot.drills[at[1]]!) : undefined),
-    [piece, spot, at]
+    () => (spot ? drillFor(piece, spot.drills[at[1]]!, edition) : undefined),
+    [piece, spot, at, edition]
   );
   const drillDone = (i: number, j: number) =>
     progress.drills.has(drillKey(i, j)) || seen.has(drillKey(i, j));
@@ -101,8 +106,10 @@ export default function Lesson({
 
   const full = useMemo(
     () =>
-      section ? sectionPage(piece, section) : wholePage(piece, nameOf(piece.id).title),
-    [piece, section]
+      section
+        ? sectionPage(piece, section, edition)
+        : wholePage(piece, nameOf(piece.id).title, edition),
+    [piece, section, edition]
   );
   const page = useMemo(() => {
     const shown = drill?.page ?? full;
@@ -195,6 +202,7 @@ export default function Lesson({
         piece: {
           id,
           diploma: piece.diploma,
+          compact,
           section: section?.id ?? WHOLE,
           step,
           drill: drilling ? drillKey(at[0], at[1]) : undefined,
@@ -280,7 +288,7 @@ export default function Lesson({
       const following = drills[now + 1];
       const title = following
         ? following[0] === at[0]
-          ? drillFor(piece, spots[following[0]]!.drills[following[1]]!).name
+          ? drillFor(piece, spots[following[0]]!.drills[following[1]]!, edition).name
           : 'Next spot'
         : 'Right hand';
       const on = forward(

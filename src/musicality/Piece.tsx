@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { useMemo, useState } from 'react';
 import { store, useProgressStore } from '../store/index.ts';
 import { barLabel } from '../song/course/music.ts';
@@ -16,7 +17,11 @@ const cues = {
 };
 export default function Piece({ l }: { l: Lesson }) {
   const { settings } = useProgressStore();
-  const { music, span, song, bpm, project } = useMemo(() => pieceFor(l), [l]);
+  const compact = compactScore(settings);
+  const { music, span, song, bpm, project } = useMemo(
+    () => pieceFor(l, compact),
+    [l, compact]
+  );
   const key = [song, span.from, span.to].join('.');
   const saved = settings.musicality?.mixes?.[key];
   const [mix, set] = useState<Mix>(() => saved ?? { ...plain, [l.skill]: 1 });
@@ -53,7 +58,7 @@ export default function Piece({ l }: { l: Lesson }) {
         <h2>{piece(song).title}</h2>
         <p>
           Start with {l.skill.toLowerCase()}. Change one thing at a time. Your choices
-          play together on the 61-key score.
+          play together {compact ? 'on the 61-key copy' : 'at the written pitches'}.
         </p>
         <svg
           viewBox="0 0 600 110"
@@ -64,7 +69,7 @@ export default function Piece({ l }: { l: Lesson }) {
             <rect
               key={i}
               x={(n.at / duration) * 595}
-              y={103 - (n.pitch - 36) * 1.6}
+              y={compact ? 103 - (n.pitch - 36) * 1.6 : 103 - (n.pitch - 21) * 1.1}
               width={Math.max(3, (n.duration / duration) * 595)}
               height={4.5}
               rx={2.25}

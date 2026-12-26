@@ -153,11 +153,18 @@ export default function Spotlight({
           </button>
         )}
         <button disabled={flow.lessonSaving} onClick={context.leave}>
-          {flow.work.outcome || flow.work.applied || over ? 'Move on' : 'Skip for now'}
+          {flow.work.outcome || flow.work.applied || over
+            ? 'Next · Learn the phrase'
+            : 'Skip for now'}
           <Icon name="arrow" size={15} />
         </button>
       </div>
-      {!paused && <p className="coach-reason">{pick.reason}</p>}
+      {!paused && (
+        <details className="coach-reason">
+          <summary>Why this lesson?</summary>
+          {pick.reason}
+        </details>
+      )}
       <Suspense fallback={<p role="status">Opening {pick.title}…</p>}>
         {pick.track === 'reading' ? (
           <Reading />

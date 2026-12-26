@@ -372,6 +372,16 @@ export default function Session({
             </button>
           </p>
         )}
+        {easy && trouble !== undefined && !work && done.repair === undefined && (
+          <Guide
+            id={'technique/' + lesson.id}
+            auto={false}
+            preview={preview}
+            problem={{ at: trouble, evidence: result.message }}
+            cue="Try one change with a different approach."
+            build={() => techniqueLesson(lesson, ex, done.bpm, trouble)}
+          />
+        )}
         {easy && timed && (
           <div className="tc-stats">
             <span>
@@ -908,6 +918,7 @@ function Player({
               preview={preview}
               auto={!loop && !work && !hand.cursor}
               help={wrong !== undefined}
+              problem={wrong !== undefined ? { at: index, played: [wrong] } : undefined}
               cue={hint ?? 'Watch the fingers, then try one change at a time.'}
               before={() => hand.suspend(performance.now())}
               after={() => hand.resume(performance.now())}

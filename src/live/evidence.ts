@@ -10,14 +10,18 @@ import { isCourse } from '../song/course/plan.ts';
 import { audience, wholeRun, type Step } from './path.ts';
 import type { Project } from './plan.ts';
 
-export function scope(p: Project, landmark = false): Selection | undefined {
+export function scope(
+  p: Project,
+  landmark = false,
+  compact = true
+): Selection | undefined {
   if (!p.song || !p.bars) return;
   const from = landmark && p.bar ? p.bar : 1;
   return {
     song: p.song,
     part: p.song === 'first-snow' ? 'right' : 'together',
     full: isCourse(p.song),
-    compact: true,
+    compact: !isCourse(p.song) || compact,
     from,
     to: landmark ? Math.min(p.bars, from + 1) : p.bars,
   };
@@ -48,9 +52,10 @@ export function observe(
   step: Step,
   events: NormalizedEvent[],
   end: number,
-  ts: number
+  ts: number,
+  compact = true
 ): Observation {
-  const s = scope(p, step === 'blank');
+  const s = scope(p, step === 'blank', compact);
   const notes = events.filter((e) => e.type === 'on');
   const first = notes[0];
   if (!s || (!wholeRun(step) && step !== 'blank')) return {};

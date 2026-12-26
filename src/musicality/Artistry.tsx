@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { useMemo, useState, useRef } from 'react';
 import { useProgressStore, store } from '../store/index.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
@@ -163,13 +164,14 @@ export default function Artistry({ query }: { query: URLSearchParams }) {
   const [reading, setReading] = useState<'A' | 'B'>('A');
   const container = useRef<HTMLDivElement>(null);
   const sound = useSound();
+  const compact = compactScore(settings);
   const examples = useMemo(
     () => ({
-      A: interpret(topic, topic.a, slow),
-      B: interpret(topic, topic.b, slow),
-      mine: interpret(topic, shape, slow),
+      A: interpret(topic, topic.a, slow, compact),
+      B: interpret(topic, topic.b, slow, compact),
+      mine: interpret(topic, shape, slow, compact),
     }),
-    [topic, shape, slow]
+    [topic, shape, slow, compact]
   );
   const detail = difference(topic);
   const selection =
@@ -558,7 +560,7 @@ export default function Artistry({ query }: { query: URLSearchParams }) {
                 const id = 'history-' + r.ts;
                 silence();
                 if (sound.track !== id)
-                  void sound.play(id, interpret(topic, r.shape, slow).clip);
+                  void sound.play(id, interpret(topic, r.shape, slow, compact).clip);
               }}
             >
               <Icon name="sound" size={15} />

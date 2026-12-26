@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { useMemo } from 'react';
 import Icon from '../Icon.tsx';
 import { useProgressStore } from '../store/index.ts';
@@ -5,7 +6,7 @@ import { artwork } from '../song/catalog.ts';
 import { isCourse, type CourseId } from '../song/course/plan.ts';
 import { syllabus, stageUrl } from '../curriculum/syllabus.ts';
 import { recordUrl, trainingUrl } from '../performance/plan.ts';
-import { pageOf, useEngraved } from '../lesson/score.ts';
+import { pageOf, useEdition } from '../lesson/score.ts';
 import { arrangement } from '../reading/music.ts';
 import Sheet from '../reading/Sheet.tsx';
 import {
@@ -47,9 +48,10 @@ const sourceGoal = (p: WorkPlan) =>
       ? 'One listener or teacher review'
       : 'Self-review is enough';
 function Score({ id, title }: { id: CourseId; title: string }) {
-  const score = useEngraved(id);
+  const compact = compactScore(useProgressStore().settings);
+  const score = useEdition(id, compact);
   const music = useMemo(() => {
-    const page = pageOf(id, score.first, score.first + score.bars - 1, title);
+    const page = pageOf(id, score.first, score.first + score.bars - 1, title, score);
     // The independent assignment leaves fingering and grouping to the player.
     return arrangement({
       ...page,
@@ -59,8 +61,8 @@ function Score({ id, title }: { id: CourseId; title: string }) {
   return (
     <div className="reading rc-score">
       <p>
-        Independent study · Practice copy for 61 keys. Check the original range and
-        markings in your edition.
+        Independent study · {compact ? '61-key copy' : 'As written'}. Check the original
+        range and markings in your edition.
       </p>
       <Sheet score={music} bar={0} whole />
     </div>
@@ -184,8 +186,9 @@ function Detail({ p, plan, saved }: { p: WorkPlan; plan: Plan; saved: boolean })
   const live = url + '&live';
   const bar = fix?.r.bar ?? w.restart;
   const extra = '&programme=' + w.id;
-  const whole = completeScore(w);
-  const recall = trainingUrl(recallScore(w), 'memory') + extra;
+  const selected = compactScore(useProgressStore().settings);
+  const whole = completeScore(w, selected);
+  const recall = trainingUrl(recallScore(w, selected), 'memory') + extra;
   const repair =
     trainingUrl({ ...whole, from: Math.max(1, bar - 1), to: Math.min(w.bars, bar + 1) }) +
     '&bar=' +
@@ -196,7 +199,7 @@ function Detail({ p, plan, saved }: { p: WorkPlan; plan: Plan; saved: boolean })
   const memory = !p.recalled && p.days > 0;
   const another = plan.next && plan.next.w.id !== w.id ? plan.next : undefined;
   const review = fresh ? url + '&take=' + encodeURIComponent(fresh.id) : undefined;
-  const record = (compact = true) =>
+  const record = (compact = selected) =>
     recordUrl(completeScore(w, compact), p.days && !p.heard ? 'audience' : 'private') +
     extra;
   const finish = rest || ((pending || done) && !memory && !fix && !p.refresh && !fresh);
@@ -338,15 +341,19 @@ function Detail({ p, plan, saved }: { p: WorkPlan; plan: Plan; saved: boolean })
                     Record on MIDI <Icon name="waveform" size={16} />
                   </a>
                   {whole.full && (
-                    <a className="text-link" href={record(false)}>
-                      As written · Full range
+                    <a className="text-link" href={record(!selected)}>
+                      {selected ? 'As written · Full range' : 'Use the 61-key copy'}
                     </a>
                   )}
                 </div>
                 <small>
                   Live reviews use your feedback. For a linked recording, play with the
                   click, cover every bar and keep the take.{' '}
-                  {whole.full ? 'The default score fits 61 keys.' : ''}
+                  {whole.full
+                    ? selected
+                      ? 'Using the 61-key copy.'
+                      : 'Using written pitches.'
+                    : ''}
                 </small>
               </>
             )}

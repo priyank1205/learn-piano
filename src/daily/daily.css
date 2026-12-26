@@ -835,3 +835,202 @@
 .coach-transfer strong {
   color: var(--gold);
 }
+
+/* A single position marker stays above the current action, including
+   course activities that bring their own keyboard and controls. */
+.daily-here {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 18px;
+  align-items: baseline;
+  color: var(--ink-60);
+  font-size: 13px;
+  font-weight: 400;
+}
+.daily-here > div {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  min-width: 0;
+}
+.daily-here > div span {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.daily-here strong {
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.daily-here progress {
+  grid-column: 1/-1;
+  height: 3px;
+}
+.daily-here > span {
+  text-align: right;
+}
+.daily-loading {
+  display: grid;
+  place-content: center;
+  min-height: 60vh;
+  text-align: center;
+}
+.daily .practice-tools summary,
+.daily .session-overview summary,
+.daily .day-stop summary,
+.daily .daily-details summary,
+.daily .coach-reason summary {
+  cursor: pointer;
+  color: var(--ink-70);
+  font-size: 14px;
+  font-weight: 500;
+  padding-block: 10px;
+}
+.daily summary::marker {
+  color: var(--gold);
+}
+.daily .practice-tools[open] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.practice-tools > div,
+.daily-details > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.daily .daily-details {
+  width: min(100%, 530px);
+  margin-top: 20px;
+}
+.daily-details > div {
+  flex-direction: column;
+  padding: 12px 18px 18px;
+  border-radius: 16px;
+  background: var(--glass);
+}
+.daily-recap .daily-details .coach-evidence {
+  margin-top: 0;
+}
+.daily .daily-recap .daily-actions + .daily-details {
+  order: 1;
+}
+.daily .daily-details small {
+  font-size: 14px;
+  color: var(--ink-60);
+}
+.daily .daily-footer {
+  gap: 8px 16px;
+}
+.daily .daily-footer > div {
+  gap: 8px 14px;
+}
+.daily .daily-footer .advance-step {
+  background: transparent;
+  color: var(--ink-70);
+  border: 1px solid var(--glass-line);
+  font-weight: 400;
+}
+.daily .daily-footer .advance-step:hover {
+  color: var(--gold);
+}
+.daily .teach-invite {
+  margin: 0 auto;
+  max-width: 100%;
+  width: fit-content;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.daily .teach-invite > span {
+  display: none;
+}
+.daily .daily-paused .session-overview {
+  width: min(720px, 100%);
+  margin: 18px auto 0;
+}
+.daily .daily-paused .daily-path {
+  margin-top: 12px;
+}
+.daily .daily-paused .daily-path li {
+  color: var(--ink);
+}
+.daily-landing .daily-outline {
+  padding: 22px clamp(16px, 3vw, 32px);
+}
+.daily-landing .daily-outline .session-overview {
+  border-top: 1px solid var(--glass-line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.daily-landing .preview-note {
+  display: block;
+  margin-top: 14px;
+  max-width: 43ch;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-60);
+}
+.daily .daily-edit {
+  justify-self: center;
+  font-size: 14px;
+}
+.daily .return-options p {
+  margin: 0 0 12px;
+  color: var(--ink-60);
+}
+.daily .return-options .day-controls {
+  gap: 12px;
+}
+.daily .day-stop button {
+  margin: 6px 8px 6px 0;
+}
+@media (max-width: 670px) {
+  .daily-landing .hero.tonight h1 {
+    font-size: clamp(30px, 7.4vw, 40px);
+  }
+  .daily-here {
+    gap: 7px 12px;
+    font-size: 12px;
+  }
+  .daily-here strong {
+    font-size: 14px;
+  }
+  .daily-here > div {
+    gap: 2px;
+    flex-direction: column;
+  }
+  .daily-here > span {
+    max-width: 17ch;
+  }
+  .daily .daily-paused .daily-path,
+  .daily .daily-paused .daily-path.with-lesson {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    text-align: left;
+  }
+  .daily .daily-paused .daily-path li > span:nth-child(2) {
+    display: inline;
+  }
+  .daily .daily-paused .daily-path li {
+    gap: 2px;
+  }
+  .daily .daily-footer .advance-step {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .daily .daily-footer:has(details[open]) {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .daily *,
+  .home * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto;
+  }
+}

@@ -17,7 +17,7 @@ Before saving you see the first bars, can choose which part each hand plays, and
 
 - **Repeats** are written out in playing order, with first and second endings, D.C., D.S. and codas.
 - **Changes of time signature** are not followed. The app counts on in the main one and says so.
-- **Notes off the 61 keys** move by an octave, and the page says how many bars changed.
+- **Notes beyond your keyboard** move by octaves. [My piano](keyboard-check.md#switching-pianos) lets you compare the changed bars with the full-piano version of your file.
 - **Songs** are part of the backup file.
 
 ## In your practice

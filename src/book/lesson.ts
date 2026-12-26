@@ -26,6 +26,7 @@ export function tuneLesson(
     action: tune.tip,
     listen: 'Hum the tune as it plays. Notice which notes are long and which are short.',
     apply: tune.tip,
+    bpm,
     notes: example(score, bpm),
     study: score.study,
     staff: score,

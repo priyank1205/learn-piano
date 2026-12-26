@@ -1,4 +1,5 @@
-import { programmePlan } from '../recital/plan.ts';
+import type { Checkpoint, Progression } from './progression.ts';
+import { StageFinish } from './Checkpoint.tsx';
 import { programmeUrl } from '../recital/programmes.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
 import { type Course } from '../curriculum/entry.ts';
@@ -10,41 +11,19 @@ import Icon from '../Icon.tsx';
 import Transfer from './Transfer.tsx';
 import {
   suggestedCheck,
-  lessonUrl,
+  stepUrl,
   skillNeed,
   skillUrl,
   subjects,
-  skillProfile,
-  skillPlans,
-  stageMastery,
+  type SkillPlans,
   stageSteps,
   type SkillProfile,
 } from './skills.ts';
 import { PickLevel, SkillCheck } from './Placement.tsx';
 import './skills.css';
 
-export function SkillsLink({
-  stage,
-  exam,
-  now,
-}: {
-  stage: StageProgress;
-  exam: Standing;
-  now: number;
-}) {
-  const { settings, sessions } = useProgressStore();
-  const profile = skillProfile(
-    settings,
-    skillPlans(settings, sessions, now),
-    stage.number,
-    now
-  );
-  const proof = stageMastery(
-    stage,
-    profile,
-    exam,
-    programmePlan(stage.number, settings, sessions, now).done
-  );
+export function SkillsLink({ check: proof }: { check: Checkpoint }) {
+  const { stage } = proof;
   return (
     <a className="fit-link" href={'#/roadmap?skills&stage=' + stage.stage.id}>
       <Icon name={proof.complete ? 'check' : 'journey'} size={20} />
@@ -188,18 +167,7 @@ function Detail({
         <h2>Stage {stage + 1} goals</h2>
         <p>{subject.proof}</p>
         {skill.band.map((p) => (
-          <a
-            className="fit-step"
-            key={p.id}
-            href={
-              lessonUrl(key, p.id) +
-              (key === 'musicality' && p.done && !p.met
-                ? '&piano'
-                : key === 'improv' && p.done && !p.met
-                  ? '&unlit'
-                  : '')
-            }
-          >
+          <a className="fit-step" key={p.id} href={stepUrl(key, p)}>
             <Icon name={p.met ? 'check' : 'piano'} size={17} />
             <span>
               {p.title}
@@ -267,22 +235,22 @@ function Detail({
 
 export default function SkillMap({
   stage,
-  exam,
+  route,
+  plans,
   now,
   course,
   query,
 }: {
   stage: StageProgress;
-  exam: Standing;
+  route: Progression;
+  plans: SkillPlans;
   now: number;
   course?: Course;
   query: URLSearchParams;
 }) {
-  const { settings, sessions } = useProgressStore();
-  const plans = skillPlans(settings, sessions, now);
-  const profile = skillProfile(settings, plans, stage.number, now);
-  const performance = programmePlan(stage.number, settings, sessions, now);
-  const mastery = stageMastery(stage, profile, exam, performance.done);
+  const { settings } = useProgressStore();
+  const mastery = route.at(stage);
+  const { profile, exam, programme: performance } = mastery;
   const lead = skillNeed(plans, settings, stage.number, now).first;
   const focus =
     profile.find((p) => p.key === lead?.key) ??
@@ -331,61 +299,63 @@ export default function SkillMap({
         </select>
       </div>
       <h1>Your skills</h1>
-      {focus && (
-        <section className="fit-hero">
-          <span className="date-line">
-            {focus.started ? 'One thing to practise' : 'A place to start'} ·{' '}
-            {subjects[focus.key].title}
-          </span>
-          <h2>{focus.practice.title}</h2>
-          <p>
-            {lead?.reason ? lead.reason + ' ' : ''}
-            {focus.reason}
-          </p>
-          <div className="fit-actions">
-            <a className="action primary" href={focus.url}>
-              Practise this <Icon name="arrow" size={16} />
-            </a>
-            <a className="text-link" href={skillUrl(focus.key, stage.number)}>
-              Check my level
-            </a>
-          </div>
-        </section>
+      {stage.done ? (
+        <StageFinish check={mastery} route={route} now={now} />
+      ) : (
+        focus && (
+          <section className="fit-hero">
+            <span className="date-line">
+              {focus.started ? 'One thing to practise' : 'A place to start'} ·{' '}
+              {subjects[focus.key].title}
+            </span>
+            <h2>{focus.practice.title}</h2>
+            <p>
+              {lead?.reason ? lead.reason + ' ' : ''}
+              {focus.reason}
+            </p>
+            <div className="fit-actions">
+              <a className="action primary" href={focus.url}>
+                Practise this <Icon name="arrow" size={16} />
+              </a>
+              <a className="text-link" href={skillUrl(focus.key, stage.number)}>
+                Check my level
+              </a>
+            </div>
+          </section>
+        )
       )}
       <div className="fit-list">
         {profile.map((skill) => (
           <SkillRow key={skill.key} skill={skill} stage={stage.number} />
         ))}
       </div>
-      <section className="fit-steps">
-        <h2>
-          {mastery.complete
-            ? 'Stage mastery demonstrated'
-            : 'Stage ' + (stage.number + 1) + ' mastery'}
-        </h2>
-        <p>
-          Each goal counts separately. Keep learning while preparing your whole pieces.
-        </p>
-        <a className="fit-step" href={'#/path?stage=' + stage.stage.id}>
-          <span>Path &amp; repertoire</span>
-          {stage.cleared} / {stage.total}
-          <Icon name="arrow" size={16} />
-        </a>
-        <a className="fit-step" href={programmeUrl(stage.number)}>
-          <span>Complete performances</span>
-          {performance.count} / {performance.pieces.length}
-          <Icon name="arrow" size={16} />
-        </a>
-        <div className="fit-step">
-          <span>Skill goals</span>
-          {mastery.met} / {profile.length}
-        </div>
-        <a className="fit-step" href={'#/exam?stage=' + stage.stage.id}>
-          <span>Unfamiliar music</span>
-          {mastery.checked ? 'Passed' : exam.count + ' / 4'}
-          <Icon name="arrow" size={16} />
-        </a>
-      </section>
+      {!stage.done && (
+        <section className="fit-steps">
+          <h2>Stage {stage.number + 1} mastery</h2>
+          <p>
+            Each goal counts separately. Keep learning while preparing your whole pieces.
+          </p>
+          <a className="fit-step" href={'#/path?stage=' + stage.stage.id}>
+            <span>Path &amp; repertoire</span>
+            {stage.cleared} / {stage.total}
+            <Icon name="arrow" size={16} />
+          </a>
+          <a className="fit-step" href={programmeUrl(stage.number)}>
+            <span>Complete performances</span>
+            {performance.count} / {performance.pieces.length}
+            <Icon name="arrow" size={16} />
+          </a>
+          <div className="fit-step">
+            <span>Skill goals</span>
+            {mastery.met} / {profile.length}
+          </div>
+          <a className="fit-step" href={'#/exam?stage=' + stage.stage.id}>
+            <span>Unfamiliar music</span>
+            {mastery.checked ? 'Passed' : exam.count + ' / 4'}
+            <Icon name="arrow" size={16} />
+          </a>
+        </section>
+      )}
     </section>
   );
 }

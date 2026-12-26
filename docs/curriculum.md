@@ -1,6 +1,6 @@
 # Learning path
 
-Open **Path** from the main menu. The gold action opens the next lesson, tune or required piece in your current stage. Use the arrows beside a lesson to choose a variation or revisit a previous one. All stages are available to explore. **Make this my start** changes the suggested starting point without granting any passes. **How it works** lets you restore your assessment suggestion.
+Open **Path** from the main menu. The gold action opens the next lesson, tune, required piece or [stage check](mastery.md#after-the-last-lesson). Use the arrows beside a lesson to choose a variation or revisit a previous one. All stages are available to explore. **Make this my start** changes the suggested starting point without granting any passes. **How it works** lets you restore your assessment suggestion.
 
 Choose [Technique](technique.md) alongside the path for 60 guided movement lessons, scales and arpeggios in all keys, tempo checks and real-score applications. You can bring one exercise into a daily warm-up.
 
@@ -40,11 +40,11 @@ Once your lessons and tunes are done, the 10-minute session brings the stage pie
 
 Count-ins with no playing, interrupted turns and on-screen previews earn no credit. Songs can save a take for comparison even if the grader rejects it. Only a successful, complete, unassisted timed performance with the required evidence can count towards the stage. A guided playthrough is practice.
 
-**Lessons complete** records the course work. [Stage exams](exams.md) show how you do on unfamiliar music separately. Earlier completed stages stay in place after the upgrade and can be rechecked. Exploring a later stage leaves the requirements of earlier stages intact.
+**Lessons complete** records the course work. At this point Path shows four links for lessons, skills, exam papers and performances. **Mastery demonstrated** means you have met all four requirements for that stage. [Stage exams](exams.md) show how you do on unfamiliar music. Earlier completed stages stay in place after the upgrade and can be rechecked. Exploring a later stage leaves the requirements of earlier stages intact.
 
 ## Performing a whole piece
 
-Open **Path → Perform complete pieces**. The first stage builds out all eight bars of First Snow, right hand. Keep your two-bar lesson pass. Later programmes add contrasting scores, with seven selections in the last stage. Each piece has a place to restart from memory and a musical aim. [See the programme and review rules](performance.md#stage-programmes).
+Open **Path → Perform complete pieces** or choose **Performances** after the lessons. The first stage builds out all eight bars of First Snow, right hand. Keep your two-bar lesson pass. Later programmes add contrasting scores, with seven selections in the last stage. Each piece has a place to restart from memory and a musical aim. [See the programme and review rules](performance.md#stage-programmes).
 
 ## Starting further along
 
@@ -62,11 +62,11 @@ Open **Path → Perform complete pieces**. The first stage builds out all eight 
 
 ## Daily coach
 
-**Practise** starts your session with a connected keyboard. The [adaptive coach](mastery.md) chooses a starting tempo, one skill to focus on and a passage to try. A successful lesson can lead straight into the same skill in a piece next time. **Why this plan?** is available from **Adjust today’s plan** and **My roadmap**.
+**Practise** opens the selected work. The [adaptive coach](mastery.md) chooses a starting tempo, one skill to focus on and a passage to try. A successful lesson can lead straight into the same skill in a piece next time. Open **Adjust today → See the full session → Why this plan?** for the reasoning behind a timed lesson.
 
 Inside the two-minute focus, **Try in [piece]** opens the same skill on a bar from your goal piece or recent work. The coach can use a tricky change, a recent lesson or a saved bar. Choose **Continue daily** to rejoin the session. Your recap links back to the bar, hand and edition. [Bar practice](classical.md#explore-a-bar) is recorded separately from independent course checks.
 
-Use **Adjust today’s plan** on the home screen to see the suggestion or change the focus for one session. The coach uses the assessment, goals, song queue, graded practice, recent takes and the review schedules of the four courses. A recent miss or unfinished lesson can bring a skill forward. If a skill has missed five completed course turns, the longest-waiting skill takes priority. Skips leave the rotation alone.
+Use **Adjust today** on the home screen to see the suggestion or change the focus for one session. The coach uses the assessment, goals, song queue, graded practice, recent takes and the review schedules of the four courses. A recent miss or unfinished lesson can bring a skill forward. If a skill has missed five completed course turns, the longest-waiting skill takes priority. Skips leave the rotation alone.
 
 | Time | What you do |
 | --- | --- |
@@ -86,7 +86,7 @@ A connected session keeps its course evidence, drills and daily takes in one vis
 
 ## Progress and limits
 
-The initial assessment can suggest stages 1–3. It has no evidence about advanced technique, so choose a later stage yourself. A stage completes when all its studies, tunes and pieces are passed. Reaching the end means you have completed the selected programme. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
+The initial assessment can suggest stages 1–3. It has no evidence about advanced technique, so choose a later stage yourself. Once every stage from your starting point has demonstrated mastery, Path recommends Diploma studio. You can explore it earlier. Skipped stages stay open. It does not establish a professional qualification. MIDI cannot assess posture, musical intention or fingering. The Casio's fixed velocity and lack of pedal messages also prevent judging tone balance or pedalling.
 
 [Lesson definitions](../src/curriculum/syllabus.ts) use stable lesson IDs and zero-based study positions. Append variations without reordering existing ones. Studies use the shared rehearsal engine and sequence and legato graders. A lesson can reference a skill in [the tree](skill-tree.json) and offer extra drills. Study passes are independent of item mastery, so they never unlock drills or modify spaced-repetition accuracy.
 

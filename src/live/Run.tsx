@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { useEffect, useRef, useState } from 'react';
 import { store } from '../store/index.ts';
 import { forecast } from '../concert/plan.ts';
@@ -90,7 +91,7 @@ function Stage({
       ? {}
       : invalid.current
         ? { issue: 'MIDI was interrupted. Only your reflection is available.' }
-        : observe(p, step, events.current, now, start.ts);
+        : observe(p, step, events.current, now, start.ts, compactScore(store.settings));
     done({
       ts: start.ts,
       forecast: start.forecast,
@@ -208,7 +209,7 @@ export default function Run({
   const [enabled, listen] = useState(false);
   const device = useMidiState();
   const canRecord = !!p.song && (wholeRun(step) || step === 'blank');
-  const target = scope(p, true);
+  const target = scope(p, true, compactScore(store.settings));
   const reminder = reminders.find((n) => n.before === feeling);
   useScore(enabled ? p.song : undefined);
   function go(next: typeof phase) {
@@ -333,9 +334,14 @@ export default function Run({
             </summary>
             <div className="mu-stack ls-option">
               <small>
+                {target?.full
+                  ? target.compact
+                    ? '61-key copy · '
+                    : 'As written · '
+                  : ''}
                 {step === 'blank'
-                  ? 'Compares the first few attacks to the 61-key practice edition. Leave this off for a different score.'
-                  : 'Play at your own pace using the app’s 61-key edition. You can keep the take in Portfolio after playing. No click or timing grade.'}
+                  ? 'Compares the first few attacks to your selected edition. Leave this off for a different score.'
+                  : 'Play at your own pace using your selected edition. You can keep the take in Portfolio after playing. No click or timing grade.'}
               </small>
               {!device.connectedInput ? (
                 <ConnectButton />

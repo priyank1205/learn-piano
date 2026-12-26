@@ -1,6 +1,6 @@
 import { stageOf } from '../lesson/stages.ts';
 import { useMemo, useState } from 'react';
-import { session } from '../audio/index.ts';
+import { startToday } from '../daily/start.ts';
 import Icon from '../Icon.tsx';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { store, useProgressStore } from '../store/index.ts';
@@ -61,12 +61,8 @@ function DayRow({ day }: { day: Day }) {
         )}
       </div>
       {day.state === 'today' ? (
-        <a
-          className="action primary"
-          href="#/daily?start"
-          onClick={() => void session.start()}
-        >
-          Start <Icon name="arrow" size={16} />
+        <a className="action primary" href="#/daily?start" onClick={() => startToday()}>
+          {day.action ?? 'Practise'} <Icon name="arrow" size={16} />
         </a>
       ) : (
         <small>{day.state === 'played' && (minutes < 1 ? '<1' : minutes) + ' min'}</small>
@@ -133,7 +129,7 @@ function Setup({ stage }: { stage: number }) {
         </label>
         <p role="status">
           {error ||
-            'The first 10 minutes are your daily session. Longer days add one or two blocks after it.'}
+            'Choose your usual time. The coach can use it for a single rehearsal or a daily session with extra work.'}
         </p>
       </div>
     </details>
@@ -186,11 +182,22 @@ function Year({ plan }: { plan: YearPlan }) {
     <section>
       <h2>The next 12 months</h2>
       {plan.finished ? (
-        <p>You’ve finished every stage. Keep a piece on the go and revisit old ones.</p>
+        <p>
+          {plan.ready ? (
+            'You’ve demonstrated mastery across your selected stages.'
+          ) : (
+            <>
+              Your selected lessons are complete.{' '}
+              <a className="text-link" href="#/path">
+                Review your remaining checks <Icon name="arrow" size={15} />
+              </a>
+            </>
+          )}
+        </p>
       ) : (
         <>
           <p>
-            Rough dates for finishing each stage at about {days} practice{' '}
+            Rough dates for finishing each stage’s lessons at about {days} practice{' '}
             {days === 1 ? 'day' : 'days'} a week. They move as you do.
           </p>
           <ol className="pl-year">
@@ -215,6 +222,25 @@ function Year({ plan }: { plan: YearPlan }) {
                       <Icon name="check" size={15} /> Stage exam
                     </a>
                   </span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {plan.milestones.length > 0 && (
+        <>
+          <h3>Concert milestones</h3>
+          <p>Each studio counts its own checks. Open one to see the evidence.</p>
+          <ol className="pl-year">
+            {plan.milestones.map((m) => (
+              <li key={m.title}>
+                <small>
+                  {m.count} / {m.total}
+                </small>
+                <div>
+                  <a href={m.href}>{m.title}</a>
+                  <p>{m.next}</p>
                 </div>
               </li>
             ))}
@@ -282,10 +308,10 @@ export default function Planner() {
       <section>
         <h2>This week</h2>
         <p>
-          {week.gentle
-            ? 'Welcome back. The first two days are familiar material only.'
-            : week.rest
-              ? 'You asked to rest your hands today. Technique is off the list.'
+          {week.rest
+            ? 'Rest your hands today. Your next session can wait.'
+            : week.gentle
+              ? 'Welcome back. The first two days are familiar material only.'
               : week.played
                 ? week.played +
                   (week.played === 1 ? ' day' : ' days') +

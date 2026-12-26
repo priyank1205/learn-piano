@@ -1,3 +1,4 @@
+import { compactScore, rangeUrl } from '../keyboard/range.ts';
 import { findWork, workUrl } from '../recital/programmes.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { studioUrl, workFor } from '../diploma/course.ts';
@@ -118,6 +119,7 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
   const { piece, next } = progress;
   const { id, tempo } = piece;
   const { moved, unit } = engraved(id);
+  const compact = compactScore(useProgressStore().settings);
   const name = nameOf(id);
   const concert = !piece.diploma && findWork(id);
   const set = taughtPiece(id);
@@ -143,6 +145,12 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
         <div>
           <h1>{name.title}</h1>
           <p>{piece.intro}</p>
+          {!!moved.length && (
+            <a className="text-link" href={rangeUrl(id)}>
+              {compact ? '61-key copy' : 'As written'} · Compare {moved.length} changed{' '}
+              {moved.length === 1 ? 'bar' : 'bars'} <Icon name="arrow" size={16} />
+            </a>
+          )}
           <div className="piece-go">
             <a className="action primary" href={pieceUrl(id, next.id, piece.diploma)}>
               {progress.passed
@@ -265,16 +273,18 @@ function Map({ progress, saved }: { progress: PieceProgress; saved?: SavedPiece 
         </li>
       </ol>
       <div className="piece-note">
-        <p>
-          <strong>On your keyboard.</strong> {piece.keyboard}
-          {moved.length > 0 && !/octave/.test(piece.keyboard) && (
-            <>
-              {' '}
-              {barsIn(moved)} {moved.length === 1 ? 'has a note' : 'have notes'} moved an
-              octave to fit it.
-            </>
-          )}
-        </p>
+        {compact && (
+          <p>
+            <strong>On your keyboard.</strong> {piece.keyboard}
+            {moved.length > 0 && !/octave/.test(piece.keyboard) && (
+              <>
+                {' '}
+                {barsIn(moved)} {moved.length === 1 ? 'has a note' : 'have notes'} moved
+                an octave to fit it.
+              </>
+            )}
+          </p>
+        )}
         {piece.unfolded && (
           <p>
             Bars are counted as you play them, with repeats written out, so the numbers
@@ -499,7 +509,7 @@ export default function Piece({ query }: { query: URLSearchParams }) {
       diploma={diploma}
       id={id}
       section={query.get('section')}
-      bar={Number(query.get('bar'))}
+      bar={query.has('bar') ? Number(query.get('bar')) : NaN}
       now={now}
     />
   );

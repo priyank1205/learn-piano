@@ -301,3 +301,19 @@ it('makes a whole lesson from a file', () => {
     'at least one line'
   );
 });
+
+it('previews the written bass of imported music with the same saved sections', () => {
+  const bars = Array.from(
+    { length: 4 },
+    (_, i) => (i ? '' : head()) + both('C5 D5 E5 F5', 'A1 G3 E3 G3')
+  );
+  const source = readMusicXml(song(bars));
+  const parts = guessRoles(source.lines);
+  const small = draft(id, source, parts, 60);
+  const large = draft(id, source, parts, 60, false);
+  expect(small.score.moved).toEqual([1, 2, 3, 4]);
+  expect(large.score.moved).toEqual([]);
+  expect(large.score.marks.flat(2).some((m) => m.names.includes('A1'))).toBe(true);
+  expect(large.lesson.sections).toEqual(small.lesson.sections);
+  expect(large.raw).toEqual(small.raw);
+});

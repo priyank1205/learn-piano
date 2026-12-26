@@ -12,7 +12,7 @@ import { diffNotes, isClean } from '../grade/match.ts';
 export const stages = [
   'Warm-up',
   'Review',
-  'Focus',
+  'Learn the phrase',
   'Play along',
   'Play again',
   'Recap',
@@ -184,6 +184,9 @@ export class Rehearsal {
   held = new Set<number>();
   selected: number[] = [];
   private notes: ClipNote[] = [];
+  get attacks(): readonly ClipNote[] {
+    return this.notes;
+  }
   /** Cue index at each attack, including retries. Used to locate bars on replay. */
   readonly targets: number[] = [];
   private frozen?: number;
@@ -327,7 +330,7 @@ export function takeaway(
       ? 'You played the full phrase. Listen back to your take.'
       : played
         ? 'You played a complete phrase today.'
-        : 'Play a full phrase in Focus and Play again to compare takes.';
+        : 'Next time, finish a whole phrase twice to compare your takes.';
   if (after.assisted && !before.assisted)
     return 'You used key guides on the latest take. Try it without them next time.';
   if (after.corrections < before.corrections)

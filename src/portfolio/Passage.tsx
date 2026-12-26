@@ -1,3 +1,5 @@
+import { compactScore } from '../keyboard/range.ts';
+import { useProgressStore } from '../store/index.ts';
 import { piece, songIds, type SongId } from '../song/catalog.ts';
 import { hands } from '../song/course/music.ts';
 import { isCourse, type Part } from '../song/course/plan.ts';
@@ -10,6 +12,7 @@ export default function Passage({
   selection: Selection;
   choose: (s: Selection, reset?: boolean) => void;
 }) {
+  const settings = useProgressStore().settings;
   const count = countBars(s.song, s.full);
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
   return (
@@ -25,7 +28,10 @@ export default function Passage({
           Piece
           <select
             value={s.song}
-            onChange={(e) => choose(firstBar(e.target.value as SongId), true)}
+            onChange={(e) => {
+              const next = firstBar(e.target.value as SongId);
+              choose({ ...next, compact: !next.full || compactScore(settings) }, true);
+            }}
           >
             {songIds.map((id) => (
               <option key={id} value={id}>

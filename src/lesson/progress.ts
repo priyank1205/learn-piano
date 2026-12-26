@@ -24,6 +24,8 @@ export const stepNames: Record<Step, string> = {
 /** The whole piece, once its sections are learned. */
 export const WHOLE = 'whole';
 export interface PieceEvidence {
+  /** Older lesson records used the practice copy. */
+  compact?: boolean;
   diploma?: true;
   id: string;
   /** A section’s id, or 'whole'. */

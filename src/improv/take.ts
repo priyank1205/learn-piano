@@ -10,7 +10,7 @@ export class Capture {
   private inputs: (KeyInput & { beat: number })[] = [];
   started = 0;
   push(input: KeyInput, beat: number, end: number) {
-    if (beat < 0 || beat >= end || input.pitch < 36 || input.pitch > 96) return;
+    if (beat < 0 || beat >= end || input.pitch < 21 || input.pitch > 108) return;
     this.inputs.push({ ...input, beat });
   }
   rewind(beat: number) {

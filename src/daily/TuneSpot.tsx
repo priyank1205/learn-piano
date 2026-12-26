@@ -59,7 +59,7 @@ export default function TuneSpot({
   const transfer = flow.coach?.adaptation?.transfer;
   const after = (
     <button className="primary" disabled={flow.lessonSaving} onClick={leave}>
-      Continue daily <Icon name="arrow" size={16} />
+      Next · Learn the phrase <Icon name="arrow" size={16} />
     </button>
   );
   return (
@@ -80,7 +80,7 @@ export default function TuneSpot({
               : 'About ' + (pick.stagePiece || section ? 5 : 4) + ' min'}
         </span>
         <button disabled={flow.lessonSaving} onClick={leave}>
-          {flow.work.outcome || over ? 'Move on' : 'Skip for now'}
+          {flow.work.outcome || over ? 'Next · Learn the phrase' : 'Skip for now'}
           <Icon name="arrow" size={15} />
         </button>
       </div>

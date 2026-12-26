@@ -1,6 +1,6 @@
 # Concert readiness
 
-Open **Path → Concert readiness** or `#/concert`. Start with **One next step**. **Add to Practise** pins one optional reminder. Change music to switch between a library piece, an existing live plan and your own programme. To check the six-work diploma set, open **Diploma → Final recital → Assess this recital**.
+Open **Path → Concert readiness** or `#/concert`. Start with **One next step**. **Add to Practise** includes this work in the [daily rotation](mastery.md#one-step-for-today). Change music to switch between a library piece, an existing live plan and your own programme. To check the six-work diploma set, open **Diploma → Final recital → Assess this recital**.
 
 For a recital, list contrasting works in order under **My own piece or programme**. Use a new title if the programme changes. A single work can receive support for that performance. Only a full set with two explicit endorsements of its length, contrast and advanced standard can receive **Ready for this recital**.
 

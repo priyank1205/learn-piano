@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { completeScore, findWork, workUrl } from '../recital/programmes.ts';
 import { workPlan } from '../recital/plan.ts';
 import { diplomaProject } from '../diploma/plan.ts';
@@ -76,14 +77,18 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
     selection.part = place.side ?? 'right';
     selection.compact = place.compact;
   }
+  if (selection.full)
+    selection.compact = query.has('edition')
+      ? query.get('edition') !== 'written'
+      : compactScore(settings, selection.compact);
   useScore(selection.song, selection.full);
   if (!material(selection).steps.length) selection.part = 'together';
   const diploma = diplomaProject(query);
   const concert = findWork(query.get('programme'));
   const project =
     diploma ??
-    artProject(query.get('artistry')) ??
-    musicProject(query.get('musicality')) ??
+    artProject(query.get('artistry'), compactScore(settings)) ??
+    musicProject(query.get('musicality'), compactScore(settings)) ??
     projectFor(query.get('technique'));
   const [setup, record] = useState<Setup | undefined>(() => {
     if (concert && query.has('record'))

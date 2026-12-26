@@ -23,7 +23,7 @@ import type { Check } from '../theory/course.ts';
 import { coachedPlan } from './coach.ts';
 import type { Take } from './music.ts';
 
-// People who only ever do what the daily plan offers, and often get it wrong.
+// These learners take regular timed sessions, setting independent checks aside.
 // Each one has to reach the end of stage 9 without a long stretch of standing still.
 const DAY = 86400000;
 const start = new Date(2026, 0, 5, 18).getTime();
@@ -369,6 +369,12 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
     new Set(rows.flatMap((r) => r.studies ?? []).flatMap((a) => (a[key] ? [a.key] : [])))
       .size;
   const last = rows.at(-1)!.startTs + DAY / 2;
+  // Go one visit beyond the final lesson. These players have no exam or
+  // programme evidence, and must still see the first gap after placement.
+  const checkpoint = coachedPlan(settings, [], rows, last + DAY).checkpoint;
+  expect(checkpoint?.stage.number).toBe(journey(settings, rows, last).start);
+  expect(checkpoint?.complete).toBe(false);
+  expect(checkpoint?.task).toBeDefined();
   const passed = (key: 'technique' | 'reading' | 'theory' | 'ear') =>
     new Set(
       rows

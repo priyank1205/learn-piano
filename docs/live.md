@@ -6,7 +6,7 @@ Open **Path → Live performance** or `#/live`. Start with a piece you know. Cho
 
 **Edit plan & piece** lets you choose a library piece or name your own work or programme. Use a different title for each programme. Pick a place inside the music you could start from memory and one thing you want listeners to hear. Choose an optional event date to get reminders about the venue, page turns and warm-up.
 
-**Add to Practise** puts the next rehearsal in Tonight and Practise. Saving an attempt clears the invitation for the day, except when a scheduled event is still ahead that day. You can always choose a different rehearsal.
+**Add to Practise** includes the next rehearsal and your performance date in the [daily rotation](mastery.md#one-step-for-today). Select **Audience** when listeners are present. You can always choose a different rehearsal.
 
 ## At the piano
 
@@ -35,4 +35,4 @@ For audience steps, pass the device to one person who listened. They can describ
 
 ## Optional MIDI
 
-For library pieces, compare the first few attacks at your landmark against the 61-key practice edition. A mismatch saves practice. If the input is unavailable, you can use your own report. For a complete run you can keep your own MIDI take in [Portfolio](portfolio.md) for listening. The app does not record the room or grade the timing of this take.
+For library pieces, compare the first few attacks at your landmark against the edition selected in My piano. A mismatch saves practice. If the input is unavailable, you can use your own report. For a complete run you can keep your own MIDI take in [Portfolio](portfolio.md) for listening. The app does not record the room or grade the timing of this take.

@@ -162,11 +162,13 @@ export default function Rehearsal({
   task,
   refresh,
   direct,
+  solo,
 }: {
   c: Chapter;
   task?: Task;
   refresh: (n: number) => void;
   direct: boolean;
+  solo?: boolean;
 }) {
   const { room } = c;
   const role = rooms[room];
@@ -175,7 +177,7 @@ export default function Rehearsal({
   const previous = task?.retry ? task.last : undefined;
   const draft = t ? previous : (c.pair[0] ?? c.concerts[0]);
   const [mode, choose] = useState<Mode>(
-    !t || direct ? 'live' : (previous?.mode ?? 'alone')
+    !t || direct ? 'live' : solo ? 'alone' : (previous?.mode ?? 'alone')
   );
   const [cue, keep] = useState<Reading>();
   const [custom, own] = useState(!t || !!previous?.plan);

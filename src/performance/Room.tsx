@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { findWork, workUrl } from '../recital/programmes.ts';
 import { useMemo, useState } from 'react';
 import { useProgressStore } from '../store/index.ts';
@@ -160,9 +161,12 @@ export default function Room({ query }: { query: URLSearchParams }) {
   const concert = findWork(query.get('programme'));
   const [savedAt, saved] = useState(0);
   const now = Math.max(savedAt, clock);
-  const [initial] = useState(() =>
-    getSelection(query, defaultSelection(settings, sessions, now))
-  );
+  const [initial] = useState(() => {
+    const selection = getSelection(query, defaultSelection(settings, sessions, now));
+    return selection.full && !query.has('edition')
+      ? { ...selection, compact: compactScore(settings, selection.compact) }
+      : selection;
+  });
   const [s, set] = useState<Selection>(initial);
   const [active, lock] = useState(false);
   const log = useMemo(() => history(sessions, now), [sessions, now]);

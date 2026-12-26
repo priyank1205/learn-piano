@@ -1,3 +1,6 @@
+import { planDay } from '../daily/schedule.ts';
+import { studios } from '../daily/studios.ts';
+import { progression } from '../mastery/progression.ts';
 import { entryFor } from '../curriculum/entry.ts';
 import { tuneById } from '../book/tunes.ts';
 import { journey, stageNumber } from '../curriculum/progress.ts';
@@ -34,48 +37,8 @@ import { endurancePlan, label, ladder, rung } from '../technique/endurance.ts';
 import { techniquePlan } from '../technique/plan.ts';
 import { theoryPlan } from '../theory/course.ts';
 
-export const emphases = {
-  balanced: 'A bit of everything',
-  technique: 'Technique',
-  pieces: 'Learning pieces',
-  reading: 'Sight-reading',
-  ear: 'Playing by ear',
-  theory: 'Music theory',
-  improv: 'Improvising',
-} as const;
-export type Emphasis = keyof typeof emphases;
-export const lengths = [10, 20, 30, 45, 60] as const;
-export interface PlannerState {
-  /** Monday is 0. */
-  days?: readonly number[];
-  minutes?: (typeof lengths)[number];
-  emphasis?: Emphasis;
-}
-// Four short evenings leaves room for a week that goes wrong.
-export const defaults = {
-  days: [0, 1, 3, 5],
-  minutes: 10,
-  emphasis: 'balanced',
-} as const satisfies PlannerState;
-
-/** Set pieces need longer than ten minutes, unless the pianist says otherwise. */
-export const usual = (stage: number) => (stage >= UPPER ? 30 : defaults.minutes);
-export function preferences(state: PlannerState | undefined, stage = 0) {
-  const days = [...new Set(state?.days ?? defaults.days)]
-    .filter((d) => Number.isInteger(d) && d >= 0 && d < 7)
-    .sort((a, b) => a - b);
-  return {
-    days: days.length ? days : [...defaults.days],
-    minutes: state?.minutes ?? usual(stage),
-    emphasis: state?.emphasis ?? defaults.emphasis,
-  };
-}
-export type Preferences = ReturnType<typeof preferences>;
-/** Whether today was left free on purpose. The usual days are only a guess, so
- * nobody is told to rest on a day they never chose. */
-export const freeDay = (state: PlannerState | undefined, now: number) =>
-  !!state?.days?.length &&
-  !preferences(state).days.includes((new Date(now).getDay() + 6) % 7);
+import { preferences, usual, type Emphasis } from './preferences.ts';
+export * from './preferences.ts';
 
 /** Local calendar arithmetic, so a clock change never moves a day. */
 const addDays = (ts: number, n: number) => {
@@ -149,6 +112,7 @@ export interface Day {
   /** What was actually played. */
   done: string[];
   focus?: Block;
+  action?: string;
   extras: Block[];
 }
 
@@ -195,7 +159,10 @@ export function weekPlan(input: Inputs) {
   const want = preferences(settings.planner, pathAt(input, now).active.number);
   const monday = weekStart(now);
   const today = dayStart(now);
-  const coach = coachedPlan(settings, reps, rows, now);
+  const day = planDay(input);
+  const coach = day.coach.options.length
+    ? day.coach
+    : coachedPlan(settings, reps, rows, now);
   const technique = techniquePlan(
     rows,
     now,
@@ -204,7 +171,9 @@ export function weekPlan(input: Inputs) {
   );
   const path = pathAt(input, now);
   const exam = examPlan(rows, now, path.active.number, path.start);
-  const review = reviewFocus(settings.exam?.reviews, now);
+  const review = settings.coach?.teacher
+    ? undefined
+    : reviewFocus(settings.exam?.reviews, now);
   const gentle = nextReturnMode(rows, now) !== 'normal';
   const order = coach.options.map((o) => o.track);
   const lesson = (track: Track): Block => {
@@ -253,7 +222,10 @@ export function weekPlan(input: Inputs) {
         }
       : undefined;
   const paper =
-    !gentle && !technique.pause && exam.current.number < path.active.number
+    !coach.checkpoint &&
+    !gentle &&
+    !technique.pause &&
+    exam.current.number < path.active.number
       ? exam.current.next
       : undefined;
   const asked: Block | undefined = review && {
@@ -277,20 +249,76 @@ export function weekPlan(input: Inputs) {
 
   const slots = Math.round((want.minutes - 10) / 10);
   let turn = 0;
+  let recheck = settings.coach?.teacher?.due;
+  const dates = settings.live?.projects?.some(
+    (p) =>
+      p.date &&
+      (p.key === settings.concert?.pinned ||
+        (settings.live?.active && p.key === settings.live.current))
+  );
+  const recent = rows.filter((r) => r.startTs >= monday && r.startTs <= now && counts(r));
   let extra = 0;
   const days = Array.from({ length: 7 }, (_, i): Day => {
     const ts = addDays(monday, i);
-    const played = rows.filter((r) => counts(r) && dayStart(r.startTs) === ts);
+    const played = recent.filter((r) => dayStart(r.startTs) === ts);
     const base = {
       ts,
       minutes: played.reduce((n, r) => n + r.durationMin, 0),
       done: [...new Set(played.flatMap(taskName))],
       extras: [],
     };
+    if (
+      ts === today &&
+      (day.mode === 'rest' ||
+        day.mode === 'resume' ||
+        day.bookmark ||
+        day.mode === 'focus' ||
+        (day.mode === 'done' && !played.length) ||
+        (day.mode === 'timed' && day.minutes === 3))
+    ) {
+      const timed = day.mode === 'timed' || day.mode === 'focus' || day.mode === 'resume';
+      return {
+        ...base,
+        state: 'today',
+        action: day.action,
+        minutes: timed ? day.total : base.minutes,
+        focus: {
+          title: day.title,
+          detail:
+            (day.bookmark ? 'In progress · ' : timed ? day.total + ' min · ' : '') +
+            (day.lead?.label ?? day.detail),
+          href: '#/daily',
+        },
+      };
+    }
     if (played.length) return { ...base, state: 'played' };
-    const free = ts === today ? freeDay(settings.planner, now) : !want.days.includes(i);
+    const free = ts === today ? day.free : !want.days.includes(i);
     if (ts < today || free) return { ...base, state: ts === today ? 'today' : 'free' };
     const n = turn++;
+    if (ts > today && dates && !gentle) {
+      const event = studios({ ...input, now: ts }, want.minutes, {}).options.find(
+        (o) => o.area === 'live' && o.priority >= 100
+      );
+      if (event)
+        return {
+          ...base,
+          state: 'planned',
+          action: 'Rehearsal',
+          focus: { title: event.title, detail: event.label, href: '#/daily' },
+        };
+    }
+    if (ts > today && recheck && recheck <= ts) {
+      const task = planDay({ ...input, now: ts }).lead;
+      if (task?.area === 'teacher') {
+        recheck = undefined;
+        return {
+          ...base,
+          state: 'planned',
+          focus: { title: task.title, detail: task.label, href: '#/daily' },
+          action: 'Recheck',
+        };
+      }
+    }
     // The chosen emphasis takes every other day. The rest keep rotating, which
     // is what the daily coach does with them too.
     const rest = order.filter((t) => t !== want.emphasis);
@@ -303,7 +331,8 @@ export function weekPlan(input: Inputs) {
             : rest[Math.floor(n / 2) % rest.length]!
           : order[n % order.length]!;
     const extras: Block[] = [];
-    for (let slot = 0; slot < slots && !(gentle && n < 2); slot++) {
+    const blocks = ts === today && (day.advanced || day.today.minutes) ? 0 : slots;
+    for (let slot = 0; slot < blocks && !(gentle && n < 2); slot++) {
       const block =
         favourite && (extra % 2 === 0 || !others.length)
           ? favourite
@@ -321,14 +350,33 @@ export function weekPlan(input: Inputs) {
               detail: 'An easy way back in',
               href: '#/daily',
             }
-          : n === 0 && coach.tune?.stagePiece
-            ? { title: coach.tune.title, detail: coach.tune.reason, href: '#/daily' }
-            : lesson(track),
+          : ts === today &&
+              (day.coach.tune?.stagePiece || day.coach.rehearsal || day.advanced)
+            ? { title: day.title, detail: day.detail, href: '#/daily' }
+            : ts === today && day.coach.tune
+              ? { ...lesson(track), title: day.coach.tune.title }
+              : n === 0 && coach.checkpoint?.task
+                ? {
+                    title: coach.checkpoint.task.title,
+                    detail:
+                      'Stage ' +
+                      (coach.checkpoint.stage.number + 1) +
+                      ' · ' +
+                      coach.checkpoint.task.label,
+                    href: '#/daily',
+                  }
+                : n === 0 && coach.tune?.stagePiece
+                  ? {
+                      title: coach.tune.title,
+                      detail: coach.tune.reason,
+                      href: '#/daily',
+                    }
+                  : lesson(track),
       extras,
     };
   });
   // One paper, on the last practice day, when there is a taught stage to check.
-  const last = days.findLast((d) => d.focus);
+  const last = days.findLast((d) => d.focus && !d.action && d.ts > today);
   if (paper && last)
     last.extras = [
       ...last.extras,
@@ -338,12 +386,12 @@ export function weekPlan(input: Inputs) {
         href: '#/exam?stage=' + exam.current.stage + '&paper=' + paper,
       },
     ];
-  const minutes = days.reduce((n, d) => n + d.minutes, 0);
+  const minutes = recent.reduce((n, r) => n + r.durationMin, 0);
   return {
     days,
     gentle,
-    rest: technique.pause,
-    played: days.filter((d) => d.state === 'played').length,
+    rest: day.mode === 'rest',
+    played: new Set(recent.map((r) => dayStart(r.startTs))).size,
     minutes,
   };
 }
@@ -430,6 +478,23 @@ export function monthPlan(input: Inputs) {
       ...steps,
     });
   }
+  // Carry one unfinished concert milestone into the month. Only actual
+  // studio evidence can advance it, never a daily reflection.
+  const targets = studios(input, want.minutes, {}).milestones;
+  const studio = targets.find((m) => m.count < m.total);
+  if (studio) {
+    const past = studios({ ...input, now: from - 1 }, want.minutes, {}).milestones.find(
+      (m) => m.title === studio.title
+    );
+    const began = Math.min(studio.count, past?.count ?? 0);
+    goals.push({
+      title: studio.title,
+      detail: studio.next,
+      href: studio.href,
+      done: studio.count - began,
+      target: Math.min(studio.total - began, Math.max(1, studio.count - began)),
+    });
+  }
   const coach = coachedPlan(settings, input.reps, rows, now);
   const main: Area = isTrack(want.emphasis)
     ? want.emphasis
@@ -439,6 +504,7 @@ export function monthPlan(input: Inputs) {
   // Two sides of playing beyond the path. More goals than that is a chore list.
   const chosen = [main, main === 'technique' ? 'reading' : 'technique'] as const;
   for (const area of chosen) {
+    if (studio && goals.length >= 3) break;
     const began = level(input, area, from - 1);
     const current = level(input, area, now);
     if (began.done === began.total) continue;
@@ -528,11 +594,13 @@ export function yearPlan(input: Inputs) {
     now,
     horizon,
     chapters,
+    milestones: studios(input, want.minutes, {}).milestones,
     later: all.length - chapters.length,
     pace: speed,
     stages: syllabus.map((s) => s.id),
     level: stageNumber(path.active.number),
     finished: path.finished,
+    ready: path.finished && progression(settings, rows, now, path).ready,
     // Later stages need longer sessions, so ten minutes is no guide to them.
     upper: {
       hours: upperHours,

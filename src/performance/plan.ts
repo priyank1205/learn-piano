@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { Note } from 'tonal';
 import { piece, isSong } from '../song/catalog.ts';
 import { isCourse, courses } from '../song/course/plan.ts';
@@ -372,7 +373,10 @@ export function dailyRehearsal(
   now: number
 ): Request | undefined {
   const log = history(rows, now);
-  const allowed = (s: Selection) => !settings.songGoal || s.song === settings.songGoal;
+  // Never use a fault index or a memory prompt from the other edition.
+  const allowed = (s: Selection) =>
+    (!settings.songGoal || s.song === settings.songGoal) &&
+    (!s.full || compactScore(settings, s.compact) === s.compact);
   const latest = rows.findLast((r) => r.daily && r.startTs <= now);
   if (latest?.studies?.some((a) => a.rehearsal)) return;
   const played = scores(rows, now).filter((p) => allowed(p.selection));

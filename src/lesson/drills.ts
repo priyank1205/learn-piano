@@ -72,8 +72,14 @@ const byPitch = (a: { name: string }, b: { name: string }) =>
   pitch(a.name) - pitch(b.name);
 
 /** Everything one hand strikes in these bars, with a finger for each note. */
-export function strikes(id: PieceId, staff: Staff, from: number, to: number) {
-  const { marks, first, meter, unit } = engraved(id);
+export function strikes(
+  id: PieceId,
+  staff: Staff,
+  from: number,
+  to: number,
+  score = engraved(id)
+) {
+  const { marks, first, meter, unit } = score;
   const span = meter * unit;
   const events = new Map<number, Event>();
   for (let bar = from; bar <= to; bar++)
@@ -244,7 +250,8 @@ export function parse(recipe: Recipe) {
 
 export function drillFor(
   piece: Pick<LessonPiece, 'id' | 'tempo'>,
-  source: Recipe | Passage
+  source: Recipe | Passage,
+  score = engraved(piece.id)
 ): Drill {
   if (typeof source !== 'string') {
     const { name, how, timed = false, bpm, right, left } = source;
@@ -269,8 +276,8 @@ export function drillFor(
   const { id, tempo } = piece;
   const part: Part = hand === 'both' ? 'both' : staffOf[hand];
   const staff = hand === 'left' ? 'bass' : 'treble';
-  const { unit, first, meter, bars } = engraved(id);
-  const page = () => pageOf(id, from, to, name);
+  const { unit, first, meter, bars } = score;
+  const page = () => pageOf(id, from, to, name, score);
   const done = (page: Page, timed: boolean, speed: number): Drill => ({
     name,
     how,
@@ -281,9 +288,10 @@ export function drillFor(
     bpm: bpm ?? Math.max(30, Math.round(speed)),
   });
   const last = Math.min(to + 1, first + bars - 1);
-  const events = () => strikes(id, staff, from, to);
+  const events = () => strikes(id, staff, from, to, score);
   /** What the last bar runs into, so no exercise stops short of its landing. */
-  const landing = () => (last > to ? strikes(id, staff, last, last)[0] : undefined);
+  const landing = () =>
+    last > to ? strikes(id, staff, last, last, score)[0] : undefined;
 
   if (kind === 'slow') return done(page(), false, tempo * 0.5);
   if (kind === 'loop') return done(page(), true, tempo * 0.55);

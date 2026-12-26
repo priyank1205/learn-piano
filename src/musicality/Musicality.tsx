@@ -281,6 +281,8 @@ export default function Musicality({ query }: { query: URLSearchParams }) {
           </a>
           <a href="#/musicality?artistry">Concert artistry</a>
           <a href="#/musicality?expression">Expressive mastery</a>
+          <a href="#/musicianship">Advanced musicianship</a>
+          <a href="#/artistry">Independent artistry</a>
           <a href="#/ensemble">Ensemble playing</a>
           <a href="#/musicality?lessons" aria-current={map ? 'page' : undefined}>
             All lessons

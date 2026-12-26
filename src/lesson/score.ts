@@ -77,6 +77,22 @@ export function decode(text: string): Engraved {
 }
 
 const loaded = new Map<PieceId, Engraved>();
+// Keep both versions alive: changing instruments must never regenerate a
+// learner’s saved lesson structure or overwrite the 61-key engraving.
+const originals = new WeakMap<Engraved, Promise<Engraved>>();
+export function writtenScore(id: PieceId, copy: Engraved) {
+  let task = originals.get(copy);
+  if (!task) {
+    task = import('./written.ts').then((m) => m.original(id, copy));
+    originals.set(copy, task);
+    task.catch(() => originals.delete(copy));
+  }
+  return task;
+}
+export function useEdition(id: PieceId, compact: boolean) {
+  const copy = useEngraved(id);
+  return compact || !copy.moved.length ? copy : use(writtenScore(id, copy));
+}
 const pending = new Map<PieceId, Promise<void>>();
 /** Get a score ready: an engraved one, or one the app writes out itself. */
 export function load(id: PieceId) {
@@ -116,8 +132,14 @@ export function useEngraved(id: PieceId) {
 
 const accidental = (name: string) => name.replace(/b$/, '♭').replace('#', '♯');
 /** Bars of a piece as a page the shared player can show, play and mark. */
-export function pageOf(id: PieceId, from: number, to: number, title: string): Page {
-  const { first, keys, meter, unit, time, clefs, marks } = engraved(id);
+export function pageOf(
+  id: PieceId,
+  from: number,
+  to: number,
+  title: string,
+  score = engraved(id)
+): Page {
+  const { first, keys, meter, unit, time, clefs, marks } = score;
   const [, tonic, mode] = keys.findLast((k) => k[0] <= from) ??
     keys[0] ?? [0, 'C', 'major'];
   const clefOf = (side: 0 | 1) => (bar: number) =>

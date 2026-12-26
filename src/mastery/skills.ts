@@ -109,6 +109,12 @@ export type Step = {
   repair?: string;
   next?: string;
 };
+export function stepUrl(key: Course, step: Step, checking = false) {
+  const url = lessonUrl(key, step.id);
+  if (key === 'improv' && (checking || step.done) && !step.met) return url + '&unlit';
+  if (key === 'musicality' && step.done && !step.met) return url + '&piano';
+  return url;
+}
 const latest = (a?: StudyAttempt): Evidence | undefined =>
   a && {
     ts: a.ts,
@@ -335,13 +341,7 @@ export function skillProfile(
         (practice.due >= 0
           ? 'Check this again from memory.'
           : subjects[key].instruction));
-    const url =
-      lessonUrl(key, practice.id) +
-      (key === 'musicality' && practice.done && !practice.met
-        ? '&piano'
-        : key === 'improv' && practice.done && !practice.met
-          ? '&unlit'
-          : '');
+    const url = stepUrl(key, practice);
     return {
       key,
       all,

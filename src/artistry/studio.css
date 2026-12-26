@@ -1,0 +1,306 @@
+.ia,
+.ia-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-content: start;
+}
+.ia {
+  width: min(100%, 810px);
+  margin: 0 auto 5rem;
+  overflow-wrap: anywhere;
+}
+.ia :is(h1, p, blockquote, fieldset, ol) {
+  margin: 0;
+}
+.ia fieldset {
+  border: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+.ia h1 {
+  font: 400 clamp(32px, 4.5vw, 47px)/1.1 var(--serif);
+  letter-spacing: -0.036em;
+  text-wrap: balance;
+  outline: none;
+  scroll-margin-top: 90px;
+}
+.ia p {
+  line-height: 1.63;
+  color: var(--ink-80);
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+.ia small {
+  font: 400 13px/1.55 var(--sans);
+  color: var(--ink-60);
+}
+.ia a:not(.action) {
+  color: var(--gold);
+  text-decoration: none;
+}
+.ia a:hover {
+  text-decoration: underline;
+}
+.ia-row,
+.ia-buttons,
+.ia-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ia-row {
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--ink-60);
+}
+.ia-card.ia-card {
+  position: relative;
+  padding: clamp(22px, 4vw, 40px);
+  background: linear-gradient(135deg, #222126, #191a1f 75%);
+  border: 1px solid var(--glass-line);
+  border-radius: 22px;
+}
+.ia-card.ia-home {
+  background:
+    radial-gradient(ellipse at 102% 50%, #43342e70, transparent 60%),
+    linear-gradient(130deg, #26252a, #191a1f);
+}
+.ia-kicker {
+  text-transform: uppercase;
+  font: 500 11px/1.4 var(--mono);
+  color: var(--gold);
+  letter-spacing: 0.105em;
+}
+.ia-home .ia-stack {
+  max-width: 61%;
+  gap: 20px;
+}
+.ia-home p {
+  font-size: 17px;
+}
+.ia-signature {
+  position: absolute;
+  right: 3%;
+  top: 50%;
+  transform: translateY(-50%) rotate(-9deg);
+  width: 32%;
+  color: var(--gold);
+  pointer-events: none;
+}
+.ia .ia-stack > button,
+.ia .ia-stack > .action {
+  justify-self: start;
+  min-height: 44px;
+}
+.ia .primary {
+  min-height: 46px;
+  padding-inline: 22px;
+}
+.ia .ia-quiet {
+  border: 0;
+  padding: 0;
+  color: var(--ink-60);
+}
+.ia :is(summary, legend, label) {
+  font-size: 15px;
+  font-weight: 500;
+}
+.ia legend {
+  padding: 0 0 10px;
+}
+.ia summary {
+  cursor: pointer;
+  color: var(--ink-80);
+  line-height: 1.5;
+  padding: 6px 0;
+}
+.ia details > summary::marker {
+  color: var(--gold);
+}
+.ia details[open] > :not(summary) {
+  margin-top: 14px;
+}
+.ia :is(ol, ul) {
+  padding-left: 22px;
+}
+.ia li {
+  margin-bottom: 12px;
+  color: var(--ink-80);
+  padding-left: 6px;
+}
+.ia li::marker {
+  color: var(--gold);
+}
+.ia-drawer {
+  padding: 16px 21px;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+}
+.ia-entry {
+  border-top: 1px solid var(--glass-line);
+  padding-top: 10px;
+}
+.ia label {
+  display: grid;
+  gap: 9px;
+}
+.ia :is(input[type='search'], input:not([type]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 11px 13px;
+  background: #121318;
+  border: 1px solid #ffffff34;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--sans);
+  border-radius: 10px;
+  resize: vertical;
+}
+.ia :is(input, textarea)::placeholder {
+  color: var(--ink-34);
+}
+.ia .ia-check {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  cursor: pointer;
+  line-height: 1.55;
+  color: var(--ink-80);
+  font-weight: 400;
+}
+.ia .ia-check input {
+  accent-color: var(--gold);
+  margin: 0 4px;
+  width: 17px;
+  height: 17px;
+  align-self: start;
+  margin-top: 3px;
+}
+.ia button[aria-pressed='true'],
+.ia-tag {
+  color: var(--gold);
+  background: var(--gold-14);
+  border-color: var(--gold-40);
+}
+.ia-tag {
+  border-radius: 18px;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+.ia blockquote {
+  font: italic 400 22px/1.45 var(--serif);
+  border-left: 2px solid var(--gold-40);
+  padding-left: 15px;
+  color: var(--gold);
+}
+.ia-piece {
+  font-weight: 500;
+  color: var(--ink-70);
+}
+.ia-carry,
+.ia-reading {
+  display: grid;
+  gap: 10px;
+}
+.ia-reading {
+  padding: 15px;
+  background: #ffffff05;
+  border-radius: 13px;
+  border: 1px solid var(--glass-line);
+}
+.ia [role='alert'] {
+  color: var(--warn);
+}
+.ia-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.ia-score strong {
+  font-weight: 500;
+}
+.ia-paper {
+  border-radius: 12px;
+  overflow: auto;
+  max-height: min(40vh, 470px);
+  background: linear-gradient(120deg, #f5eddc, #fdfaf3);
+  color: #25222a;
+  padding: 12px clamp(8px, 1vw, 16px);
+  scrollbar-color: #857f78 #f3ecde;
+}
+.ia-paper small {
+  color: #635a50;
+}
+.ia .first-board {
+  min-width: 0;
+}
+@media (max-width: 650px) {
+  .ia-signature {
+    display: none;
+  }
+  .ia-home .ia-stack {
+    max-width: 100%;
+  }
+  .ia-card.ia-card {
+    padding: 21px 17px;
+    border-radius: 16px;
+  }
+  .ia-tabs {
+    gap: 7px;
+  }
+  .ia-tabs button {
+    padding: 9px;
+    font-size: 13px;
+  }
+  .ia .ia-stack > button.primary {
+    justify-self: stretch;
+  }
+  .ia-score .ia-row {
+    font-size: 13px;
+  }
+}
+@media print {
+  html:has(.ia-score),
+  body:has(.ia-score) {
+    background: white;
+    color: #111;
+    color-scheme: light;
+  }
+  body:has(.ia-score)
+    :is(
+      header,
+      main > :not(.ia),
+      .ia > :not(.ia-card),
+      .ia-card :not(.ia-score, .ia-score *, .ia-stack, .ia-stack:has(.ia-score)),
+      .ia-score button,
+      .ia-score details,
+      .ia-stack:not(:has(.ia-score))
+    ) {
+    display: none;
+  }
+  body:has(.ia-score)
+    :is(main, .ia, .ia-card.ia-card, .ia-stack, .ia-score, .ia-paper, .read-sheet) {
+    width: 100%;
+    display: block;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: white;
+    color: #111;
+  }
+  .ia-score .ia-row {
+    display: block;
+    color: black;
+    text-align: center;
+    font: 20px var(--serif);
+    margin-bottom: 12px;
+  }
+  .ia-score .read-system {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

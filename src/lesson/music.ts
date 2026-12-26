@@ -5,11 +5,18 @@ import { engraved, pageOf } from './score.ts';
 /** The first bar to print. An opening section brings its pickup with it. */
 export const startOf = (id: PieceId, s: Pick<Section, 'from'>) =>
   s.from === 1 ? engraved(id).first : s.from;
-export const sectionPage = (piece: LessonPiece, s: Section): Page =>
-  pageOf(piece.id, startOf(piece.id, s), s.to, s.title);
-export function wholePage(piece: LessonPiece, title: string): Page {
-  const { first, bars } = engraved(piece.id);
-  return pageOf(piece.id, first, first + bars - 1, title);
+export const sectionPage = (
+  piece: LessonPiece,
+  s: Section,
+  score = engraved(piece.id)
+): Page => pageOf(piece.id, startOf(piece.id, s), s.to, s.title, score);
+export function wholePage(
+  piece: LessonPiece,
+  title: string,
+  score = engraved(piece.id)
+): Page {
+  const { first, bars } = score;
+  return pageOf(piece.id, first, first + bars - 1, title, score);
 }
 
 /** How many of the bars in a piece are new, and how many come back. */

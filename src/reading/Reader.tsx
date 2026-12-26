@@ -1,3 +1,4 @@
+import { slips } from '../teaching/diagnosis.ts';
 import { Guide } from '../teaching/Classroom.tsx';
 import { correction } from '../teaching/lesson.ts';
 import { readingLesson } from '../teaching/reading.ts';
@@ -193,6 +194,19 @@ function Recap({
         {detail}
       </p>
       {!preview && !silent && <LeanNote ms={feedback.lean} />}
+      {!silent && !compare && !pass && trouble !== undefined && (
+        <Guide
+          id={'reading/' + level.id}
+          auto={false}
+          preview={preview}
+          cue="Unpack this change on the finished page."
+          problem={
+            feedback.problem ??
+            slips(score.steps, take.notes, read.hand.targets) ?? { at: trouble }
+          }
+          build={() => readingLesson(score, bpm, trouble)}
+        />
+      )}
       {failed && (
         <div role="alert">
           Couldn’t save this take.{' '}
@@ -527,6 +541,7 @@ export default function Reader(props: Props) {
           id={'reading/' + level.id}
           preview={preview}
           help={wrong !== undefined}
+          problem={wrong !== undefined ? { at: cursor, played: [wrong] } : undefined}
           auto={!cursor}
           cue="See how the printed notes line up with the keys."
           before={() => hand.suspend(performance.now())}

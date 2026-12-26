@@ -604,6 +604,22 @@ export default function Session({
                   </span>
                   <h2>Listen back</h2>
                   <p>{l.listen}</p>
+                  {!sound.track &&
+                    !sound.busy &&
+                    (l.skill === 'Voicing' || l.skill === 'Pedalling') && (
+                      <Guide
+                        id={'music/' + l.id}
+                        preview={screen}
+                        auto={false}
+                        cue="Try a listening experiment."
+                        problem={{
+                          at: 0,
+                          kind: l.skill === 'Voicing' ? 'balance' : 'pedal',
+                          evidence: l.listen,
+                        }}
+                        build={() => expressionLesson(l)}
+                      />
+                    )}
                   <div className="mu-row">
                     <SoundButton
                       sound={sound}

@@ -41,6 +41,7 @@ function Navigation({ plan }: { plan: Plan }) {
       <a href="#/improv?lessons">
         Lessons · {plan.completed}/{lessons.length}
       </a>
+      <a href="#/musicianship">Advanced musicianship</a>
       <a href="#/improv?jam">Free jam</a>
       <a href="#/improv?takes">My takes</a>
       <a href="#/roadmap">Roadmap</a>

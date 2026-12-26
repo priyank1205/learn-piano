@@ -4,6 +4,7 @@ import { names, type Study } from '../curriculum/patterns.ts';
 import type { Score } from '../reading/music.ts';
 
 export type Preferences = {
+  checks?: import('./returns.ts').Check[];
   automatic?: boolean;
   places?: Record<string, { phrase: string; index: number }>;
 };
@@ -22,6 +23,7 @@ export interface Lesson {
   compare?: { title: string; notes: ClipNote[]; cue: string };
   study?: Study;
   staff?: Score;
+  bpm?: number;
   showStaff?: boolean;
   joined?: boolean;
   details?: Detail[];
@@ -204,6 +206,7 @@ export function listenBack(
     );
     if (gap > 0)
       return {
+        kind: 'release' as const,
         at: gap,
         tip:
           'There was a little silence before ' +
@@ -224,6 +227,7 @@ export function listenBack(
     played[at]!.at - played[at - 1]!.at > 0.55
   ) {
     return {
+      kind: 'pulse' as const,
       at,
       tip:
         'You took extra time before ' +

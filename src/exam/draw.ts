@@ -1,3 +1,4 @@
+import { attempts as projects, phrases } from '../artistry/plan.ts';
 import type { Study } from '../curriculum/patterns.ts';
 import { names } from '../curriculum/patterns.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
@@ -320,10 +321,15 @@ function reading(stage: string, seen: ReadonlySet<string>, random: Random): Scor
 /** Pieces this app has seen you open, save or be examined on. */
 export function familiar(
   rows: readonly SessionRow[],
-  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice' | 'validation'>
+  settings: Pick<
+    Settings,
+    'songGoal' | 'savedSongs' | 'barPractice' | 'validation' | 'independent'
+  >
 ) {
   const known = new Set<string>(settings.savedSongs ?? []);
   const add = (id?: string) => id && known.add(id);
+  for (const { source } of projects(settings.independent))
+    if (source.kind === 'work') add(source.id);
   add(settings.songGoal);
   for (const check of settings.validation?.checks ?? []) add(check.key.split('/')[1]);
   for (const { point } of Object.values(settings.barPractice ?? {})) add(point.song);
@@ -433,11 +439,15 @@ export async function draw(
   stage: string,
   paper: Paper,
   rows: readonly SessionRow[],
-  settings: Pick<Settings, 'songGoal' | 'savedSongs' | 'barPractice' | 'validation'>,
+  settings: Pick<
+    Settings,
+    'songGoal' | 'savedSongs' | 'barPractice' | 'validation' | 'independent'
+  >,
   now: number,
   random: Random = Math.random
 ): Promise<Task> {
   const seen = new Set([
+    ...phrases(settings.independent),
     ...examAttempts(rows, now).flatMap((a) =>
       a.exam.paper === 'ear' ? a.exam.item.split(' ') : [a.exam.item]
     ),

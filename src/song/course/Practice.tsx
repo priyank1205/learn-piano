@@ -1,3 +1,4 @@
+import { graded, slips, type Signal } from '../../teaching/diagnosis.ts';
 import {
   isStageSong,
   stagePieceUrl,
@@ -120,6 +121,7 @@ export default function Practice({
   const [wrong, miss] = useState<number>();
   const [paused, pause] = useState(false);
   const [result, finish] = useState<{
+    problem?: Signal;
     passed: boolean;
     summary: string;
     bar?: number;
@@ -232,6 +234,7 @@ export default function Practice({
     if (passed || recording) save(clock.end - clock.start, recording, passed);
     finish({
       passed,
+      problem: graded(trouble ?? result.perEvent.find((e) => e.status === 'extra')),
       summary: aligned + ' of ' + steps.length + ' changes on time at ' + bpm + ' bpm.',
       recording,
       bar: trouble ? steps[trouble.index]?.bar : recording?.trace.faults[0]?.bar,
@@ -282,6 +285,7 @@ export default function Practice({
     save(elapsed.current.ms, recording);
     finish({
       passed: true,
+      problem: slips(steps, take.notes, hand.targets),
       recording,
       bar: recording?.trace.faults[0]?.bar,
       summary: hand.corrections
@@ -470,6 +474,16 @@ export default function Practice({
                   : 'Part complete'}
           </h1>
           <p>{result.summary}</p>
+          {result.problem && (
+            <Guide
+              id={'score/' + id + '/' + task.key}
+              auto={false}
+              preview={preview}
+              problem={result.problem}
+              cue="Work on the change that caught you."
+              build={() => scoreLesson(id, music, bpm, result.problem?.at)}
+            />
+          )}
           {stage &&
             (stage.passed ? (
               <p>Stage check passed</p>
@@ -578,6 +592,7 @@ export default function Practice({
               preview={preview}
               auto={!cursor && !loop}
               help={wrong !== undefined}
+              problem={wrong !== undefined ? { at: cursor, played: [wrong] } : undefined}
               cue={'Take bar ' + target.bar + ' one change at a time.'}
               before={() => hand.suspend(performance.now())}
               after={() => hand.resume(performance.now())}

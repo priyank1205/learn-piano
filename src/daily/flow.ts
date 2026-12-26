@@ -6,6 +6,7 @@ import {
   type Outcome,
   type Track,
 } from './coach.ts';
+import type { Bookmark, Step } from './steps.ts';
 import { piece } from '../song/catalog.ts';
 import type { Point } from '../song/skills/progress.ts';
 import { discovery } from './phrase.ts';
@@ -327,8 +328,31 @@ export class DailyFlow {
     this.setPhrase(this.piece.cues);
     this.notation = true;
   }
-  begin(now: number) {
+  begin(now: number, resume?: Step) {
     this.clock = this.lastAction = now;
+    if (resume !== undefined) {
+      this.alternate = this.coach?.alternate ?? this.alternate;
+      this.assignment =
+        this.technique =
+        this.musicality =
+        this.study =
+        this.recall =
+          undefined;
+      this.hints = true;
+      if (resume === 'lesson' && (this.work.lesson || this.work.tune)) {
+        this.stage = 1;
+        this.inLesson = true;
+        return;
+      }
+      const stage = resume === 'lesson' ? 2 : resume;
+      if (stage >= 2) {
+        this.work = { attempts: 0 };
+        this.lessonDone = true;
+      }
+      this.stage = stage - 1;
+      this.next();
+      return;
+    }
     if (this.recall) {
       this.hints = this.usedHelp = this.gentle || !!this.recall.guided;
       this.setPhrase(this.recall.cues, 'recall');
@@ -515,6 +539,7 @@ export class DailyFlow {
     this.stopSound();
     if (this.stage === 1 && (this.work.lesson || this.work.tune) && !this.lessonDone) {
       this.inLesson = true;
+      if (!this.preview) practice.saveDaily(this.details());
       this.review = null;
       this.elapsed = 0;
       this.lastAction = this.clock;
@@ -526,6 +551,7 @@ export class DailyFlow {
     this.creative = false;
     this.notation = false;
     this.stage++;
+    if (!this.done && !this.preview) practice.saveDaily(this.details());
     this.elapsed = 0;
     this.extended = false;
     if (manual) this.lastAction = this.clock;
@@ -882,6 +908,7 @@ export class DailyFlow {
   }
   finish() {
     if (this.done) return;
+    this.after = 0;
     this.saveVariation();
     this.stage = 5;
     this.paused = false;
@@ -894,6 +921,34 @@ export class DailyFlow {
     if (!this.preview) practice.end('ended', this.details());
   }
 
+  private bookmark(): Bookmark | undefined {
+    if (this.done || this.preview) return;
+    // An interrupted opening with recorded work can continue at review.
+    // A completed course turn goes straight to the following phrase.
+    const step = this.inLesson
+      ? this.work.outcome || this.work.applied || this.work.rehearsal
+        ? 2
+        : 'lesson'
+      : (Math.max(1, this.stage) as Step);
+    // Plan selection is adaptive. Keep the original lesson and timing if
+    // a saved warm-up has since changed the coach’s recommendation.
+    const plan = this.coach;
+    return {
+      step,
+      lesson: plan && {
+        pick: plan.pick,
+        tune: plan.tune,
+        rehearsal: plan.rehearsal,
+        place: plan.place,
+        adaptation: plan.adaptation,
+        gentle: plan.gentle,
+      },
+      minutes: this.minutes,
+      total: this.minutes + this.after,
+      focus: this.focus,
+      alternate: this.alternate,
+    };
+  }
   private details(): NonNullable<SessionRow['daily']> {
     const performance =
       this.first || this.latest
@@ -905,6 +960,7 @@ export class DailyFlow {
           }
         : undefined;
     return {
+      bookmark: this.bookmark(),
       coach: this.coach ? { ...this.work } : undefined,
       focus: skills[this.focus],
       phrases: this.phrases,

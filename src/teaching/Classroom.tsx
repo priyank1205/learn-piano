@@ -1,3 +1,4 @@
+import { isolate, type Signal } from './diagnosis.ts';
 import {
   Activity,
   createContext,
@@ -15,8 +16,10 @@ import Icon from '../Icon.tsx';
 import type { Lesson } from './lesson.ts';
 import './teaching.css';
 
+const Repair = lazy(() => import('./Repair.tsx'));
 const Walkthrough = lazy(() => import('./Walkthrough.tsx'));
 type Request = {
+  problem?: Signal;
   id: string;
   build: () => Lesson;
   preview: boolean;
@@ -54,7 +57,8 @@ export function Guide({
       <Icon name="sparkle" size={17} />
       <span>{cue}</span>
       <strong>
-        {help ? 'Help me here' : 'Guide me'} <Icon name="arrow" size={15} />
+        {request.problem ? 'Work through it' : help ? 'Help me here' : 'Guide me'}{' '}
+        <Icon name="arrow" size={15} />
       </strong>
     </button>
   );
@@ -81,11 +85,17 @@ export default function Classroom({
     top: number;
     after?: () => void;
   }>();
+  const [fix, tackle] = useState<{ problem: Signal; screen: boolean }>();
   const opened = useRef(new Set<string>());
-  const open: Open = ({ id, build, preview, before, after }, automatic, trigger) => {
+  const open: Open = (
+    { id, build, preview, before, after, problem },
+    automatic,
+    trigger
+  ) => {
     if (visit || (automatic && (daily || opened.current.has(id)))) return;
     opened.current.add(id);
     const lesson = build();
+    tackle(problem && !lesson.separate ? { problem, screen: preview } : undefined);
     before?.();
     onActive?.(true);
     show({ id, lesson, preview, trigger, top: window.scrollY, after });
@@ -96,6 +106,7 @@ export default function Classroom({
     onActive?.(false);
     visit.after?.();
     show(undefined);
+    tackle(undefined);
     if (restore)
       requestAnimationFrame(() => {
         if (!visit.trigger?.isConnected) return;
@@ -122,7 +133,21 @@ export default function Classroom({
   }, [visit]);
   const content = visit && (
     <Suspense fallback={<p role="status">Preparing your example…</p>}>
-      <Walkthrough {...visit} daily={daily} close={() => close()} />
+      {fix ? (
+        <Repair
+          initial={isolate(visit.id, visit.lesson, fix.problem)}
+          preview={fix.screen}
+          daily={daily}
+          close={() => close()}
+        />
+      ) : (
+        <Walkthrough
+          {...visit}
+          daily={daily}
+          close={() => close()}
+          coach={(problem, screen) => tackle({ problem, screen })}
+        />
+      )}
     </Suspense>
   );
   return (

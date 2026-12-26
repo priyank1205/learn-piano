@@ -2,6 +2,17 @@
 
 Open it from the Tonight page, from **Keyboard setup**, from the Workshop menu, or go to `#/check`. It takes about a minute. It finds out how late your sound reaches you, so the app never marks you late for it.
 
+## Switching pianos
+
+Open **Workshop → My piano** or `#/piano`. Choose **Switch to 88 keys** for A0–C8. Switch back to 61 keys for C2–C7. Lessons, sections, recordings and grades stay in the same history. If you change computers or browsers as well, export a backup from **Journey → Local data & backups** and import it before practising on the new device.
+
+- **At the piano** try the same short phrase softly and then with a fuller sound. Find the new bass landing before adding pedal. You can keep the 61-key copies while adjusting to the new action.
+- **On MIDI** check your lowest and highest keys. The optional touch and pedal tests look for changing attack velocities on middle C and a down–up sustain signal. Each size keeps a timing check. Recheck when changing devices or audio output.
+- **In a piece** open a changed bar, switch between both scores and listen slowly. Match the notes to your print edition and save its page, bar and your own fingering. In Für Elise, start at bar 89. The written bass octave needs two keys where the smaller copy uses one.
+- **When practising** choose **Add to Practise** to let the coach bring back open checks on 88 keys. The untimed MIDI check follows every group of main notes in the written octave. It leaves ornaments, timing and sound quality to other checks. For an acoustic piano, use a self-check or enter feedback from your teacher. Voicing and pedal each need a listening check. Changing the instrument or listening to an example never awards a pass.
+
+Bar numbers follow the lesson, including written-out repeats. Ties from earlier bars may need a fresh attack when starting a bar alone. For imported music, notes beyond A0–C8 still move to a playable octave. Printed editions can differ in details such as ornaments, articulations and fingering.
+
 ## Why it matters
 
 You play with the click you hear. If headphones or speakers delay that click by 150 ms, every note you play is 150 ms late, however good your timing is. The on-time window is 40 to 120 ms wide, so a perfect take can score 0% on the beat.

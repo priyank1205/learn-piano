@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import {
   firstRecital,
   isStageSong,
@@ -183,7 +184,7 @@ export function workPlan(
       r.source === 'teacher' ||
       (source === 'listener' && r.source === 'listener')
   );
-  const memoryKey = selectionKey(recallScore(w));
+  const memoryKeys = [true, false].map((c) => selectionKey(recallScore(w, c)));
   const memory = rehearsals.some(
     (a) =>
       a.rehearsal?.kind === 'memory' &&
@@ -193,7 +194,7 @@ export function workPlan(
       !a.rehearsal.assisted &&
       a.rehearsal.start === 0 &&
       a.rehearsal.length > 0 &&
-      selectionKey(a.rehearsal.selection) === memoryKey &&
+      memoryKeys.includes(selectionKey(a.rehearsal.selection)) &&
       (!w.independent || (plan && a.ts > plan.ts))
   );
   const recalled = memory || passed.some((h) => h.r.recalled);
@@ -369,8 +370,12 @@ export function programmeRehearsal(
     )
       continue;
     const selection = p.fix
-      ? { ...completeScore(w), from: Math.max(1, bar - 1), to: Math.min(w.bars, bar + 1) }
-      : recallScore(w);
+      ? {
+          ...completeScore(w, compactScore(settings)),
+          from: Math.max(1, bar - 1),
+          to: Math.min(w.bars, bar + 1),
+        }
+      : recallScore(w, compactScore(settings));
     return { kind, bar, selection, pinned: true };
   }
 }

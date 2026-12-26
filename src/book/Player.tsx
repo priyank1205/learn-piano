@@ -1,3 +1,4 @@
+import { slips } from '../teaching/diagnosis.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { names } from '../curriculum/patterns.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -152,6 +153,11 @@ export function Turn(props: TurnProps) {
           id={'tune/' + tune.id + '/' + part}
           preview={preview}
           help={turn.wrong !== undefined}
+          problem={
+            turn.wrong !== undefined
+              ? { at: turn.cursor, played: [turn.wrong] }
+              : undefined
+          }
           auto={!turn.started}
           cue={
             turn.wrong !== undefined
@@ -241,6 +247,21 @@ export function Turn(props: TurnProps) {
       </div>
       {turn.error && <p role="alert">{turn.error}</p>}
       {!preview && <LeanNote ms={result?.feedback.lean} />}
+      {result && !result.silent && result.feedback.trouble !== undefined && (
+        <Guide
+          id={'tune/' + tune.id + '/' + part}
+          auto={false}
+          preview={preview}
+          cue="Take this change apart, then try it in the music."
+          problem={
+            result.feedback.problem ??
+            slips(score.steps, result.take.notes, turn.targets) ?? {
+              at: result.feedback.trouble,
+            }
+          }
+          build={() => tuneLesson(tune, score, bpm, result.feedback.trouble)}
+        />
+      )}
       {result && timed && !result.silent && (
         <TakePlayer
           latest={result.take}

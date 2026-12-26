@@ -1,6 +1,20 @@
 # Adaptive daily practice
 
-Connect your keyboard and tap **Practise**. **Tonight → Adjust today’s plan** shows one suggested focus. Change it for this session or choose **3 min** for a shorter visit. The **Why this plan?** panel on that page and on **My roadmap** shows what the coach noticed.
+On **Tonight**, read the first cue and tap **Practise**. **Journey** and **Your plan** start the same work. A timed session starts with your connected keyboard. A rehearsal or check opens directly in its studio. Short on time? Choose **Just 3 minutes**.
+
+Follow the current step. **Pause** lets you see the full session, resume or finish early. Without a keyboard, **Try on screen** opens an unsaved preview.
+
+If you leave after recording work, **Resume practice** returns to the saved step that day. A timed step restarts with a fresh clock. Completed results stay in your history. Use **Finish or change plan** to stop or start fresh. After a completed session, **See recap** shows what you did and what comes next.
+
+## One step for today
+
+- **Change the time** from **Tonight → Adjust today**. A short visit can be a three-minute phrase or a calm entrance before a performance. The longer options appear with set pieces or an active concert studio. Available minutes are a ceiling. Leave when you finish the task.
+- **Adjust today** lets you tell the coach if you have a partner, audience or reviewer. Solo is the default. **Rest my hands** offers listening or a finish. A stop recorded in a lesson also takes priority. These choices reset at local midnight.
+- **Studios in my rotation** remembers which advanced courses you want to include. The same switches are available in the individual studios. [Advanced musicianship](musicianship.md) can suggest a four-step study, a repertoire project or a check in another key. [Independent artistry](independent-artistry.md) offers an unfamiliar score, resumes your next step and waits until another day to check a full run. In Live performance, choose the work and set a date. Near an event, the coach checks your time and previous run length before suggesting an uninterrupted performance.
+- **Regular practice** opens the timed alternative. Open **Why this plan?** to see why a particular lesson came up. A gentle return after a break keeps the first visit short.
+- **Reflect & finish** returns from a studio. The coach remembers the exercise for the day, including after a reload. Save a reflection, return to the lesson or skip it. A reflection changes scheduling only. Only the original lesson or performance check can award credit.
+
+A teacher’s next step from an exam or a flagged portfolio note can become the focus. For a note on a specific bar, the coach takes the surrounding passage, hand and score edition into rehearsal. After **Rehearsed**, try it again without a warm-up two days later. A difficult return brings the rehearsal back. A secure one closes the reminder and leaves the teacher’s assessment intact. A rest day or urgent event can delay the return.
 
 ## Your skills
 
@@ -22,6 +36,15 @@ A lesson can count in its course before it meets the extra goal for a stage. In 
 **Stage mastery** combines all six sets of goals, the path lessons and repertoire, the [performance programme](performance.md#stage-programmes) and the four [stage papers](exams.md). You can continue your path while filling gaps. The course does not certify artistic quality. The keyboard cannot report movement or touch.
 
 **Try it in a piece** appears after you start a skill. Reading, ear, theory and improvisation use a short passage with the selected skill active. Technique opens the corresponding performance project and musicality opens the score shaping exercise. Only saved evidence changes the plan.
+
+## After the last lesson
+
+**Practise** offers one step to finish a stage. For example, if you still need to hear an inner voice and pass the ear paper, practise that listening level first. Open **Path** to see which checks changed. The skill, exam or programme records your result using its usual rules. Opening a check starts no timer and earns no credit.
+
+- **Choose another task** to come back tomorrow or in a week. **No MIDI today** sets keyboard checks aside until tomorrow. Use **Coming up → Bring back** to undo a delay. An exam paper you’ve already tried today still waits until tomorrow.
+- **No teacher available?** Pick a day to try again. Arrange feedback yourself. The reminder lives in the app. A short solo rehearsal can help you prepare while you wait. It leaves the review open.
+- **Regular practice** keeps the timed session available. The separate stage check waits during three-minute sessions, gentle returns and active Diploma practice.
+- Path looks for missing evidence from your chosen start. If a check has to wait, you can work on another stage. Once the selected stages are mastered, **Continue to Diploma** becomes the main action. You can explore any stage or Diploma at any time.
 
 ## How the coach decides
 

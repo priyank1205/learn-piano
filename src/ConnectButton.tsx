@@ -1,3 +1,4 @@
+import { correction, sizeOf, otherPiano } from './keyboard/range.ts';
 import { useId, useRef } from 'react';
 import { session, useAudioSession } from './audio/index.ts';
 import { useMidiState } from './midi.ts';
@@ -12,7 +13,9 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
   const midi = useMidiState();
   const sound = useAudioSession();
   const input = midi.connectedInput;
-  const { keyboard } = useProgressStore().settings;
+  const equipment = useProgressStore().settings;
+  const { keyboard } = equipment;
+  const found = otherPiano(equipment, input?.id);
   const ready = midi.status === 'ready' && sound.status === 'ready';
   const busy = midi.status === 'enabling' || sound.status === 'starting';
   const failed = midi.status === 'error' || sound.status === 'error';
@@ -34,7 +37,13 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
           <>
             <span className={input ? 'dot on' : 'dot off'} />
             MIDI{' '}
-            {input ? 'connected' : midi.status === 'enabling' ? 'connecting' : 'offline'}
+            {found
+              ? found + ' keys'
+              : input
+                ? 'connected'
+                : midi.status === 'enabling'
+                  ? 'connecting'
+                  : 'offline'}
           </>
         ) : (
           <>
@@ -63,8 +72,8 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
             </button>
           </div>
           <p>
-            Plug your Casio into your Mac via USB, switch it on and turn its volume down.
-            Allow MIDI access in Chrome when prompted.
+            Plug your piano into your computer via USB, switch it on and turn its volume
+            down. Allow MIDI access in Chrome when prompted.
           </p>
           <div className="setup-state" role="status">
             <div>
@@ -116,6 +125,12 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
               </p>
             )}
           </div>
+          <a className="text-link" href="#/piano" onClick={() => dialog.current?.close()}>
+            {found
+              ? 'Your ' + found + '-key piano is connected · Switch piano'
+              : 'My piano · ' + sizeOf(equipment) + ' keys · Switch or compare'}{' '}
+            <Icon name="arrow" size={16} />
+          </a>
           {input && (
             <a
               className="text-link"
@@ -123,7 +138,7 @@ export default function ConnectButton({ compact = false }: { compact?: boolean }
               onClick={() => dialog.current?.close()}
             >
               {keyboard
-                ? allowed(keyboard.shiftMs) + ' · Check again'
+                ? allowed(correction(equipment, input.id)) + ' · Check again'
                 : 'Make sure your timing is marked fairly · 1 min'}{' '}
               <Icon name="arrow" size={16} />
             </a>

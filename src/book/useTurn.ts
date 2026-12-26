@@ -198,6 +198,7 @@ export function useTurn(
     cursor,
     started: hand.cursor > 0,
     selected: hand.selected,
+    targets: hand.targets,
     wrong,
     suspend: () => hand.suspend(performance.now()),
     resume: () => hand.resume(performance.now()),

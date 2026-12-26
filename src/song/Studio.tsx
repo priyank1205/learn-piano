@@ -168,6 +168,16 @@ function Recap({
           Play again
         </button>
       </div>
+      {!!take.notes.length && flow.teachingCue && (
+        <Guide
+          id={'song/' + flow.song + '/' + flow.stage}
+          preview={flow.preview}
+          auto={false}
+          cue="Try the difficult change in a shorter phrase."
+          problem={flow.teachingCue}
+          build={() => songLesson(flow)}
+        />
+      )}
       {take.notes.length > 0 && (
         <TakePlayer
           latest={take}
@@ -400,7 +410,11 @@ export default function Studio(
             <Guide
               id={'song/' + flow.song + '/' + flow.stage}
               preview={preview}
-              help={flow.wrong !== undefined}
+              problem={
+                flow.wrong !== undefined
+                  ? { at: flow.hand.cursor, played: [flow.wrong] }
+                  : undefined
+              }
               auto={!flow.hand.cursor && flow.guides}
               cue="Find the shape of this phrase together."
               before={() => flow.beginWalkthrough(performance.now())}

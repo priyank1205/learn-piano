@@ -1,3 +1,4 @@
+import { progression, type Checkpoint } from '../mastery/progression.ts';
 import { programmeRehearsal } from '../recital/plan.ts';
 import { pieceCues, skillPlans, subjects } from '../mastery/skills.ts';
 import { entryFor, pickedStage, relevant, type Course } from '../curriculum/entry.ts';
@@ -58,6 +59,9 @@ export type DailyWork = {
   listened?: boolean;
 };
 export type CoachPlan = DailyPlan & {
+  /** A separate, independently graded turn before the optional practice clock. */
+  checkpoint?: Checkpoint;
+  diplomaReady?: boolean;
   rehearsal?: Request;
   options: LessonPick[];
   pick?: LessonPick;
@@ -577,8 +581,18 @@ export function coachedPlan(
       reason: rehearsal ? reason : target.why,
     },
   ];
+  const route =
+    !choice &&
+    !plan.gentle &&
+    !warm.rest &&
+    !settings.diploma?.active &&
+    warm.journey.stages[warm.journey.start]!.done
+      ? progression(settings, past, now, warm.journey, plans)
+      : undefined;
   return {
     ...plan,
+    checkpoint: route?.next,
+    diplomaReady: route?.ready,
     options,
     pick,
     tune: lead,
@@ -605,6 +619,8 @@ export function coachedPlan(
 }
 
 export function todayText(plan: CoachPlan) {
+  if (plan.checkpoint?.task)
+    return plan.checkpoint.task.title + ' · ' + plan.checkpoint.task.cue;
   const warm = introduction(plan);
   const pick = plan.pick;
   if (!pick) return warm ?? 'Hear one phrase, play it and give it your own ending.';

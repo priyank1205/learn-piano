@@ -86,6 +86,9 @@ export function Levels({
         Clear each level with different unaided MIDI takes. The full song needs one
         playthrough. Next, play it from memory in three keys and try unfamiliar music.
       </p>
+      <a className="text-link" href="#/musicianship">
+        Hear one voice inside three →
+      </a>
       <a className="text-link" href="#/ear?lab">
         Work out a recording of your own <Icon name="arrow" size={15} />
       </a>

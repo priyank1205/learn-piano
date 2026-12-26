@@ -11,13 +11,13 @@ export const controls = {
 } as const;
 export type Mix = Record<Skill, 0 | 1 | 2>;
 export const plain: Mix = { Dynamics: 0, Phrasing: 0, Voicing: 0, Pedalling: 0 };
-export function pieceFor(l: Lesson) {
-  const project = projectFor(l.id)!;
+export function pieceFor(l: Lesson, compact = true) {
+  const project = projectFor(l.id, compact)!;
   const song = project.place.song;
   const { from, to } = project.selection;
   // Include the first bass entry when shaping the opening pickup.
   const span = { from, to: song === 'fur-elise' && from === 1 ? Math.max(2, to) : to };
-  const music = passage(song, span, 'together', true);
+  const music = passage(song, span, 'together', compact);
   return { music, song, span, bpm: Math.round(0.82 * courses[song].tempo), project };
 }
 // Render playback choices on the published score, leaving the source and

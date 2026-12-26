@@ -29,21 +29,21 @@ export function difference(l: ArtLesson) {
 }
 export const describe = (s: Shape) =>
   ['Peak in bar ' + s.peak, ...axes.map((k) => colours[k][s[k]])].join(' · ');
-export function artSelection(l: ArtLesson): Selection {
+export function artSelection(l: ArtLesson, compact = true): Selection {
   return {
     song: l.song,
     from: l.from,
     to: l.to,
     full: true,
-    compact: true,
+    compact,
     part: 'together',
   };
 }
 
 // One time map for both hands keeps simultaneous attacks aligned. The
 // borrowed time is recovered by the end of the following bar.
-export function interpret(l: ArtLesson, s: Shape, slow = false) {
-  const m = passage(l.song, l, 'together', true);
+export function interpret(l: ArtLesson, s: Shape, slow = false, compact = true) {
+  const m = passage(l.song, l, 'together', compact);
   const { pickup, meter, beats } = m;
   const bpm = Math.round(courses[l.song].tempo * (slow ? 0.58 : 0.82));
   const peak = pickup + (s.peak - l.from + 0.35) * meter;
@@ -90,11 +90,11 @@ export function interpret(l: ArtLesson, s: Shape, slow = false) {
   return { clip, bars, bpm, adapted: m.adapted, span: seconds(beats) };
 }
 
-export function artProject(id: string | null) {
+export function artProject(id: string | null, compact = true) {
   const lesson = artistry.find((l) => l.id === id);
   if (!lesson) return;
   return {
-    selection: artSelection(lesson),
+    selection: artSelection(lesson, compact),
     goal: lesson.tryIt,
     back: artUrl(lesson.id) + '&perform',
     place: {
@@ -102,7 +102,7 @@ export function artProject(id: string | null) {
       bar: lesson.from,
       side: undefined,
       full: true,
-      compact: true,
+      compact,
     },
   };
 }

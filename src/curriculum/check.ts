@@ -1,6 +1,11 @@
+import { graded, type Signal } from '../teaching/diagnosis.ts';
 import { evenLean, tendency, tendencyCue } from '../grade/tendency.ts';
 import { graderFor } from '../grade/graders.ts';
-import { DEFAULT_TOLERANCES, type DrillInstance } from '../grade/types.ts';
+import {
+  DEFAULT_TOLERANCES,
+  withTolerances,
+  type DrillInstance,
+} from '../grade/types.ts';
 import type { NormalizedEvent } from '../midi.ts';
 import type { Settings } from '../store/types.ts';
 import { names, type Study } from './patterns.ts';
@@ -67,6 +72,7 @@ export function timedSpecification(
 }
 
 export interface Feedback {
+  problem?: Signal;
   result: StudyAttempt['result'];
   message: string;
   trouble?: number;
@@ -92,15 +98,41 @@ export function checkTime(
         (slow ? ' Build up to ' + study.bpm + ' bpm to pass.' : ''),
     };
   }
-  if (!slip)
+  if (!slip) {
+    const index = result.release?.trouble ?? 0;
+    const line = result.noteOverlapMs?.find((l) => l.transitions[index] !== undefined);
+    const overlap = line?.transitions[index];
+    const limit = Math.max(...withTolerances(spec.grading.tolerances).legatoBandMs);
+    const held = overlap !== undefined && overlap > limit;
+    const at = index + 1;
     return {
       result: 'retry',
-      message:
-        'The notes landed on time. Overlap at least half the changes briefly, then let go.',
+      trouble: at,
+      problem: {
+        at,
+        kind: held ? 'overlap' : 'release',
+        evidence:
+          overlap === undefined
+            ? 'The written joins need another try.'
+            : overlap < 0
+              ? 'A ' + Math.round(-overlap) + ' ms gap opened between these notes.'
+              : 'These notes overlapped by ' + Math.round(overlap) + ' ms.',
+      },
+      message: held
+        ? 'The attacks landed on time. Release the earlier key sooner to keep the line clear.'
+        : 'The notes landed on time. Overlap at least half the changes briefly, then let go.',
     };
+  }
   if (slip.status === 'extra')
     return {
       result: 'retry',
+      problem: graded(
+        slip,
+        undefined,
+        result.perEvent.findLast(
+          (e) => e.index >= 0 && e.onsetTs !== null && e.onsetTs <= slip.onsetTs!
+        )?.index
+      ),
       message:
         'An extra ' + names(slip.played, study) + ' sounded. Keep the same steady pulse.',
     };
@@ -111,6 +143,7 @@ export function checkTime(
   return {
     result: 'retry',
     trouble: slip.index,
+    problem: graded(slip, lean),
     lean,
     message:
       'Change ' +

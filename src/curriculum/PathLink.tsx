@@ -1,11 +1,6 @@
 import { diplomaPlan } from '../diploma/plan.ts';
-import { entryFor } from './entry.ts';
-import { musicalityPlan } from '../musicality/plan.ts';
-import { techniquePlan } from '../technique/plan.ts';
-import { improvPlan } from '../improv/path.ts';
-import { theoryPlan } from '../theory/course.ts';
-import { earPlan } from '../ear/lessons.ts';
-import { readingPlan } from '../reading/levels.ts';
+import { progression } from '../mastery/progression.ts';
+import { skillPlans } from '../mastery/skills.ts';
 import { bookPlan } from '../book/progress.ts';
 import { tunes } from '../book/tunes.ts';
 import Icon from '../Icon.tsx';
@@ -18,7 +13,15 @@ import { journey, stageNumber } from './progress.ts';
 export default function PathLink() {
   const s = useProgressStore();
   const now = usePracticeTime();
-  const { active, finished } = journey(s.settings, s.sessions, now);
+  const plans = skillPlans(s.settings, s.sessions, now);
+  const route = progression(
+    s.settings,
+    s.sessions,
+    now,
+    journey(s.settings, s.sessions, now),
+    plans
+  );
+  const active = route.focus;
   const diploma = diplomaPlan(s.settings, s.sessions, now);
   const book = bookPlan(s.sessions, now);
   const tune =
@@ -34,27 +37,7 @@ export default function PathLink() {
     pieces.findLast((p) => p.attempts.length && !p.passed) ??
     pieces.find((p) => !p.passed) ??
     pieces[0]!;
-  const reading = readingPlan(s.sessions, now, entryFor(s.settings, 'reading'));
-  const theory = theoryPlan(
-    s.settings.theory,
-    s.sessions,
-    now,
-    entryFor(s.settings, 'theory')
-  );
-  const improv = improvPlan(
-    s.settings.improv,
-    s.sessions,
-    now,
-    entryFor(s.settings, 'improv')
-  );
-  const music = musicalityPlan(s.settings, s.sessions, now);
-  const technique = techniquePlan(
-    s.sessions,
-    now,
-    s.settings.technique,
-    entryFor(s.settings, 'technique')
-  );
-  const ear = earPlan(s.sessions, now, entryFor(s.settings, 'ear'));
+  const { reading, theory, improv, musicality: music, technique, ear } = plans;
   return (
     <div className="curriculum-links">
       <a className="curriculum-link" href="#/path">
@@ -62,8 +45,10 @@ export default function PathLink() {
         <span>
           <small>Learning path · {stageNumber(active.number)}</small>
           <strong>
-            {active.stage.title}
-            {finished ? ' · All selected stages complete' : ' · ' + active.title}
+            {active.stage.title} ·{' '}
+            {route.ready
+              ? 'Selected stages mastered'
+              : (route.next?.task?.title ?? active.title)}
           </strong>
         </span>
         <span className="curriculum-link-meter">

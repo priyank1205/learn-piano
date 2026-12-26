@@ -1,3 +1,4 @@
+import { compactScore } from '../keyboard/range.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
 import type { Track } from '../daily/coach.ts';
 import type { Focus } from '../daily/music.ts';
@@ -119,12 +120,14 @@ export function repertoireTarget(
       past,
       settings.savedSongs
     );
-  const place: Place = target ?? {
-    song: candidate,
-    bar: 1,
-    full: isCourse(candidate),
-    compact: true,
-  };
+  const place: Place = target
+    ? { ...target, compact: !target.full || compactScore(settings, target.compact) }
+    : {
+        song: candidate,
+        bar: 1,
+        full: isCourse(candidate),
+        compact: !isCourse(candidate) || compactScore(settings),
+      };
   let why = trouble?.priority
     ? 'You marked this bar for another look.'
     : trouble?.fault

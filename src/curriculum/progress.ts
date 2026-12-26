@@ -66,6 +66,8 @@ export interface Reflection {
   text: string;
 }
 export type PathSettings = {
+  /** Local dates for bringing a check back into practice. Never grading evidence. */
+  checkLater?: Record<string, number>;
   placements?: Partial<
     Record<import('./entry.ts').Course, import('./entry.ts').Placement>
   >;
@@ -229,7 +231,7 @@ export function journey(
     const song = pieces.find((p) => !p.done);
     const check = !next && !tune ? song?.check : undefined;
     const title =
-      tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Stage complete';
+      tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Lessons complete';
     const url = tune
       ? tuneUrl(tune.tune)
       : next

@@ -1,3 +1,4 @@
+import { compactScore } from '../../keyboard/range.ts';
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../../Icon.tsx';
 import { arrangement } from '../../reading/music.ts';
@@ -77,11 +78,12 @@ function Check({ id, source, file }: { id: OwnId; source: Source; file: string }
   const [issue, setIssue] = useState('');
   const [saving, setSaving] = useState(false);
   const point = settings.splitPoint;
+  const compact = compactScore(settings);
   useEffect(() => {
     // Give the screen a moment to say it is working before the work starts.
     const timer = setTimeout(() => {
       try {
-        setMade(draft(id, source, roles, point));
+        setMade(draft(id, source, roles, point, compact));
         setIssue('');
       } catch (e) {
         setMade(undefined);
@@ -89,7 +91,7 @@ function Check({ id, source, file }: { id: OwnId; source: Source; file: string }
       }
     }, 30);
     return () => clearTimeout(timer);
-  }, [id, source, roles, point]);
+  }, [id, source, roles, point, compact]);
   const lines = source.lines.filter((l) => l.notes.length);
   const lesson = made && { ...made.lesson, tempo: tempo ?? made.lesson.tempo };
   const own = lesson?.sections.filter((s) => !s.same).length ?? 0;
@@ -197,7 +199,7 @@ function Check({ id, source, file }: { id: OwnId; source: Source; file: string }
 
 /** The first line or two, to see whether the file was read properly. */
 function Preview({ draft: { lesson, score, bars } }: { draft: Draft }) {
-  const page = pageOf(lesson.id, score.first, Math.min(4, bars), '');
+  const page = pageOf(lesson.id, score.first, Math.min(4, bars), '', score);
   return <Sheet score={arrangement(page)} bar={0} whole />;
 }
 

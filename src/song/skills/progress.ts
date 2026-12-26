@@ -1,3 +1,4 @@
+import { compactScore } from '../../keyboard/range.ts';
 import { recentPlaces } from '../../portfolio/focus.ts';
 import type { Track } from '../../daily/coach.ts';
 import type { ClipNote } from '../../audio/index.ts';
@@ -130,7 +131,10 @@ export function dailyPlace(
   if (!song) return;
   const row = rows.findLast((r) => r.startTs <= now && counts(r) && songOf(r) === song);
   const saved = history.find((e) => e.point.song === song);
-  if (saved && saved.ts >= (row?.endTs ?? row?.startTs ?? 0)) return saved.point;
+  if (saved && saved.ts >= (row?.endTs ?? row?.startTs ?? 0))
+    return saved.point.full
+      ? { ...saved.point, compact: compactScore(settings, saved.point.compact) }
+      : saved.point;
   const course = row?.song?.course;
   if (isCourse(song) && (course || !row)) {
     const key = course?.last ?? '';
@@ -138,7 +142,7 @@ export function dailyPlace(
     return {
       song,
       full: true,
-      compact: course?.compact ?? true,
+      compact: compactScore(settings, course?.compact),
       bar: Math.min(courses[song].bars, Math.max(1, bar)),
       side: key.endsWith('-left') ? 'left' : undefined,
     };

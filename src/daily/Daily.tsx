@@ -1,9 +1,10 @@
-import LivePrompt from '../live/Prompt.tsx';
-import EnsemblePrompt from '../ensemble/Prompt.tsx';
-import ExpressivePrompt from '../expression/Prompt.tsx';
+import { AdjustToday, TodayFocus } from './Today.tsx';
+import Launch from './Launch.tsx';
+import { placeInSession, opening as firstMove, type Step } from './steps.ts';
+import { planDay, destination } from './schedule.ts';
 import Why from '../mastery/Why.tsx';
-import { introduction } from '../journey/plan.ts';
 import { usePracticeTime } from '../journey/usePracticeTime.ts';
+import { slips } from '../teaching/diagnosis.ts';
 import Classroom, { Guide } from '../teaching/Classroom.tsx';
 import { demonstration } from './music.ts';
 import { useEffect, useReducer, useState, useRef } from 'react';
@@ -16,7 +17,7 @@ import { finale, songKeys } from '../song/score.ts';
 import { piece } from '../song/catalog.ts';
 import Instrument from '../first/Instrument.tsx';
 import { skills } from '../first/profile.ts';
-import { coachedPlan, tracks, timing, type CoachPlan, type Track } from './coach.ts';
+import { tracks, timing, type CoachPlan, type Track } from './coach.ts';
 import { studyKey } from '../curriculum/syllabus.ts';
 import TuneSpot from './TuneSpot.tsx';
 import Spotlight from './Spotlight.tsx';
@@ -27,12 +28,10 @@ import { useProgressStore } from '../store/index.ts';
 import { practice, usePractice } from '../drills/practice.ts';
 import { templateForItem } from '../drills/registry.ts';
 import { useGradeRunner } from '../grade/runner.ts';
-import { music, variations, seconds, stages, type Minutes } from './music.ts';
+import { seconds, stages, type Minutes } from './music.ts';
 import { DailyFlow, names } from './flow.ts';
 import Recap from './Recap.tsx';
 import { syllabus } from '../curriculum/syllabus.ts';
-import { stageOf, UPPER } from '../lesson/stages.ts';
-import { preferences } from '../planner/plan.ts';
 import { longPlan } from '../lesson/today.ts';
 import '../first/first.css';
 import './daily.css';
@@ -46,8 +45,41 @@ function Ribbon({
   flow?: DailyFlow;
   plan?: CoachPlan;
 }) {
+  if (flow) {
+    const here = placeInSession(flow.stage, flow.inLesson, plan);
+    return (
+      <div className="daily-here">
+        <div aria-live="polite">
+          <span>
+            Step {here.index + 1} of {here.count}
+          </span>
+          <strong>{here.name}</strong>
+        </div>
+        <span>
+          {flow.paused
+            ? 'Paused'
+            : flow.inLesson ||
+                flow.assignment ||
+                flow.musicality ||
+                flow.technique ||
+                flow.study
+              ? flow.preview
+                ? 'Unsaved preview'
+                : 'At your pace'
+              : flow.extended
+                ? 'Looping'
+                : 'Moves on automatically'}
+        </span>
+        <progress
+          value={here.index + Math.min(1, flow.elapsed / flow.budget)}
+          max={here.count}
+          aria-label="Practice progress"
+        />
+      </div>
+    );
+  }
   const pick = plan?.pick;
-  const labels = ['Warm-up', 'Review', 'Learn', 'Play & vary', 'Recall', 'Recap'];
+  const labels: string[] = [...stages];
   const long = timing(plan);
   const lengths = [...(pick ? long.stages : seconds[minutes])];
   if (pick) {
@@ -68,46 +100,21 @@ function Ribbon({
     );
     lengths.splice(2, 0, long.focus);
   }
-  const at = flow
-    ? flow.inLesson
-      ? 2
-      : flow.stage + (pick && flow.stage >= 2 ? 1 : 0)
-    : -1;
   return (
     <ol className={'daily-path' + (pick ? ' with-lesson' : '')} aria-label="Session plan">
       {labels.map((label, i) => {
         const duration = lengths[i]!;
-        const current = flow && at === i;
-        const done = flow && at > i;
         return (
-          <li
-            key={label}
-            aria-label={label}
-            aria-current={current ? 'step' : undefined}
-            className={done ? 'past' : ''}
-          >
-            <span className="path-line">
-              <i
-                style={{
-                  width:
-                    (done
-                      ? 100
-                      : current
-                        ? Math.min(100, (flow.elapsed / flow.budget) * 100)
-                        : 0) + '%',
-                }}
-              />
-            </span>
+          <li key={label} aria-label={label}>
+            <span className="path-line" />
             <span>{label}</span>
-            {!flow && (
-              <small>
-                {duration % 60 === 0
-                  ? duration / 60 + ' min'
-                  : duration % 60 === 30 && duration > 120
-                    ? Math.floor(duration / 60) + '½ min'
-                    : duration + ' sec'}
-              </small>
-            )}
+            <small>
+              {duration % 60 === 0
+                ? duration / 60 + ' min'
+                : duration % 60 === 30 && duration > 120
+                  ? Math.floor(duration / 60) + '½ min'
+                  : duration + ' sec'}
+            </small>
           </li>
         );
       })}
@@ -125,7 +132,7 @@ function Header({ flow, update }: { flow?: DailyFlow; update?: () => void }) {
         </a>
         {flow && !flow.done ? (
           <div className="daily-nav">
-            {!flow.inLesson && (
+            {!flow.inLesson && !flow.paused && (
               <button
                 disabled={flow.paused}
                 onClick={() => {
@@ -137,16 +144,18 @@ function Header({ flow, update }: { flow?: DailyFlow; update?: () => void }) {
                 Pause
               </button>
             )}
-            <button
-              className="quiet"
-              disabled={flow.lessonSaving}
-              onClick={() => {
-                flow.finish();
-                update?.();
-              }}
-            >
-              Finish early <Icon name="close" size={16} />
-            </button>
+            {flow.inLesson && (
+              <button
+                className="quiet"
+                disabled={flow.lessonSaving}
+                onClick={() => {
+                  flow.finish();
+                  update?.();
+                }}
+              >
+                Finish early <Icon name="close" size={16} />
+              </button>
+            )}
           </div>
         ) : (
           <a className="text-link" href="#/">
@@ -407,6 +416,7 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
   const device = useMidiState();
   const ready = !!device.connectedInput || flow.preview;
   const { stage, review } = flow;
+  const here = placeInSession(stage, flow.inLesson, flow.coach);
   const songId = flow.task === 'recall' ? flow.recall?.songId : undefined;
   const wide = songId && piece(songId).range;
   const playing = stage === 3;
@@ -436,13 +446,10 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
         )
       ) : flow.paused ? (
         <section className="daily-stage daily-paused">
-          <div className="date-line">
-            <Icon name="moon" /> {stages[stage]}
-          </div>
           <h1>{ready ? 'Take your time' : 'Keyboard disconnected'}</h1>
           <p>
             {ready
-              ? 'Your practice clock is paused.'
+              ? 'Your clock is paused. Resume from the start of this phrase.'
               : 'Reconnect the USB cable to continue here.'}
           </p>
           <div className="daily-actions">
@@ -455,42 +462,19 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
               }}
             >
               <Icon name="play" />
-              Resume
+              Resume · {here.name}
             </button>
             <button onClick={act(() => flow.finish())}>Finish for today</button>
           </div>
+          <details className="session-overview">
+            <summary>See the full session</summary>
+            <Ribbon minutes={flow.minutes} plan={flow.coach} />
+          </details>
         </section>
       ) : flow.question ? (
         <Question flow={flow} update={update} />
       ) : (
         <>
-          {!review &&
-            !flow.feedback &&
-            !flow.hearing &&
-            flow.hints &&
-            (stage === 0 || stage === 2) &&
-            flow.task !== 'recall' &&
-            flow.cues.length > 0 && (
-              <Guide
-                id={'daily/' + flow.focus + '/' + stage}
-                auto={false}
-                preview={flow.preview}
-                cue="Pause the timer and walk through these keys."
-                before={() => flow.hand.suspend(performance.now())}
-                after={() => flow.hand.resume(performance.now())}
-                build={() => ({
-                  title: title(flow),
-                  why: coach(flow),
-                  action: flow.piece.tip,
-                  listen:
-                    'Hum this pattern once. Listen for the change that needs the most time.',
-                  apply:
-                    'Play that change in the whole pattern and keep the beat steady.',
-                  focus: flow.cursor || undefined,
-                  notes: demonstration(flow.cues, flow.bpm),
-                })}
-              />
-            )}
           <section className={'daily-stage' + (playing ? ' along' : '')}>
             <div className="date-line">
               <Icon
@@ -505,7 +489,6 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
                 }
                 size={16}
               />
-              {stages[stage]} ·{' '}
               {playing
                 ? flow.bpm + ' bpm'
                 : stage === 0
@@ -591,39 +574,92 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
                   {flow.hearing ? 'Listening…' : 'Hear it'}
                 </button>
               )}
-              {stage === 2 && (
-                <button
-                  aria-pressed={flow.notation}
-                  onClick={act(() => flow.showStaff())}
-                >
-                  <Icon name="song" />
-                  {flow.notation ? 'Note names' : 'Show staff'}
-                </button>
+              {!review && !flow.creative && !flow.hints && (
+                <button onClick={act(() => flow.toggleHints())}>Show keys</button>
               )}
-              {!review && !flow.creative && (
-                <button
-                  className="quiet"
-                  aria-pressed={flow.hints}
-                  onClick={act(() => flow.toggleHints())}
-                >
-                  {flow.hints ? 'Hide keys' : 'Show keys'}
-                </button>
-              )}
-              {playing && (
-                <button
-                  className="quiet"
-                  aria-pressed={flow.extended}
-                  onClick={act(() => flow.toggleExtra())}
-                >
-                  <Icon name="repeat" />
-                  {flow.extended ? 'End loop' : 'Keep looping'}
-                </button>
+              {!review && !flow.creative && (stage === 2 || playing || flow.hints) && (
+                <details className="practice-tools" key={stage}>
+                  <summary>More options</summary>
+                  <div>
+                    {stage === 2 && (
+                      <button
+                        aria-pressed={flow.notation}
+                        onClick={act(() => flow.showStaff())}
+                      >
+                        <Icon name="song" />
+                        {flow.notation ? 'Note names' : 'Show staff'}
+                      </button>
+                    )}
+                    {!review && !flow.creative && flow.hints && (
+                      <button
+                        className="quiet"
+                        aria-pressed={flow.hints}
+                        onClick={act(() => flow.toggleHints())}
+                      >
+                        {flow.hints ? 'Hide keys' : 'Show keys'}
+                      </button>
+                    )}
+                    {playing && (
+                      <button
+                        className="quiet"
+                        aria-pressed={flow.extended}
+                        onClick={act(() => flow.toggleExtra())}
+                      >
+                        <Icon name="repeat" />
+                        {flow.extended ? 'End loop' : 'Keep looping'}
+                      </button>
+                    )}
+                  </div>
+                </details>
               )}
             </div>
             <button className="advance-step" onClick={act(() => flow.next())}>
-              {stage === 4 ? 'See recap' : 'Next step'} <Icon name="arrow" size={17} />
+              {stage === 4
+                ? 'See recap'
+                : stage === 1 && flow.coach?.pick
+                  ? 'Next · Your lesson'
+                  : 'Next · ' + here.next}{' '}
+              <Icon name="arrow" size={17} />
             </button>
           </div>
+          {!review &&
+            !flow.feedback &&
+            !flow.hearing &&
+            flow.hints &&
+            (stage === 0 || stage === 2) &&
+            flow.task !== 'recall' &&
+            flow.cues.length > 0 && (
+              <Guide
+                id={'daily/' + flow.focus + '/' + stage}
+                auto={false}
+                preview={flow.preview}
+                problem={
+                  flow.hand.corrections
+                    ? (slips(flow.cues, flow.hand.attacks, flow.hand.targets) ?? {
+                        at: flow.hand.lastMiss,
+                      })
+                    : undefined
+                }
+                cue={
+                  flow.hand.corrections
+                    ? 'Pause the timer and work through that change.'
+                    : 'Pause the timer and walk through these keys.'
+                }
+                before={() => flow.hand.suspend(performance.now())}
+                after={() => flow.hand.resume(performance.now())}
+                build={() => ({
+                  title: title(flow),
+                  why: coach(flow),
+                  action: flow.piece.tip,
+                  listen:
+                    'Hum this pattern once. Listen for the change that needs the most time.',
+                  apply:
+                    'Play that change in the whole pattern and keep the beat steady.',
+                  focus: flow.cursor || undefined,
+                  notes: demonstration(flow.cues, flow.bpm),
+                })}
+              />
+            )}
         </>
       )}
     </>
@@ -635,7 +671,9 @@ function Live({
   total,
   preview,
   plan,
+  resume,
 }: {
+  resume?: Step;
   minutes: Minutes;
   total: number;
   preview: boolean;
@@ -722,7 +760,7 @@ function Live({
         return;
       }
       if (closed) return;
-      flow.begin(performance.now());
+      flow.begin(performance.now(), resume);
       if (document.hidden || (!preview && !midi.connectedInput)) flow.pause();
       setStarted(true);
       frame = requestAnimationFrame(step);
@@ -738,7 +776,7 @@ function Live({
         session.setMode(previous);
       }
     };
-  }, [flow, minutes, preview]);
+  }, [flow, minutes, preview, resume]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -769,6 +807,7 @@ function Live({
     return (
       <div className="daily">
         <main>
+          <Ribbon flow={flow} minutes={minutes} />
           <Classroom daily>
             <MusicalitySession
               lesson={flow.musicality}
@@ -789,6 +828,7 @@ function Live({
     return (
       <div className="daily">
         <main>
+          <Ribbon flow={flow} minutes={minutes} />
           <Classroom daily>
             <TechniqueSession
               lesson={flow.technique}
@@ -807,6 +847,7 @@ function Live({
     return (
       <div className="daily">
         <main>
+          <Ribbon flow={flow} minutes={minutes} />
           <Classroom daily>
             <Studio
               key={studyKey(flow.study.lesson, flow.study.index)}
@@ -836,6 +877,7 @@ function Live({
       <div className="daily">
         <main className="daily-song">
           {p.saveError && <p role="alert">Practice couldn’t be saved. {p.saveError}</p>}
+          <Ribbon flow={flow} minutes={minutes} />
           <Classroom daily>
             <Training
               task={flow.assignment}
@@ -886,289 +928,296 @@ function Live({
 }
 
 export default function Daily({
-  minutes,
   total: asked = 0,
   launch,
+  routine,
 }: {
-  minutes: Minutes;
   total?: number;
   launch: boolean;
+  routine: boolean;
 }) {
   const device = useMidiState();
   const sound = useAudioSession();
   const s = useProgressStore();
   const now = usePracticeTime();
   const [choice, pick] = useState<Track>();
-  const upper = stageOf(s.settings, s.sessions, now) >= UPPER;
-  // Without a length in the link, the plan’s own applies.
-  const total =
-    upper && minutes === 10
-      ? Math.max(10, asked || preferences(s.settings.planner, UPPER).minutes)
-      : minutes;
-  const long = total > 10;
-  const plan = coachedPlan(
-    s.settings,
-    s.recentReps,
-    s.sessions,
-    now,
-    minutes,
-    choice,
-    long
+  const day = planDay(
+    { settings: s.settings, reps: s.recentReps, rows: s.sessions, now },
+    { minutes: asked, choice, routine }
   );
+  const { total, minutes, coach: plan, stage } = day;
+  const long = day.mode === 'timed' && total > 10;
   const pieces = long
-    ? longPlan(
-        s.sessions,
-        now,
-        syllabus[stageOf(s.settings, s.sessions, now)]!.id,
-        total - 10,
-        s.pieces,
-        s.settings
-      )
+    ? longPlan(s.sessions, now, syllabus[stage]!.id, total - 10, s.pieces, s.settings)
     : [];
-  const { focus, gentle, alternate } = plan;
+  const { gentle } = plan;
   // Something other than one of the four courses is today’s suggestion.
   const lead = plan.tune || plan.rehearsal;
   const [requested, setRequested] = useState<'preview' | 'midi' | null>(
-    launch ? 'midi' : null
+    launch && day.mode === 'timed' ? 'midi' : null
   );
-  const [active, setActive] = useState<'preview' | 'midi' | null>(null);
+  const [active, setActive] = useState<{
+    preview: boolean;
+    minutes: Minutes;
+    total: number;
+    plan: CoachPlan;
+    resume?: Step;
+  }>();
   const ready =
     sound.status === 'ready' && (requested === 'preview' || !!device.connectedInput);
   useEffect(() => {
-    if (!requested || !ready || active) return;
-    const frame = requestAnimationFrame(() => setActive(requested));
-    return () => cancelAnimationFrame(frame);
-  }, [requested, ready, active]);
-  if (active)
-    return (
-      <Live minutes={minutes} total={total} preview={active === 'preview'} plan={plan} />
+    if (!requested || !ready || active || day.mode !== 'timed') return;
+    const frame = requestAnimationFrame(() =>
+      setActive({
+        preview: requested === 'preview',
+        minutes,
+        total,
+        plan,
+        resume: day.bookmark?.step,
+      })
     );
+    return () => cancelAnimationFrame(frame);
+  }, [requested, ready, active, day.mode, minutes, total, plan, day.bookmark?.step]);
+  if (active) return <Live {...active} />;
   function start(preview = false) {
     setRequested(preview ? 'preview' : 'midi');
     if (preview) void session.startSound();
     else void session.start();
   }
+  if (launch && destination(day)) return <Launch day={day} />;
+  if (day.mode !== 'timed')
+    return (
+      <div className="daily daily-landing">
+        <Header />
+        <TodayFocus day={day} now={now} />
+      </div>
+    );
   const opening = sound.status === 'starting';
   const waiting = requested === 'midi' && device.status === 'enabling';
   const noDevice =
     requested === 'midi' && device.status === 'ready' && !device.connectedInput;
+  const problem = waiting || noDevice || !!(requested === 'midi' && device.error);
   const message =
     sound.error ||
     (waiting
-      ? 'Allow MIDI access in Chrome, or try the session on screen.'
+      ? 'Allow MIDI access to use your keyboard.'
       : noDevice
-        ? 'Plug your keyboard in via USB. We’ll start when it connects.'
-        : requested === 'midi' && device.error
-          ? 'Check MIDI access in Chrome or play an unsaved preview.'
+        ? 'Plug in your USB keyboard to start automatically, or play on screen.'
+        : problem
+          ? 'MIDI is unavailable here. Try Chrome with your keyboard, or play on screen.'
           : null);
+  const starting = !!requested && (opening || ready || waiting);
   return (
     <div className="daily daily-landing">
       <Header />
       <main>
-        <section className="hero">
+        <section className="hero tonight">
           <div className="hero-content">
             <div className="date-line">
               <Icon name="moon" />
-              {gentle ? 'Welcome back' : 'Your daily coach'} · {total} min
+              {day.bookmark
+                ? 'In progress'
+                : (gentle ? 'Welcome back' : 'Today’s practice') + ' · ' + total + ' min'}
             </div>
-            <h1>{(alternate ? variations : music)[focus].title}</h1>
+            <h1>{day.title}</h1>
             <p role="status">
               {message ??
-                [
-                  introduction(plan),
-                  plan.tune
-                    ? 'Then play ' + plan.tune.title + ' and make up a short ending.'
-                    : 'Hear one phrase, play it and give it your own ending.',
-                  pieces.length
-                    ? 'After that, ' +
-                      pieces.map((p) => p.pick.title).join(', then ') +
-                      '.'
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                (starting
+                  ? 'Preparing your piano…'
+                  : day.bookmark
+                    ? day.detail
+                    : firstMove(plan))}
             </p>
             <div className="hero-actions">
+              {(!noDevice || sound.error) && (
+                <button
+                  className={
+                    'action ' + (problem && !sound.error ? 'secondary' : 'primary')
+                  }
+                  disabled={starting}
+                  onClick={() => start()}
+                >
+                  <Icon name="piano" />
+                  {starting && !waiting
+                    ? 'Starting…'
+                    : waiting
+                      ? 'Connecting…'
+                      : problem || sound.error
+                        ? 'Try again'
+                        : device.connectedInput
+                          ? day.action
+                          : 'Connect & start'}
+                </button>
+              )}
               <button
-                className="action primary"
-                disabled={opening || waiting || noDevice}
-                onClick={() => start()}
-              >
-                <Icon name="piano" />
-                {opening
-                  ? 'Starting…'
-                  : waiting
-                    ? 'Connecting…'
-                    : noDevice
-                      ? 'Waiting for USB'
-                      : device.connectedInput
-                        ? 'Start practising'
-                        : 'Connect & start'}
-              </button>
-              <button
-                className="action secondary"
-                disabled={opening}
+                className={
+                  'action ' + (problem && !sound.error ? 'primary' : 'secondary')
+                }
+                disabled={opening || !!(ready && requested)}
                 onClick={() => start(true)}
               >
                 Try on screen
               </button>
             </div>
+            <small className="preview-note">
+              Screen practice is a preview. Connect MIDI to save your playing.
+            </small>
           </div>
         </section>
-        <section className="daily-outline">
-          <div className="section-head">
-            <h2>Today’s session</h2>
-            {upper ? (
-              <nav className="segmented daily-lengths" aria-label="Session length">
-                {[...new Set([3, 10, 30, 45, 60, total])]
-                  .sort((a, b) => a - b)
-                  .map((n) => (
-                    <a
-                      key={n}
-                      href={'#/daily?minutes=' + n}
-                      className={n === total ? 'active' : ''}
-                      aria-current={n === total ? 'true' : undefined}
-                    >
-                      {n}
-                      <span> min</span>
-                    </a>
-                  ))}
-              </nav>
-            ) : (
-              <a
-                className="text-link"
-                href={minutes === 10 ? '#/daily?minutes=3' : '#/daily'}
-              >
-                <Icon name="clock" size={16} />{' '}
-                {minutes === 10 ? 'Short on time? Try 3 min' : 'Switch to 10 min'}
-              </a>
-            )}
-          </div>
-          {plan.pick && (
-            <div className="coach-pick">
-              <div className="coach-mark">
-                <Icon
-                  name={
-                    plan.tune
-                      ? 'song'
-                      : plan.rehearsal
-                        ? 'piano'
-                        : tracks[plan.pick.track].icon
-                  }
-                  size={24}
-                />
-              </div>
-              <div>
-                <small>
-                  {(plan.tune ?? plan.pick).review ? 'Due for review' : 'Today’s focus'} ·{' '}
-                  {plan.tune
-                    ? plan.tune.stagePiece
-                      ? 'Stage piece'
-                      : plan.tune.section
-                        ? 'Set piece'
-                        : 'Tune'
-                    : plan.rehearsal
-                      ? plan.rehearsal.kind === 'memory'
-                        ? 'From memory'
-                        : 'Practice loop'
-                      : tracks[plan.pick.track].name}
-                </small>
-                <h3>
-                  {plan.tune?.title ??
-                    (plan.adaptation?.apply ? plan.adaptation.work : plan.pick.title)}
-                </h3>
-                <p>
-                  {choice
-                    ? 'Your choice for this session.'
-                    : (plan.adaptation?.why ?? plan.pick.reason)}
-                </p>
-                {plan.place && !plan.tune && !plan.adaptation?.apply && (
-                  <small>
-                    Try it in {piece(plan.place.song).title} · Bar {plan.place.bar}
-                  </small>
-                )}
-              </div>
-              <details>
-                <summary>Change focus</summary>
-                <div className="coach-choices">
-                  {choice && (
-                    <button
-                      onClick={(e) => {
-                        pick(undefined);
-                        e.currentTarget.closest('details')?.removeAttribute('open');
-                      }}
-                    >
-                      <Icon name="sparkle" />
-                      <span>Coach’s suggestion</span>
-                    </button>
+        {launch && !day.bookmark ? (
+          <a
+            className="text-link daily-edit"
+            href={asked ? '#/daily?minutes=' + asked : '#/daily'}
+          >
+            <Icon name="sliders" size={16} /> Adjust today
+          </a>
+        ) : (
+          <>
+            <section className="daily-outline">
+              <AdjustToday day={day} now={now} />
+              {!day.bookmark && (
+                <details className="session-overview">
+                  <summary>
+                    See the full session{pieces.length ? ' & pieces' : ''}
+                  </summary>
+                  {plan.pick && (
+                    <div className="coach-pick">
+                      <div className="coach-mark">
+                        <Icon
+                          name={
+                            plan.tune
+                              ? 'song'
+                              : plan.rehearsal
+                                ? 'piano'
+                                : tracks[plan.pick.track].icon
+                          }
+                          size={24}
+                        />
+                      </div>
+                      <div>
+                        <small>
+                          {(plan.tune ?? plan.pick).review
+                            ? 'Due for review'
+                            : 'Today’s focus'}{' '}
+                          ·{' '}
+                          {plan.tune
+                            ? plan.tune.stagePiece
+                              ? 'Stage piece'
+                              : plan.tune.section
+                                ? 'Set piece'
+                                : 'Tune'
+                            : plan.rehearsal
+                              ? plan.rehearsal.kind === 'memory'
+                                ? 'From memory'
+                                : 'Practice loop'
+                              : tracks[plan.pick.track].name}
+                        </small>
+                        <h3>
+                          {plan.tune?.title ??
+                            (plan.adaptation?.apply
+                              ? plan.adaptation.work
+                              : plan.pick.title)}
+                        </h3>
+                        <p>
+                          {choice
+                            ? 'Your choice for this session.'
+                            : (plan.adaptation?.why ?? plan.pick.reason)}
+                        </p>
+                        {plan.place && !plan.tune && !plan.adaptation?.apply && (
+                          <small>
+                            Try it in {piece(plan.place.song).title} · Bar{' '}
+                            {plan.place.bar}
+                          </small>
+                        )}
+                      </div>
+                      <details>
+                        <summary>Change focus</summary>
+                        <div className="coach-choices">
+                          {choice && (
+                            <button
+                              onClick={(e) => {
+                                pick(undefined);
+                                e.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open');
+                              }}
+                            >
+                              <Icon name="sparkle" />
+                              <span>Coach’s suggestion</span>
+                            </button>
+                          )}
+                          {plan.options.map((p) => (
+                            <button
+                              key={p.track}
+                              aria-pressed={!lead && p.track === plan.pick?.track}
+                              onClick={(e) => {
+                                pick(p.track);
+                                e.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open');
+                              }}
+                            >
+                              <Icon name={tracks[p.track].icon} />
+                              <span>
+                                {tracks[p.track].name}
+                                {!choice && !lead && p.track === plan.pick?.track
+                                  ? ' · Suggested'
+                                  : ''}
+                                <small>{p.title}</small>
+                              </span>
+                              {!lead && p.track === plan.pick?.track && (
+                                <Icon name="check" />
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
                   )}
-                  {plan.options.map((p) => (
-                    <button
-                      key={p.track}
-                      aria-pressed={!lead && p.track === plan.pick?.track}
-                      onClick={(e) => {
-                        pick(p.track);
-                        e.currentTarget.closest('details')?.removeAttribute('open');
-                      }}
-                    >
-                      <Icon name={tracks[p.track].icon} />
-                      <span>
-                        {tracks[p.track].name}
-                        {!choice && !lead && p.track === plan.pick?.track
-                          ? ' · Suggested'
-                          : ''}
-                        <small>{p.title}</small>
-                      </span>
-                      {!lead && p.track === plan.pick?.track && <Icon name="check" />}
-                    </button>
-                  ))}
-                </div>
-              </details>
-            </div>
-          )}
-          <Ribbon minutes={minutes} plan={plan} />
-          {pieces.length > 0 && (
-            <ol className="daily-pieces" aria-label="Then your pieces">
-              {pieces.map(({ pick, minutes }) => (
-                <li key={pick.id}>
-                  <Icon name="song" size={18} />
-                  <span>
-                    <strong>{pick.title}</strong>
-                    <small>{pick.reason}</small>
-                  </span>
-                  <small>{minutes} min</small>
-                </li>
-              ))}
-            </ol>
-          )}
-          <Why plan={plan} />
-        </section>
-        <>
-          <LivePrompt />
-          <ExpressivePrompt />
-          <EnsemblePrompt />
-        </>
-        <details className="coach-more">
-          <summary>More ways to practise</summary>
-          <div className="daily-options">
-            <a href="#/path">Learning path</a>
-            <a href="#/technique">Technique</a>
-            <a href="#/musicality">Musicality</a>
-            <a href="#/musicality?expression">Expressive mastery</a>
-            <a href="#/ensemble">Ensemble playing</a>
-            <a href="#/live">Live performance</a>
-            <a href="#/concert">Concert readiness</a>
-            <a href="#/songs">Repertoire</a>
-            <a href="#/performance">Performance studio</a>
-            <a href="#/reading">Sight-reading</a>
-            <a href="#/ear">Ear training</a>
-            <a href="#/theory">Music theory</a>
-            <a href="#/improv">Improvisation</a>
-            <a href="#/train">Scheduled drills</a>
-            <a href="#/free">Choose drills</a>
-            <a href="#/play">Free play</a>
-          </div>
-        </details>
+                  <Ribbon minutes={minutes} plan={plan} />
+                  {pieces.length > 0 && (
+                    <ol className="daily-pieces" aria-label="Then your pieces">
+                      {pieces.map(({ pick, minutes }) => (
+                        <li key={pick.id}>
+                          <Icon name="song" size={18} />
+                          <span>
+                            <strong>{pick.title}</strong>
+                            <small>{pick.reason}</small>
+                          </span>
+                          <small>{minutes} min</small>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <Why plan={plan} />
+                </details>
+              )}
+            </section>
+            <details className="coach-more">
+              <summary>More ways to practise</summary>
+              <div className="daily-options">
+                <a href="#/path">Learning path</a>
+                <a href="#/technique">Technique</a>
+                <a href="#/musicality">Musicality</a>
+                <a href="#/musicality?expression">Expressive mastery</a>
+                <a href="#/musicianship">Advanced musicianship</a>
+                <a href="#/artistry">Independent artistry</a>
+                <a href="#/ensemble">Ensemble playing</a>
+                <a href="#/live">Live performance</a>
+                <a href="#/concert">Concert readiness</a>
+                <a href="#/songs">Repertoire</a>
+                <a href="#/performance">Performance studio</a>
+                <a href="#/reading">Sight-reading</a>
+                <a href="#/ear">Ear training</a>
+                <a href="#/theory">Music theory</a>
+                <a href="#/improv">Improvisation</a>
+                <a href="#/train">Scheduled drills</a>
+                <a href="#/free">Choose drills</a>
+                <a href="#/play">Free play</a>
+              </div>
+            </details>
+          </>
+        )}
       </main>
     </div>
   );

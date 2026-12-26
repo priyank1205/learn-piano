@@ -269,10 +269,10 @@ function share(notes: RawNote[]) {
     }
 }
 
-export function notate(source: RawScore): Written {
+export function notate(source: RawScore, compact = true): Written {
   const { time, meter, unit } = source;
   const bar = meter * unit;
-  const { notes: folded, moved } = fold(source);
+  const { notes: folded, moved } = fold(source, compact);
   const staff = new Map(folded.map((n) => [n, n.hand]));
   share(folded);
   const notes = folded.sort((a, b) => a.at - b.at || a.pitch - b.pitch);

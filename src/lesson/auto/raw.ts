@@ -182,15 +182,15 @@ export function spell(notes: readonly RawNote[], keys: KeyChange[], bar: number)
 }
 
 /** Move what a 61-key keyboard can’t reach by an octave, and say where. */
-export function fold(score: RawScore) {
+export function fold(score: RawScore, compact = true) {
   const bar = score.meter * score.unit;
   const moved = new Set<number>();
   const notes: RawNote[] = [];
   const struck = new Set<string>();
   for (const n of score.notes) {
     let { pitch, name } = n;
-    while (pitch < LOW) pitch += 12;
-    while (pitch > HIGH) pitch -= 12;
+    while (pitch < (compact ? LOW : 21)) pitch += 12;
+    while (pitch > (compact ? HIGH : 108)) pitch -= 12;
     if (pitch !== n.pitch) {
       if (!n.small) moved.add(Math.floor(n.at / bar + 0.001) + 1);
       if (name) name = Note.transpose(name, pitch > n.pitch ? '8P' : '-8P');

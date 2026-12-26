@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import Icon from '../Icon.tsx';
 import { skills } from '../first/profile.ts';
 import { coachedPlan } from '../daily/coach.ts';
+import { startToday } from '../daily/start.ts';
 import { stageOf } from '../mastery/repertoire.ts';
 import { isEdition } from './editions/index.ts';
 import { store, useProgressStore } from '../store/index.ts';
@@ -107,7 +108,7 @@ export function SongFit({ entry }: { entry: Entry }) {
             : path.resting
               ? entry.detail
               : 'Next up · ' + path.task.kind}
-          <a className="text-link" href="#/daily">
+          <a className="text-link" href="#/daily?start" onClick={() => startToday()}>
             Daily practice <Icon name="arrow" size={16} />
           </a>
         </div>

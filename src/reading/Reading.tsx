@@ -1,3 +1,4 @@
+import { phrases } from '../artistry/plan.ts';
 import { entryFor } from '../curriculum/entry.ts';
 import { useMemo, useRef, useState } from 'react';
 import { useProgressStore } from '../store/index.ts';
@@ -135,11 +136,12 @@ export default function Reading({
   const visit = useRef<string>(undefined);
   const [seen] = useState(
     () =>
-      new Set(
-        sessions.flatMap((row) =>
+      new Set([
+        ...phrases(settings.independent),
+        ...sessions.flatMap((row) =>
           (row.studies ?? []).flatMap((a) => (a.reading ? [a.reading.phrase] : []))
-        )
-      )
+        ),
+      ])
   );
   const [round, set] = useState<Round>(() => {
     const { level, attempts, last } = daily

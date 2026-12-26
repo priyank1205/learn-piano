@@ -1,3 +1,5 @@
+import { limits, sizeOf } from './keyboard/range.ts';
+import { useProgressStore } from './store/index.ts';
 import { usePreview, defaultBindings, type Bindings } from './usePreview.ts';
 import { useAudioSession } from './audio/index.ts';
 import { useHeldNotes } from './midi.ts';
@@ -77,10 +79,12 @@ export function Keybed({
   bindings?: Bindings;
   range?: [number, number];
 }) {
+  const equipment = useProgressStore().settings;
+  const [low, high] = range ?? limits[sizeOf(equipment)];
   return (
     <div className="piano-keys" role="group" aria-label="Piano">
       {keys
-        .filter(({ pitch }) => pitch >= (range?.[0] ?? 36) && pitch <= (range?.[1] ?? 96))
+        .filter(({ pitch }) => pitch >= low && pitch <= high)
         .map(({ pitch, name, black }) => (
           <div
             key={pitch}

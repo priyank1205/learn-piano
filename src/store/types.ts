@@ -162,6 +162,7 @@ export interface SessionRow {
   song?: import('../song/score.ts').SongVisit;
   /** Guided work is real playing, separate from graded review repetitions. */
   daily?: {
+    bookmark?: import('../daily/steps.ts').Bookmark;
     coach?: import('../daily/coach.ts').DailyWork;
     mastery?: import('../song/mastery.ts').Attempt;
     focus: string;
@@ -224,11 +225,14 @@ export const RAW_MIDI_SESSIONS = 20;
  * so: "keep them settings, not constants".
  */
 export interface Settings {
+  coach?: import('../daily/schedule.ts').CoachState;
   teaching?: import('../teaching/lesson.ts').Preferences;
   musicality?: import('../musicality/plan.ts').MusicalityState;
   technique?: import('../technique/plan.ts').TechniqueState;
   portfolio?: import('../portfolio/capture.ts').PortfolioState;
   planner?: import('../planner/plan.ts').PlannerState;
+  piano?: import('../keyboard/range.ts').PianoState;
+  transfer?: import('../keyboard/range.ts').Transfer;
   /** What the keyboard check found on this equipment. */
   keyboard?: import('../keyboard/measure.ts').KeyboardCheck;
   exam?: import('../exam/review.ts').ReviewState;
@@ -239,6 +243,8 @@ export interface Settings {
   recital?: import('../recital/plan.ts').RecitalState;
   live?: import('../live/plan.ts').State;
   concert?: import('../concert/rubric.ts').State;
+  independent?: import('../artistry/plan.ts').State;
+  musicianship?: import('../musicianship/plan.ts').State;
   ensemble?: import('../ensemble/plan.ts').State;
   diploma?: import('../diploma/plan.ts').DiplomaState;
   path?: import('../curriculum/progress.ts').PathSettings;

@@ -1,3 +1,5 @@
+import { graded, slips, type Signal } from '../teaching/diagnosis.ts';
+import { evenLean } from '../grade/tendency.ts';
 import { freeTrace, timedTrace } from '../portfolio/capture.ts';
 import { Rehearsal } from '../daily/music.ts';
 import type { KeyInput } from '../first/Instrument.tsx';
@@ -62,6 +64,7 @@ export class SongFlow {
   clock?: Clock;
   result?: Result;
   performance?: SongPerformance;
+  teachingCue?: Signal;
   task?: Assignment;
   revealed = false;
   helped = false;
@@ -153,6 +156,7 @@ export class SongFlow {
     this.timed = undefined;
     this.result = undefined;
     this.performance = undefined;
+    this.teachingCue = undefined;
   }
   open(stage: number) {
     this.stage = stage;
@@ -261,6 +265,7 @@ export class SongFlow {
       position === undefined
         ? undefined
         : indexOfStep(this.steps[Math.max(0, position)]!);
+    this.teachingCue = graded(miss, evenLean(perEvent), Math.max(0, position ?? 0));
     this.performance = {
       take,
       timed: true,
@@ -305,6 +310,16 @@ export class SongFlow {
     for (const pitch of this.hand.held) this.hand.release(pitch, this.clock.end);
     const take = this.hand.take();
     const pause = hesitation(take, this.steps);
+    this.teachingCue =
+      slips(this.steps, take.notes, this.hand.targets) ??
+      (pause === undefined
+        ? undefined
+        : {
+            at: this.steps.findIndex((s) => indexOfStep(s) === pause) + 1,
+            kind: 'pulse',
+            evidence:
+              'There was a longer pause here. If you meant it, keep it. Otherwise try the rhythm alone.',
+          });
     this.performance = {
       take,
       timed: false,
