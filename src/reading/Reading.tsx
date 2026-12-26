@@ -49,7 +49,7 @@ function Levels({
         <div>
           <small>
             {plan.finished
-              ? 'All levels cleared'
+              ? 'Your path is complete'
               : 'Up next · Level ' + (plan.next.index + 1)}
           </small>
           <h2>{plan.next.level.title}</h2>
@@ -138,6 +138,7 @@ export default function Reading({
     () =>
       new Set([
         ...phrases(settings.independent),
+        ...(settings.skillPages ?? []).map((p) => p.item),
         ...sessions.flatMap((row) =>
           (row.studies ?? []).flatMap((a) => (a.reading ? [a.reading.phrase] : []))
         ),

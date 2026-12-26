@@ -1,4 +1,5 @@
 import type { StudyAttempt } from '../curriculum/progress.ts';
+import { faster } from './pace.ts';
 import type { Lesson } from '../curriculum/syllabus.ts';
 import { beatLabel, names, type Study } from '../curriculum/patterns.ts';
 import {
@@ -455,7 +456,7 @@ export function preparation(l: Lesson, index: number, source: Study) {
 }
 
 export function nextTempo(target: number, bpm: number) {
-  return Math.min(target, bpm + Math.max(4, Math.round(target * 0.12)));
+  return faster(bpm, target);
 }
 export function startingTempo(
   study: Study,

@@ -125,7 +125,16 @@ function WeekCard({ now, sessions }: { now: number; sessions: readonly SessionRo
               className={played.length ? 'played' : ''}
             >
               {weekday.format(date)}
-              <span>{date.getDate()}</span>
+              {played.length ? (
+                <a
+                  href={'#/journey?history&day=' + date.getTime()}
+                  aria-label={'Practice history for ' + label}
+                >
+                  <span>{date.getDate()}</span>
+                </a>
+              ) : (
+                <span>{date.getDate()}</span>
+              )}
             </li>
           );
         })}

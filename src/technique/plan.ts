@@ -1,4 +1,4 @@
-import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
+import { nextFrom, relevant, startIndex, type Entry } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -187,7 +187,8 @@ export function techniquePlan(
     review ??
     nextFrom(progress, from, (p) => !p.done) ??
     due[0] ??
-    progress.toSorted((a, b) => a.last!.ts - b.last!.ts)[0]!;
+    progress.slice(startIndex(from)).sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
+    progress.at(-1)!;
   const lab = all.find((a) => a.technique.lesson.startsWith('keys.'));
   const pause =
     (settings?.restAt !== undefined &&

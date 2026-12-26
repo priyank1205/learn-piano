@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 import { useAudioTick } from '../audio/index.ts';
 import Prepare from './Prepare.tsx';
+import Practice from './Practice.tsx';
 import TakePlayer from '../daily/TakePlayer.tsx';
 import Keyboard from '../ear/Keyboard.tsx';
 import type { Exercise } from '../ear/music.ts';
@@ -23,6 +24,7 @@ import {
   paperNames,
   passMarks,
   type ExamAttempt,
+  type Standing,
   type Paper as Kind,
 } from './plan.ts';
 import { useRound, useTake, type Played } from './useStage.ts';
@@ -317,7 +319,7 @@ function Result({
             ? preview
               ? 'That would pass'
               : 'Paper passed'
-            : 'Not this time'}
+            : 'One thing to practise'}
       </h1>
       {silent ? (
         <p>Check your keyboard and draw this paper again. It doesn’t count as a try.</p>
@@ -375,10 +377,20 @@ function Result({
         />
       )}
       {!silent && !passed && !preview && (
-        <p>This paper opens again tomorrow with new material.</p>
+        <p>
+          Work on this change now or next time. A fresh paper waits until it feels steady
+          on two days.
+        </p>
       )}
       <div className="read-buttons">
-        {next && !silent ? (
+        {!silent && !passed && !preview && !failed && !saving ? (
+          <a
+            className="action primary"
+            href={'#/exam?stage=' + task.stage + '&paper=' + task.paper + '&repair'}
+          >
+            Practise this change <Icon name="arrow" size={16} />
+          </a>
+        ) : next && !silent && passed ? (
           <a
             className="action primary"
             href={'#/exam?stage=' + task.stage + '&paper=' + next}
@@ -390,7 +402,7 @@ function Result({
             Back to the papers <Icon name="arrow" size={16} />
           </a>
         )}
-        {!silent && !passed && (
+        {!silent && !passed && preview && (
           <a className="action" href={task.practice.href}>
             Practise · {task.practice.title}
           </a>
@@ -420,6 +432,8 @@ const intros: Record<Kind, string[]> = {
 };
 
 export default function Paper({
+  status,
+  practice,
   stage,
   kind,
   title,
@@ -427,6 +441,8 @@ export default function Paper({
   visitRef,
   saved,
 }: {
+  status: Standing['status'][number];
+  practice: boolean;
   stage: string;
   kind: Kind;
   title: string;
@@ -442,6 +458,7 @@ export default function Paper({
     'intro'
   );
   const [report, finish] = useState<Report>();
+  const [practising] = useState(practice || (!!status.repair && !status.open));
   const [saving, busy] = useState(false);
   const [failed, retry] = useState<Pending>();
   const [error, fail] = useState('');
@@ -507,6 +524,17 @@ export default function Paper({
         save={(p) => void save(p)}
         next={next}
       />
+    );
+  if (status.repair && (practising || !status.open))
+    return <Practice r={status.repair} saved={saved} visitRef={visitRef} />;
+  if (!status.open)
+    return (
+      <div className="read-recap">
+        <h1>Paper complete</h1>
+        <a className="action primary" href={'#/exam?stage=' + stage}>
+          Back to the papers
+        </a>
+      </div>
     );
   if (!task || state === 'intro' || state === 'drawing' || state === 'stopped')
     return (

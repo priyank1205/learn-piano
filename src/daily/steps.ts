@@ -1,6 +1,7 @@
 import { dayStart, counts } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
-import { music, stages, variations, type Focus, type Minutes } from './music.ts';
+import { music, stages, type Focus, type Minutes } from './music.ts';
+import { phraseFor, studies } from './etudes.ts';
 import type { CoachPlan } from './coach.ts';
 
 // Only a boundary is resumable. Never replay an answered drill, carry held
@@ -10,7 +11,7 @@ export type Bookmark = {
   step: Step;
   lesson?: Pick<
     CoachPlan,
-    'pick' | 'tune' | 'rehearsal' | 'place' | 'adaptation' | 'gentle'
+    'pick' | 'tune' | 'rehearsal' | 'place' | 'adaptation' | 'gentle' | 'etude'
   >;
   focus: Focus;
   alternate: boolean;
@@ -78,7 +79,9 @@ export function opening(plan: CoachPlan) {
     return plan.gentle || plan.recall.guided
       ? 'Start with a familiar phrase. Follow the marked keys.'
       : 'Try the last phrase from memory. Help is there if you need it.';
+  const study = plan.etude && studies.get(plan.etude.id);
+  if (study) return 'Start with ' + study.cues[0]!.label + '. ' + study.tip;
   return 'Start on middle C. Follow the marked keys one at a time.';
 }
 export const phraseName = (plan: CoachPlan) =>
-  (plan.alternate ? variations : music)[plan.focus].title;
+  phraseFor(plan.focus, plan.alternate, plan.etude?.id).title;

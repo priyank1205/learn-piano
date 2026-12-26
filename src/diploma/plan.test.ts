@@ -3,6 +3,7 @@ import { barUrl } from './course.ts';
 import { it, expect } from 'vitest';
 import { DEFAULT_SETTINGS, type Settings, type SessionRow } from '../store/types.ts';
 import { coachedPlan } from '../daily/coach.ts';
+import { planDay } from '../daily/schedule.ts';
 import { longPlan } from '../lesson/today.ts';
 import { pieceProgress } from '../lesson/progress.ts';
 import { journey, type StudyAttempt } from '../curriculum/progress.ts';
@@ -121,6 +122,21 @@ it('accepts a whole recital only on separate listener days with a teacher', () =
   const heard = { ...at(1, 'listener', recital), minutes: 29 };
   const last = { ...at(0, 'teacher', recital), minutes: 32 };
   expect(diplomaPlan(withLog(...rehearsals, heard, last), [], now).finished).toBe(true);
+  const daily = (settings: Settings, minutes = 10) =>
+    planDay({ settings, rows: [], reps: [], now }, { minutes }).lead;
+  expect(daily(withLog(...rehearsals))?.href).toContain('&bar=');
+  const finished = withLog(...rehearsals, heard, last);
+  expect(daily(finished)?.href).toBe('#/concert?diploma');
+  expect(daily(finished, 3)?.href).not.toBe('#/concert?diploma');
+  expect(
+    daily({ ...finished, diploma: { ...finished.diploma, active: false } })?.href
+  ).not.toBe('#/concert?diploma');
+  for (const minutes of [3, 10] as const) {
+    expect(coachedPlan(withLog(), [], [], now, minutes).etude?.id).toContain('study/10/');
+    expect(
+      coachedPlan(withLog(...rehearsals, heard, last), [], [], now, minutes).etude?.id
+    ).toContain('study/11/');
+  }
   expect(diplomaPlan(withLog(heard, last), [], now).finished).toBe(false);
   for (const h of [
     { ...last, ts: heard.ts },

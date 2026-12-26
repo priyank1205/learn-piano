@@ -15,16 +15,11 @@ const date = new Intl.DateTimeFormat('en', {
 });
 
 export function Evidence({ check }: { check: Checkpoint }) {
-  const { stage, profile, met, checked, exam, programme } = check;
+  const { stage, profile, verified, paperCount, exam, programme } = check;
   const goals = [
     ['Lessons', stage.cleared, stage.total, stageUrl(stage.stage)],
-    ['Skills', met, profile.length, '#/roadmap?skills&stage=' + stage.stage.id],
-    [
-      'Exam papers',
-      checked ? exam.status.length : exam.count,
-      exam.status.length,
-      '#/exam?stage=' + stage.stage.id,
-    ],
+    ['Skills', verified, profile.length, '#/roadmap?skills&stage=' + stage.stage.id],
+    ['Exam papers', paperCount, exam.status.length, '#/exam?stage=' + stage.stage.id],
     [
       'Performances',
       programme.count,
@@ -39,9 +34,18 @@ export function Evidence({ check }: { check: Checkpoint }) {
     >
       {goals.map(([name, count, total, link]) => (
         <a key={name} href={link} data-met={count === total}>
-          <span>{name}</span>
+          <span>
+            {name === 'Skills'
+              ? check.met + (check.met === 1 ? ' skill learned' : ' skills learned')
+              : name}
+          </span>
           <strong>
-            {count === total ? (
+            {name === 'Skills' ? (
+              <>
+                {count === total && <Icon name="check" size={16} />} {count} of {total}{' '}
+                applied
+              </>
+            ) : count === total ? (
               <>
                 <Icon name="check" size={16} /> Done
               </>
@@ -108,7 +112,9 @@ export default function CheckpointCard({
           ) : (
             <p>
               {complete
-                ? 'You’ve shown the skills, passed the unseen exam and performed the programme.'
+                ? check.refresh
+                  ? 'Your stage result is saved. Open your skills to refresh older evidence.'
+                  : 'You retained all six skills, applied them to new music and completed the exams and performances.'
                 : 'Your progress is saved. Come back when the next check opens.'}
             </p>
           )}
@@ -133,7 +139,9 @@ export default function CheckpointCard({
                   ? 'Open paper'
                   : task.kind === 'rehearsal'
                     ? 'Rehearse solo'
-                    : 'Practise this'}{' '}
+                    : task.kind === 'proof'
+                      ? 'Open check'
+                      : 'Practise this'}{' '}
               <Icon name="arrow" size={16} />
             </a>
           ) : (
@@ -151,7 +159,7 @@ export default function CheckpointCard({
               {reviewer ? 'No ' + need + ' available?' : 'Choose another task'}
             </summary>
             <div className="checkpoint-actions">
-              {need === 'midi' && (
+              {(need === 'midi' || task.kind === 'proof') && (
                 <button disabled={busy} onClick={() => void schedule('midi', 1)}>
                   No MIDI today
                 </button>
@@ -228,8 +236,8 @@ export function StageFinish({
     ? { href: '#/path', label: 'My next step' }
     : !path.finished
       ? {
-          href: stageUrl(path.active.stage),
-          label: 'Explore stage ' + (path.active.number + 1),
+          href: path.active.url,
+          label: 'Stage ' + (path.active.number + 1) + ' · ' + path.active.title,
         }
       : { href: '#/diploma', label: 'Explore Diploma' };
   return (

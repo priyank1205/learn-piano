@@ -1,6 +1,88 @@
 .exam a[aria-current] {
   color: var(--gold);
 }
+.exam .read-top {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.repair {
+  text-align: center;
+}
+.repair-head {
+  display: grid;
+  gap: 12px;
+  padding: clamp(20px, 4vw, 40px) 20px 18px;
+  justify-items: center;
+}
+.repair-head h1 {
+  font-size: clamp(30px, 4vw, 46px);
+  text-wrap: balance;
+}
+.repair-head p {
+  max-width: 52ch;
+  text-wrap: pretty;
+}
+.repair-head small,
+.repair-message {
+  color: var(--gold);
+}
+.repair-head .repair-finding {
+  color: var(--ink-60);
+  font-size: 15px;
+}
+.repair-notes {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 6px 14px 16px;
+  margin: 0;
+}
+.repair-notes li {
+  display: grid;
+  gap: 5px;
+  min-width: 58px;
+  max-width: 100%;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+}
+.repair-notes [aria-current] {
+  color: var(--gold);
+  border-color: currentColor;
+  background: #ffc46b10;
+}
+.repair .read-coach {
+  text-align: left;
+  border-top: 1px solid var(--glass-line);
+}
+.repair-exit,
+.repair-connect,
+.repair-how {
+  padding: 16px;
+}
+.repair-connect,
+.repair-exit {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.repair-connect,
+.repair-how {
+  font-size: 14px;
+  color: var(--ink-60);
+}
+.repair-how summary {
+  justify-content: center;
+}
+.repair-how p {
+  margin: 12px auto;
+  max-width: 56ch;
+}
 .ex-stage,
 .ex-review {
   display: grid;

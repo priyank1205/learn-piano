@@ -17,6 +17,7 @@ import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import Player from './Player.tsx';
 import Recorder, { type Setup, type Recording } from './Recorder.tsx';
 import { keepRecording } from './save.ts';
+import { recordingProject, matchesAttempt } from '../musicianship/applications.ts';
 import { changeSince, coach } from './coach.ts';
 import {
   archive,
@@ -83,6 +84,12 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
       : compactScore(settings, selection.compact);
   useScore(selection.song, selection.full);
   if (!material(selection).steps.length) selection.part = 'together';
+  const brief = recordingProject(
+    settings.musicianship?.applications,
+    query,
+    selection,
+    now
+  );
   const diploma = diplomaProject(query);
   const concert = findWork(query.get('programme'));
   const project =
@@ -110,6 +117,8 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
         : undefined;
     if (project) return setupFor(project.selection);
     if (!query.has('record')) return;
+    if (brief)
+      return { ...setupFor(selection), recital: 'private', timed: false, guides: false };
     const match = saved.find(
       (t) => t.id === query.get('match') && t.group === selectionKey(selection)
     );
@@ -140,6 +149,12 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
     fail('');
     try {
       await keepRecording(draft);
+      if (brief && matchesAttempt(brief, draft.performance, Date.now())) {
+        location.replace(
+          brief.href + '&recording=' + encodeURIComponent(draft.performance.id)
+        );
+        return;
+      }
       open(draft.performance.id);
     } catch {
       fail('Couldn’t save. Your recording is still here. Try again.');
@@ -174,6 +189,7 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
           <p>The requested take isn’t in this browser.</p>
         )}
         <Recorder
+          brief={brief}
           project={project}
           concert={concert}
           initial={setup ?? setupFor(selection)}
@@ -302,7 +318,11 @@ export default function Portfolio({ query }: { query: URLSearchParams }) {
           <div className="pf-row">
             <button className="primary" disabled={saving} onClick={() => void keep()}>
               <Icon name="check" size={17} />
-              {saving ? 'Saving…' : 'Keep take'}
+              {saving
+                ? 'Saving…'
+                : brief && current.source === 'midi'
+                  ? 'Keep & return to project'
+                  : 'Keep take'}
             </button>
             <button
               disabled={saving}

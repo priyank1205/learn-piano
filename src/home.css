@@ -207,6 +207,14 @@ a.focus-row {
   font-size: 14px;
   border-radius: 50%;
 }
+.week-calendar a {
+  text-decoration: none;
+  border-radius: 50%;
+}
+.week-calendar a:hover span {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
 .week-calendar li[aria-current],
 .week-calendar li[aria-current] span {
   color: var(--gold);

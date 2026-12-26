@@ -157,12 +157,23 @@ it('gives most early sessions to a tune, with regular turns for the other skills
   expect(pick([lessonDay(1)], true)).toBeDefined();
 });
 
-it('offers a new tune no more than one lesson ahead', () => {
+it('waits for the supporting lesson before adding a new tune', () => {
   const { lessons } = syllabus[0]!;
   const place = (id: string) => lessons.findIndex((l) => l.id === tuneById(id)!.lesson);
   expect(place(pick([])!.id)).toBe(0);
   const one = visit(1, [take('up-the-stairs', 1)]);
-  expect(place(pick([one])!.id)).toBe(1);
+  expect(pick([one])).toBeUndefined();
+  const ready = visit(
+    1,
+    lessons[0]!.studies.map((_, i) => ({
+      key: studyKey(lessons[0]!, i),
+      ts: now - 86400000,
+      mode: 'independent' as const,
+      result: 'pass' as const,
+      ms: 500,
+    }))
+  );
+  expect(place(pick([one, ready])!.id)).toBe(1);
   // Both are played, and the lesson behind the third isn’t near yet.
   one.studies!.push(take('hot-cross-buns', 1));
   expect(pick([one])).toBeUndefined();
@@ -388,14 +399,18 @@ it('offers a missed check once before the next due review, then allows that revi
   });
 });
 
-it('starts at check speed after a clean slow tune without awarding a pass', () => {
+it('builds on a clean tune at a slightly faster tempo without awarding a pass', () => {
   const tune = tuneById('up-the-stairs')!;
   const slow = take(tune.id, 1, { result: 'practice', bpm: Math.round(tune.bpm * 0.65) });
   expect(tuneProgress(tune, [slow], now)).toMatchObject({
-    pace: 1,
     next: 'beat',
     passed: false,
   });
+  const pace = tuneProgress(tune, [slow], now).startBpm;
+  expect(pace).toBeGreaterThan(slow.bpm!);
+  expect(pace - slow.bpm!).toBeLessThanOrEqual(6);
+  const miss = take(tune.id, 0, { result: 'retry', bpm: pace });
+  expect(tuneProgress(tune, [slow, miss], now).startBpm).toBeLessThan(pace);
 });
 
 it('verifies the hands, tempo and timing behind a saved tune pass', () => {

@@ -7,6 +7,9 @@ import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import { slips } from '../teaching/diagnosis.ts';
 import Classroom, { Guide } from '../teaching/Classroom.tsx';
 import { demonstration } from './music.ts';
+import { levelName } from './etudes.ts';
+import Keyboard from '../ear/Keyboard.tsx';
+import '../reading/reading.css';
 import { useEffect, useReducer, useState, useRef } from 'react';
 import Icon from '../Icon.tsx';
 import MusicalitySession from '../musicality/Session.tsx';
@@ -17,7 +20,7 @@ import { finale, songKeys } from '../song/score.ts';
 import { piece } from '../song/catalog.ts';
 import Instrument from '../first/Instrument.tsx';
 import { skills } from '../first/profile.ts';
-import { tracks, timing, type CoachPlan, type Track } from './coach.ts';
+import { tracks, sessionTiming, type CoachPlan, type Track } from './coach.ts';
 import { studyKey } from '../curriculum/syllabus.ts';
 import TuneSpot from './TuneSpot.tsx';
 import Spotlight from './Spotlight.tsx';
@@ -28,7 +31,7 @@ import { useProgressStore } from '../store/index.ts';
 import { practice, usePractice } from '../drills/practice.ts';
 import { templateForItem } from '../drills/registry.ts';
 import { useGradeRunner } from '../grade/runner.ts';
-import { seconds, stages, type Minutes } from './music.ts';
+import { stages, type Minutes } from './music.ts';
 import { DailyFlow, names } from './flow.ts';
 import Recap from './Recap.tsx';
 import { syllabus } from '../curriculum/syllabus.ts';
@@ -80,8 +83,8 @@ function Ribbon({
   }
   const pick = plan?.pick;
   const labels: string[] = [...stages];
-  const long = timing(plan);
-  const lengths = [...(pick ? long.stages : seconds[minutes])];
+  const long = sessionTiming(minutes, plan);
+  const lengths = [...long.stages];
   if (pick) {
     labels.splice(
       2,
@@ -172,13 +175,13 @@ function CueRow({ flow }: { flow: DailyFlow }) {
   const hideEar =
     (flow.stage === 4 && !flow.hints) ||
     (((flow.task === 'recall' &&
-      flow.target.keys.length === 1 &&
-      flow.recall?.skill !== 'rhythm') ||
+      (flow.recall?.etude ||
+        (flow.target.keys.length === 1 && flow.recall?.skill !== 'rhythm'))) ||
       flow.task === 'echo' ||
       (flow.focus === 'ear' && (flow.stage === 2 || flow.stage === 4))) &&
       (!flow.hints || listening));
   return (
-    <div className="cue-row" aria-label="Phrase">
+    <div className={'cue-row' + (flow.etude ? ' study-cues' : '')} aria-label="Phrase">
       {flow.cues.map((cue, i) => {
         const selected = !listening && !flow.feedback && i === flow.cursor;
         const passed = flow.feedback || (!listening && i < flow.cursor);
@@ -188,8 +191,22 @@ function CueRow({ flow }: { flow: DailyFlow }) {
             className={selected ? 'lit' : passed ? 'played' : ''}
             aria-current={selected ? 'step' : undefined}
           >
-            <span>{hideEar && !passed && i > 0 ? '?' : cue.label}</span>
-            {cue.keys.length > 1 && (
+            {flow.etude && <small>{i + 1}</small>}
+            {hideEar && !passed && i > 0 ? (
+              <span>?</span>
+            ) : flow.etude && cue.keys.length > 1 ? (
+              <span className="stacked-keys" aria-label={cue.label}>
+                {cue.label
+                  .split(' + ')
+                  .toReversed()
+                  .map((n, j) => (
+                    <b key={j}>{n}</b>
+                  ))}
+              </span>
+            ) : (
+              <span>{cue.label}</span>
+            )}
+            {!flow.etude && cue.keys.length > 1 && (
               <small>
                 {flow.hints || passed
                   ? cue.keys
@@ -206,6 +223,10 @@ function CueRow({ flow }: { flow: DailyFlow }) {
 }
 
 function coach(flow: DailyFlow) {
+  if (flow.creative && flow.etude)
+    return flow.etude.level >= 6
+      ? 'Keep the pulse. Shape a different answer using the same notes.'
+      : 'Keep the first two sounds. Invent your own ending.';
   if (flow.creative)
     return flow.focus === 'rhythm'
       ? 'Use the lit keys. Add a pause or try two quick taps.'
@@ -221,6 +242,7 @@ function coach(flow: DailyFlow) {
       return 'Tap each marked key to build the chord.';
     return 'Follow the marked keys at your own pace.';
   }
+  if (flow.stage === 0 && flow.etude) return flow.etude.tip;
   if (flow.stage === 0)
     return flow.gentle
       ? 'Welcome back. Begin on middle C and take it slowly.'
@@ -231,7 +253,11 @@ function coach(flow: DailyFlow) {
           : 'Play the marked keys, one at a time. Start on middle C.';
   if (flow.stage === 1)
     return 'Repeat what you heard, starting with ' + names(flow.cues[0]!) + '.';
-  if (flow.countIn) return 'Four clicks, then join the piano on the first beat.';
+  if (flow.countIn)
+    return (
+      (flow.meter === 3 ? 'Three' : 'Four') +
+      ' clicks, then join the piano on the first beat.'
+    );
   if (
     flow.stage === 2 &&
     flow.link &&
@@ -240,25 +266,36 @@ function coach(flow: DailyFlow) {
     flow.hints
   )
     return flow.link;
-  if (flow.stage === 3 && flow.coach && flow.cursor === flow.cues.length - 1)
+  if (
+    flow.stage === 3 &&
+    flow.coach &&
+    !flow.etude &&
+    flow.cursor === flow.cues.length - 1
+  )
     return flow.focus === 'rhythm'
       ? 'Next round, try your own rhythm.'
       : 'Next round, try your own ending.';
+  if (flow.stage === 3 && flow.etude)
+    return 'One group per click. Play stacked notes together.';
   if (flow.stage === 3)
     return flow.beatsPerCue === 1
       ? 'Play one note on each beat.'
       : 'Play each change with the bass. Hold for two beats.';
   if (flow.task === 'rest') return 'Let’s reset with two familiar notes.';
   if (flow.task === 'pair') return 'Let’s practise this one change slowly.';
-  if (flow.task === 'stretch') return 'You have the shape. Try a different order.';
+  if (flow.task === 'stretch')
+    return flow.etude
+      ? 'Try the companion pattern, one change at a time.'
+      : 'You have the shape. Try a different order.';
   if (flow.preview && flow.hints && flow.target.keys.length > 1)
     return 'Tap each marked key once to build the highlighted chord.';
   if (flow.stage === 4)
     return flow.hints
       ? 'Play the original phrase at your own pace. Each pass updates your latest take.'
       : 'Start on ' +
-          names(flow.cues[0]!) +
+          (flow.etude ? flow.cues[0]!.label : names(flow.cues[0]!)) +
           '. Try the rest from memory or choose Show keys.';
+  if (flow.etude) return flow.piece.tip;
   if (!flow.hints)
     return 'Play the phrase from memory. The guides are here if you need them.';
   if (flow.alternate) return flow.piece.tip;
@@ -292,6 +329,7 @@ function title(flow: DailyFlow) {
 }
 
 function warmTitle(flow: DailyFlow) {
+  if (flow.etude) return flow.loops ? 'Find an easy pulse' : flow.etude.title;
   return flow.loops ? 'Find an easy rhythm' : 'Settle into the keys';
 }
 
@@ -419,6 +457,11 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
   const here = placeInSession(stage, flow.inLesson, flow.coach);
   const songId = flow.task === 'recall' ? flow.recall?.songId : undefined;
   const wide = songId && piece(songId).range;
+  const etude = flow.etude;
+  const pitches =
+    etude && !songId && !review
+      ? [...flow.cues, ...etude.cues].flatMap((c) => c.keys)
+      : undefined;
   const playing = stage === 3;
   const act = (fn: () => void) => () => {
     fn();
@@ -492,12 +535,16 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
               {playing
                 ? flow.bpm + ' bpm'
                 : stage === 0
-                  ? 'Right hand'
+                  ? etude
+                    ? levelName(etude.level)
+                    : 'Right hand'
                   : stage === 1
                     ? review
                       ? 'From your drills'
                       : 'By ear'
-                    : skills[flow.focus]}
+                    : etude
+                      ? levelName(etude.level) + ' · ' + flow.cues.length + ' moves'
+                      : skills[flow.focus]}
             </div>
             {review ? (
               <Review flow={flow} />
@@ -513,7 +560,9 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
                       title: flow.piece.title,
                       steps: flow.cues.map((c, i) => ({ at: i, keys: c.keys })),
                       beats: flow.cues.length,
-                      meter: 4,
+                      meter: flow.meter,
+                      flat: etude?.flat,
+                      spelling: etude?.spelling,
                     }}
                     cursor={flow.cursor}
                   />
@@ -528,8 +577,11 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
                 )}
                 {playing && (
                   <div className="daily-beats" aria-hidden="true">
-                    {[0, 1, 2, 3].map((n) => (
-                      <span key={n} className={(onBeat + 4) % 4 === n ? 'on' : ''}>
+                    {Array.from({ length: flow.meter }, (_, n) => (
+                      <span
+                        key={n}
+                        className={(onBeat + flow.meter) % flow.meter === n ? 'on' : ''}
+                      >
                         {n + 1}
                       </span>
                     ))}
@@ -538,24 +590,48 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
               </>
             )}
           </section>
-          <Instrument
-            key={stage}
-            bindings={songId && wide ? songKeys(songId) : undefined}
-            preview={flow.preview}
-            selected={flow.hand.selected}
-            onKey={(input) => {
-              flow.key(input);
-              update();
-            }}
-            guide={guide}
-            caption={
-              flow.preview
-                ? 'Preview · Unsaved'
-                : device.connectedInput?.name || 'MIDI keyboard'
-            }
-          >
-            {flow.preview && wide ? 'Tap keys or type the letters shown' : undefined}
-          </Instrument>
+          {pitches ? (
+            <Keyboard
+              key={stage}
+              range={[Math.min(...pitches), Math.max(...pitches)]}
+              preview={flow.preview}
+              selected={flow.hand.selected}
+              play={(input) => {
+                flow.key(input);
+                update();
+              }}
+              guide={guide}
+              caption={
+                flow.preview
+                  ? 'Preview · Unsaved'
+                  : device.connectedInput?.name || 'MIDI keyboard'
+              }
+              fixed
+              disabled
+              connect={() => {}}
+              noteLabelsOnly
+              sharps={!etude?.flat}
+            />
+          ) : (
+            <Instrument
+              key={stage}
+              bindings={songId && wide ? songKeys(songId) : undefined}
+              preview={flow.preview}
+              selected={flow.hand.selected}
+              onKey={(input) => {
+                flow.key(input);
+                update();
+              }}
+              guide={guide}
+              caption={
+                flow.preview
+                  ? 'Preview · Unsaved'
+                  : device.connectedInput?.name || 'MIDI keyboard'
+              }
+            >
+              {flow.preview && wide ? 'Tap keys or type the letters shown' : undefined}
+            </Instrument>
+          )}
           <div className="daily-footer">
             <div>
               {review ? (
@@ -599,6 +675,11 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
                         {flow.hints ? 'Hide keys' : 'Show keys'}
                       </button>
                     )}
+                    {playing && etude && flow.bpm > 42 && (
+                      <button className="quiet" onClick={act(() => flow.slowDown())}>
+                        Slow down
+                      </button>
+                    )}
                     {playing && (
                       <button
                         className="quiet"
@@ -630,7 +711,7 @@ function PracticeView({ flow, update }: { flow: DailyFlow; update: () => void })
             flow.task !== 'recall' &&
             flow.cues.length > 0 && (
               <Guide
-                id={'daily/' + flow.focus + '/' + stage}
+                id={'daily/' + (etude?.id ?? flow.focus) + '/' + stage}
                 auto={false}
                 preview={flow.preview}
                 problem={
@@ -854,13 +935,12 @@ function Live({
               {...flow.study}
               daily={{
                 preview,
-                more: flow.following && {
-                  ...flow.following,
-                  start: (ms) => {
-                    flow.nextStudy(ms);
+                more:
+                  flow.following &&
+                  ((target, ms) => {
+                    flow.nextStudy(ms, target);
                     update();
-                  },
-                },
+                  }),
                 leave: (ms) => {
                   flow.continueAfterStudy(performance.now(), ms);
                   update();
@@ -1205,6 +1285,7 @@ export default function Daily({
                 <a href="#/ensemble">Ensemble playing</a>
                 <a href="#/live">Live performance</a>
                 <a href="#/concert">Concert readiness</a>
+                <a href="#/independence">Concert-level independence</a>
                 <a href="#/songs">Repertoire</a>
                 <a href="#/performance">Performance studio</a>
                 <a href="#/reading">Sight-reading</a>

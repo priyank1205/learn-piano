@@ -27,7 +27,7 @@ export function Levels({
         <div>
           <small>
             {plan.finished
-              ? 'All levels cleared'
+              ? 'Your path is complete'
               : 'Next · Level ' + (plan.next.index + 1)}
           </small>
           <h2>{plan.next.lesson.title}</h2>

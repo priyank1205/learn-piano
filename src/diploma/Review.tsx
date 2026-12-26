@@ -84,7 +84,7 @@ export function Intention({ id }: { id: string }) {
 type Mark = 'flow' | 'ease' | 'sound';
 export function Review({ p, now }: { p?: WorkProgress; now: number }) {
   const { sessions, settings } = useProgressStore();
-  const next = diplomaPlan(settings, sessions, now).next;
+  const { next, finished } = diplomaPlan(settings, sessions, now);
   const work = p?.work;
   const id = work?.id ?? recital;
   const { save, busy, error } = useSave();
@@ -155,6 +155,11 @@ export function Review({ p, now }: { p?: WorkProgress; now: number }) {
       <div className="dp-stack" role="status">
         <strong>{clear(saved) ? 'Performance logged' : 'One thing to revisit'}</strong>
         <p>{message(saved)}</p>
+        {!work && finished && clear(saved) && (
+          <a className="action primary" href="#/concert?diploma">
+            Check concert readiness <Icon name="arrow" size={15} />
+          </a>
+        )}
         {work && !clear(saved) && (
           <a
             className="text-link"

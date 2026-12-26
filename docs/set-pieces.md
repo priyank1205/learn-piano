@@ -16,10 +16,12 @@ Stages 6 to 9 are built on 23 pieces, taught section by section at `#/piece`. Th
 
 ## How a piece is taught
 
+Practise starts new pieces at the lowest unfinished level in your stage. You can still choose a harder piece and continue it once you’ve started.
+
 1. **The map** shows every section, how hard it is and which bars come back. Für Elise has 125 bars and 47 different ones.
 2. **Hard spots** come first. Each says why people get stuck and has one to three short exercises cut from those bars.
 3. **Right hand, left hand, together.** The music waits. A step is done at 85% right first time.
-4. **With the beat**, at 50%, 70% and 90% of full speed.
+4. **With the beat** starts from your recent playing. Take the suggested small tempo step or choose a preset at 50%, 70% or 90% of full speed.
 
 A section passes with two clean takes: 97% of the notes, 85% on the beat, at 90% of full speed. The piece passes with two clean takes of all of it. These numbers come from the repertoire thresholds in [the skill tree](skill-tree.json). A slip points to the exercise written for that bar.
 

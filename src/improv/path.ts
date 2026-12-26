@@ -1,4 +1,4 @@
-import { nextFrom, relevant, type Entry } from '../curriculum/entry.ts';
+import { nextFrom, relevant, startIndex, type Entry } from '../curriculum/entry.ts';
 import { daysBetween } from '../store/weeks.ts';
 import type { SessionRow } from '../store/types.ts';
 import type { Setup, Hit } from './score.ts';
@@ -50,26 +50,27 @@ export function improvPlan(
   // Cycle through the six chapter projects in new keys after the path.
   // Reviews and transfers remain separate from the original 30 goals.
   const projects = progress.filter((p) => (p.index + 1) % 5 === 0);
-  const stretch = projects.toSorted(
-    (a, b) => a.keys.size - b.keys.size || a.days - b.days || a.index - b.index
-  )[0]!;
+  const stretch =
+    projects
+      .filter((p) => p.index >= startIndex(from))
+      .sort(
+        (a, b) => a.keys.size - b.keys.size || a.days - b.days || a.index - b.index
+      )[0] ?? projects.at(-1)!;
   const next =
     open
       .filter((p) => p.last && relevant(from, p.last.ts))
       .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
-    nextFrom(progress, from, (p) => !p.done) ??
-    review ??
-    stretch;
+    nextFrom(progress, from, (p) => !p.done);
   return {
     progress,
     projects,
     stretch,
     kept,
     takes,
-    next,
+    next: next ?? review ?? stretch,
     review,
     completed: lessons.length - open.length,
-    finished: !open.length,
+    finished: !next,
   };
 }
 export type Plan = ReturnType<typeof improvPlan>;

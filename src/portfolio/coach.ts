@@ -1,5 +1,6 @@
 import { noteNameOf } from '../theory.ts';
 import { takeaway, type Focus } from '../daily/music.ts';
+import { studies } from '../daily/etudes.ts';
 import { material, type Entry } from './model.ts';
 import { sameConditions, focusFor } from './focus.ts';
 import type { Feedback } from './capture.ts';
@@ -38,7 +39,13 @@ export function changeSince(before: Entry, after: Entry, bar?: number) {
     );
   }
   if (after.kind === 'daily')
-    return takeaway(before.take, after.take, true, after.group.split('/')[1] as Focus);
+    return takeaway(
+      before.take,
+      after.take,
+      true,
+      after.group.split('/')[1] as Focus,
+      studies.get(after.group.split('/').slice(2).join('/'))?.cues
+    );
   if (
     after.timed &&
     before.trace?.onTime !== undefined &&

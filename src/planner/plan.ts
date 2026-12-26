@@ -121,31 +121,33 @@ const taskName = (row: SessionRow) => {
   if (row.daily?.phrases) names.add('Daily session');
   for (const a of row.studies ?? [])
     names.add(
-      a.exam
-        ? 'Exam · ' + paperNames[a.exam.paper]
-        : a.stagePiece
-          ? piece(a.stagePiece.id).title
-          : a.piece
-            ? nameOf(a.piece.id as PieceId).title
-            : a.tune
-              ? (tuneById(a.tune.id)?.title ?? 'Tune book')
-              : a.technique
-                ? 'Technique'
-                : a.reading
-                  ? 'Sight-reading'
-                  : a.ear
-                    ? 'Ear training'
-                    : a.theory
-                      ? 'Music theory'
-                      : a.improv
-                        ? 'Improvisation'
-                        : a.performance
-                          ? 'Performance'
-                          : a.rehearsal
-                            ? 'Practice loop'
-                            : a.musicality
-                              ? 'Musicality'
-                              : 'Learning path'
+      a.repair
+        ? 'Practice · ' + paperNames[a.repair.paper]
+        : a.exam
+          ? 'Exam · ' + paperNames[a.exam.paper]
+          : a.stagePiece
+            ? piece(a.stagePiece.id).title
+            : a.piece
+              ? nameOf(a.piece.id as PieceId).title
+              : a.tune
+                ? (tuneById(a.tune.id)?.title ?? 'Tune book')
+                : a.technique
+                  ? 'Technique'
+                  : a.reading
+                    ? 'Sight-reading'
+                    : a.ear
+                      ? 'Ear training'
+                      : a.theory
+                        ? 'Music theory'
+                        : a.improv
+                          ? 'Improvisation'
+                          : a.performance
+                            ? 'Performance'
+                            : a.rehearsal
+                              ? 'Practice loop'
+                              : a.musicality
+                                ? 'Musicality'
+                                : 'Learning path'
     );
   if (row.song) names.add(piece(row.song.id as SongId).title);
   if (row.reps) names.add('Drills');

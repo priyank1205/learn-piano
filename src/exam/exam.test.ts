@@ -5,11 +5,13 @@ import { syllabus } from '../curriculum/syllabus.ts';
 import { keyboardFor } from '../curriculum/check.ts';
 import { decodeMessage } from '../midi.ts';
 import { stageOf } from '../mastery/repertoire.ts';
+import { arrangement } from '../reading/music.ts';
 import { songIds } from '../song/catalog.ts';
 import { DAY_MS, type SessionRow } from '../store/index.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { Study } from '../curriculum/patterns.ts';
 import { average, markTimed, recordOf } from './check.ts';
+import { recoveryFor, practiceRecord, type PracticeAttempt } from './recovery.ts';
 import { blueprintOf, draw, familiar, outline, type Task } from './draw.ts';
 import { notate, passagesIn, sourceOf, speller } from './notate.ts';
 import { examNeed, examPlan, papers, type Paper } from './plan.ts';
@@ -112,6 +114,66 @@ it.each(syllabus.map((s) => s.id))(
     }
   }
 );
+
+it('prints exactly the attacks the short check will grade on written papers at every stage', async () => {
+  for (const stage of syllabus)
+    for (const paper of ['reading', 'piece'] as const) {
+      const task = await draw(stage.id, paper, [], {}, NOON, seeded(374));
+      if (!('score' in task)) throw new Error();
+      const { study } = task;
+      for (const [i, target] of study.steps.entries()) {
+        const missed = recordOf(
+          task,
+          { accuracy: 0.2, pulse: 0.2, trouble: i, focus: 'pitch', cue: 'Try again' },
+          undefined,
+          NOON,
+          1500
+        );
+        const spot = missed.exam.spot!;
+        const shown = arrangement(spot.page!);
+        expect(shown.bars).toBe(1);
+        expect(spot.study.steps.length).toBeLessThanOrEqual(5);
+        expect(spot.study.steps[spot.index]!.keys).toEqual(target.keys);
+        expect(shown.steps.map((s) => s.keys)).toEqual(
+          spot.study.steps.map((s) => s.keys)
+        );
+        shown.steps.forEach((s, j) => expect(s.at).toBeCloseTo(spot.study.steps[j]!.at));
+      }
+    }
+});
+
+it('preserves the listening task and conceals the keyboard range of the answer', async () => {
+  for (const stage of syllabus)
+    for (const pick of [0.1, 0.8]) {
+      const task = await draw(stage.id, 'ear', [], {}, NOON, () => pick);
+      if (task.paper !== 'ear') throw new Error();
+      const q = task.rounds[0]!;
+      for (const i of [0, q.steps.length - 1]) {
+        const missed = recordOf(
+          task,
+          {
+            accuracy: 0.25,
+            pulse: task.lesson.bpm ? 0 : undefined,
+            trouble: i,
+            focus: 'pitch',
+            cue: 'Try again',
+          },
+          undefined,
+          NOON,
+          1500
+        );
+        const r = recoveryFor(missed, [], NOON);
+        const listen = r.spot.listening!;
+        expect(listen.range).toEqual(q.item.range);
+        expect(listen.prompt.length).toBeGreaterThan(0);
+        expect(r.spot.study.steps[r.index]!.keys).toEqual(q.steps[i]!.keys);
+        if (task.lesson.id === 'bass' || task.lesson.id === 'third') {
+          expect(listen.prompt.length).toBeGreaterThan(r.spot.study.steps.length);
+          expect(r.spot.study.steps.every((s) => s.keys.length === 1)).toBe(true);
+        }
+      }
+    }
+});
 
 it('sets each stage harder than the one before and describes every paper', () => {
   const rates = syllabus.map((s) => blueprintOf(s.id).rate);
@@ -216,12 +278,16 @@ it('never sends someone back to a stage they skipped', () => {
   expect(offer(5, 5, [sat('technique', 0)])).toBe(1);
 });
 
-it('opens a missed paper again the next day and reports it to the planner', () => {
+it('keeps a missed paper closed for practice and reports it to the planner', () => {
   const rows = [sat('reading', 0, false)];
   const paper = (now: number) =>
     examPlan(rows, now).stages[1]!.status.find((s) => s.paper === 'reading')!;
   expect(paper(NOON + 3600000)).toMatchObject({ tomorrow: true, open: false });
-  expect(paper(NOON + DAY_MS)).toMatchObject({ tomorrow: false, open: true });
+  expect(paper(NOON + DAY_MS)).toMatchObject({
+    tomorrow: false,
+    open: false,
+    repair: { phase: 'guide' },
+  });
   expect(examNeed(rows, NOON + DAY_MS)?.exam.paper).toBe('reading');
   expect(examNeed([...rows, sat('reading', 1)], NOON + 2 * DAY_MS)).toBeUndefined();
   expect(examNeed(rows, NOON + 20 * DAY_MS)).toBeUndefined();
@@ -243,6 +309,29 @@ it('marks slips and names a habit rather than one note', async () => {
   expect(marks.accuracy).toBe(1);
   expect(marks.pulse).toBeLessThan(0.5);
   expect(marks.cue).toMatch(/about 140 ms late/);
+  expect(marks).toMatchObject({ focus: 'pulse', checkClock: true });
+  const miss = recordOf(task, marks, undefined, NOON, 5000);
+  const history: PracticeAttempt[] = [];
+  for (const [i, phase] of ['guide', 'join', 'return'].entries()) {
+    const time = NOON + (i === 2 ? DAY_MS : i * 10000);
+    const r = recoveryFor(miss, history, time);
+    expect(r.phase).toBe(phase);
+    const practice = i === 0 ? r.drill.study : r.spot.study;
+    const speed = r.bpm!;
+    const take = markTimed(
+      practice,
+      'exam-practice',
+      speed,
+      10000,
+      perform(practice, speed),
+      settings
+    );
+    expect(take).toMatchObject({ accuracy: 1, pulse: 1 });
+    history.push(
+      practiceRecord(r, time + 5000, 5000, take.accuracy === 1 && take.pulse === 1)
+    );
+  }
+  expect(recoveryFor(miss, history, NOON + DAY_MS + 6000).ready).toBe(true);
   const none = markTimed(study, 'x', bpm, 10000, [], settings);
   expect(none.accuracy).toBe(0);
   expect(recordOf(task, none, undefined, NOON, 1).result).toBe('retry');

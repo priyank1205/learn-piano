@@ -100,7 +100,7 @@ function Archive({
   const group = groups.find((g) => phraseId(g[0]!) === selected) ?? groups[0];
   const last = group?.at(-1);
   if (!last || !group) {
-    const piece = pieceFor(plan.focus, plan.alternate);
+    const piece = pieceFor(plan.focus, plan.alternate, plan.etude?.id);
     return (
       <section className="panel archive archive-start">
         <div>
@@ -110,13 +110,16 @@ function Archive({
         <div className="example-phrase">
           <span>{sequence(piece.cues)}</span>
           <TakePlayer
-            example={{ label: 'Hear the phrase', notes: demonstration(piece.cues, 72) }}
+            example={{
+              label: 'Hear the phrase',
+              notes: demonstration(piece.cues, plan.etude?.pace ?? 72),
+            }}
           />
         </div>
       </section>
     );
   }
-  const piece = pieceFor(last.skill, last.alternate);
+  const piece = pieceFor(last.skill, last.alternate, last.etude);
   const options = references(group, now);
   const before = options.find((o) => o.id === comparison) ?? options[0];
   const when = dayStart(last.ts) === dayStart(now) ? 'Today' : dateLabel(last.ts);
@@ -139,7 +142,7 @@ function Archive({
               const row = g[0]!;
               return (
                 <option key={phraseId(row)} value={phraseId(row)}>
-                  {pieceFor(row.skill, row.alternate).title}
+                  {pieceFor(row.skill, row.alternate, row.etude).title}
                 </option>
               );
             })}
@@ -152,7 +155,13 @@ function Archive({
           <h3>{sequence(piece.cues)}</h3>
           <p>
             {before
-              ? takeaway(before.take, last.final, true, last.skill)
+              ? takeaway(
+                  before.take,
+                  last.final,
+                  true,
+                  last.skill,
+                  last.etude ? piece.cues : undefined
+                )
               : 'Your first recording is here. Return to this phrase to compare two takes.'}
           </p>
           {work?.lesson && work.outcome && (
@@ -236,7 +245,11 @@ function MapView({
   const current = entries.find((e) => e.skill === selected) ?? entries[0]!;
   const { skill, node, latest } = current;
   const active = skill === plan.focus;
-  const piece = pieceFor(skill, active ? plan.alternate : !!latest?.alternate);
+  const piece = pieceFor(
+    skill,
+    active ? plan.alternate : !!latest?.alternate,
+    active ? plan.etude?.id : latest?.etude
+  );
   const prerequisite = node.blockedBy
     .map((id) => progress.get(id))
     .find((p) => p?.drillable && p.lifecycle !== 'locked');
@@ -308,6 +321,14 @@ export default function Journey({ progress }: { progress: Progress }) {
   const plan = day.coach;
   return (
     <>
+      <a className="fit-link" href="#/journey?history">
+        <Icon name="clock" size={22} />
+        <span>
+          <strong>Practice history</strong>
+          <small>Find a session, hear a take or see what needs another try.</small>
+        </span>
+        <Icon name="arrow" size={16} />
+      </a>
       <a className="fit-link" href="#/journey?progress">
         <Icon name="progress" size={22} />
         <span>

@@ -1,8 +1,15 @@
 import { progression } from '../mastery/progression.ts';
+import { nextCue } from './sequence.ts';
 import { StageFinish } from '../mastery/Checkpoint.tsx';
 import ProgrammeLink from '../recital/Link.tsx';
 import { plan as artistryPlan } from '../artistry/plan.ts';
+import {
+  plan as independencePlan,
+  phases,
+  studio as independenceUrl,
+} from '../independence/plan.ts';
 import { plan as musicianshipPlan } from '../musicianship/plan.ts';
+import { professionalPlan, professionalUrl } from '../musicianship/professional.ts';
 import { readiness } from '../concert/plan.ts';
 import { progress as livePlan, selected as livePiece } from '../live/plan.ts';
 import { journey as ensemblePlan } from '../ensemble/plan.ts';
@@ -95,7 +102,9 @@ export default function Roadmap({ query }: { query: URLSearchParams }) {
     now
   );
   const artistry = artistryPlan(s.settings.independent, now);
+  const independence = independencePlan(s.settings.independence, now);
   const musicianship = musicianshipPlan(s.settings.musicianship, now);
+  const professional = professionalPlan(s.settings.musicianship, now);
   const expression = expressionPlan(s.settings.musicality?.expression, now);
   const diploma = diplomaPlan(s.settings, s.sessions, now);
   const skills = [
@@ -143,6 +152,14 @@ export default function Roadmap({ query }: { query: URLSearchParams }) {
       musicianship.title,
     ],
     [
+      'Professional musicianship',
+      professionalUrl,
+      'ear',
+      professional.count,
+      professional.list.length,
+      professional.title,
+    ],
+    [
       'Independent artistry',
       '#/artistry',
       'song',
@@ -178,6 +195,14 @@ export default function Roadmap({ query }: { query: URLSearchParams }) {
       concert.gates.length,
       concert.title,
     ],
+    [
+      'Concert-level independence',
+      independenceUrl,
+      'song',
+      independence.completed,
+      phases.length,
+      independence.summary,
+    ],
   ] as const;
   return (
     <section className="reading roadmap">
@@ -196,7 +221,7 @@ export default function Roadmap({ query }: { query: URLSearchParams }) {
             <div>
               <small>{stageNumber(active.number) + ' · ' + active.stage.level}</small>
               <h2>{active.stage.title}</h2>
-              <p>{active.stage.goal}</p>
+              <p>{nextCue(path, active)}</p>
               <p>
                 {active.cleared} / {active.total} steps · {active.title}
               </p>
@@ -273,7 +298,9 @@ export default function Roadmap({ query }: { query: URLSearchParams }) {
               </small>
             </span>
             <progress max={total} value={count} aria-label={title} />
-            {count === total && url !== '#/concert' ? 'Course complete · Revisit' : next}
+            {count === total && url !== '#/concert' && url !== independenceUrl
+              ? 'Course complete · Revisit'
+              : next}
           </a>
         ))}
       </div>

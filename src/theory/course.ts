@@ -153,17 +153,16 @@ export function theoryPlan(
     waiting
       .filter((p) => p.last && relevant(from, p.last.ts))
       .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
-    nextFrom(progress, from, (p) => !p.passed) ??
-    progress.at(-1)!;
+    nextFrom(progress, from, (p) => !p.passed);
   const review = progress
     .filter((p) => p.due >= 0 && relevant(from, p.last?.ts))
     .sort((a, b) => b.due - a.due)[0];
   return {
     progress,
-    next,
+    next: next ?? progress.at(-1)!,
     review,
     completed: progress.length - waiting.length,
-    finished: !waiting.length,
+    finished: !next,
   };
 }
 export type Plan = ReturnType<typeof theoryPlan>;

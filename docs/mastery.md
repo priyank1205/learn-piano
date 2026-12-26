@@ -6,6 +6,20 @@ Follow the current step. **Pause** lets you see the full session, resume or fini
 
 If you leave after recording work, **Resume practice** returns to the saved step that day. A timed step restarts with a fresh clock. Completed results stay in your history. Use **Finish or change plan** to stop or start fresh. After a completed session, **See recap** shows what you did and what comes next.
 
+## How practice changes with your level
+
+Tap **Practise** as usual. Your piano path sets the difficulty of the daily phrase. A skill that needs attention can change the lesson while you keep playing at your piano level. **Why this plan?** explains the choice.
+
+- **First notes** start with a short guided melody. Stages 2–4 introduce two-hand landings, thumb crossings and chord changes.
+- **Stages 5–7** connect bass patterns, moving voices and leaps. In **Stages 8–9**, listen for inner lines, balance chords and play double notes evenly. A set piece can take up to six and a half minutes of a ten-minute session.
+- **Diploma** adds entrances inside a passage, control through a turn and changes of emphasis. Once the works are ready, the coach offers recital studies in recovery and interpretation. The full performances have separate checks.
+
+The three-minute option uses the same level. From Stage 2 onwards, the coach draws on six studies per level. Each is a short, even-pulse exercise that fits a 61-key keyboard. The score in your repertoire lesson keeps its own rhythm and tempo.
+
+Play stacked notes together. During play-along, choose **More options → Slow down** for a fresh count-in. A clean round opens a turn to vary the music. The last take asks you to remember it. **Show keys** brings back the lights.
+
+An independent, accurate final take opens the next pattern. When a longer pattern needs corrections on two different practice days, you get four moves at a slower pace, starting in the half where you last missed. Play that group cleanly without lights to rejoin the passage. After a break the coach favours a familiar, shorter group. These takes guide your practice. They earn no exam or course credit.
+
 ## One step for today
 
 - **Change the time** from **Tonight → Adjust today**. A short visit can be a three-minute phrase or a calm entrance before a performance. The longer options appear with set pieces or an active concert studio. Available minutes are a ceiling. Leave when you finish the task.
@@ -33,15 +47,39 @@ Open **Path → Check your skills** or [Your skills](#/roadmap?skills). Start wi
 
 A lesson can count in its course before it meets the extra goal for a stage. In particular, a kept improvisation with lights and a listening exercise without a piano review remain useful course work. No single trial certifies a whole stage. A review can go back to an easier exercise without erasing the highest stage demonstrated in that skill.
 
-**Stage mastery** combines all six sets of goals, the path lessons and repertoire, the [performance programme](performance.md#stage-programmes) and the four [stage papers](exams.md). You can continue your path while filling gaps. The course does not certify artistic quality. The keyboard cannot report movement or touch.
+**Stage mastery** combines the three steps below for all six skills, path lessons and repertoire, the [performance programme](performance.md#stage-programmes) and the four [stage papers](exams.md). You can continue learning while a check waits. Previous lessons, grades and recordings stay saved. A later missed exam paper reopens that paper for practice.
 
 **Try it in a piece** appears after you start a skill. Reading, ear, theory and improvisation use a short passage with the selected skill active. Technique opens the corresponding performance project and musicality opens the score shaping exercise. Only saved evidence changes the plan.
+
+## Checking mastery
+
+**Practise** brings back one check when it’s due. To see the dates, open **Path → Check your skills** and choose a skill. Open **What counts?** to replay your saved takes, see the marks and read any feedback.
+
+1. **Learned** means you met every lesson goal for that skill in this stage. Choosing a starting level earns no credit.
+2. **Retained** means you passed a short, independent check at least seven calendar days after learning it. Skip the warm-up for that skill.
+3. **Applied** means you used the skill on unfamiliar music on a later day. You get a passage from an unfamiliar piece when available, otherwise a fresh study at this stage. If 30 days pass before you apply the skill, check recall again first.
+
+Each check uses one MIDI take without key lights or a guided run. If you recognise the music, choose **I know this music** for a replacement. Opening the page reserves it even if you stop. A missed or interrupted check gets different material on a later day. After a pitch or timing miss you can listen to the tricky change slowly.
+
+| Skill | What the check samples | Notes / on time |
+| --- | --- | --- |
+| Sight-reading | Play from the score without hearing it first | 90% / 85% |
+| Ear training | Echo a line after up to two listens | 85% / 75% |
+| Music theory | Predict a relationship in the score correctly on the first try and play it | 90% / 85% |
+| Improvisation | Keep the opening and make a connected, different ending with one note per beat | Exact opening / 75% |
+| Technique | Play evenly and report that the movement felt comfortable | 95% / 90% |
+| Musicality | Make a chosen contrast audible while playing the score | 90% / 85% |
+
+For musicality and improvisation, reflect on your own playing at recall. For application, a listener or teacher must hear you live, answer on your device and leave a note. MIDI playback helps you check pitches and timing. It cannot judge phrasing or physical ease. The app does not verify reviewer identities or award professional certification.
+
+**Refresh due** appears after 30 days. Practise prioritises the highest demonstrated stage in each skill. An older result stays on record. A later independent miss can reopen a skill without erasing the lessons.
 
 ## After the last lesson
 
 **Practise** offers one step to finish a stage. For example, if you still need to hear an inner voice and pass the ear paper, practise that listening level first. Open **Path** to see which checks changed. The skill, exam or programme records your result using its usual rules. Opening a check starts no timer and earns no credit.
 
-- **Choose another task** to come back tomorrow or in a week. **No MIDI today** sets keyboard checks aside until tomorrow. Use **Coming up → Bring back** to undo a delay. An exam paper you’ve already tried today still waits until tomorrow.
+- **Choose another task** to come back tomorrow or in a week. **No MIDI today** sets keyboard checks aside until tomorrow. Use **Coming up → Bring back** to undo a delay.
+- **After a missed paper**, [practise one change](exams.md#after-a-missed-paper) before the retest. Practise remembers the last saved step, leaves room for other work and brings back a short independent check on a later day. Finishing the session leaves the paper open for practice.
 - **No teacher available?** Pick a day to try again. Arrange feedback yourself. The reminder lives in the app. A short solo rehearsal can help you prepare while you wait. It leaves the review open.
 - **Regular practice** keeps the timed session available. The separate stage check waits during three-minute sessions, gentle returns and active Diploma practice.
 - Path looks for missing evidence from your chosen start. If a check has to wait, you can work on another stage. Once the selected stages are mastered, **Continue to Diploma** becomes the main action. You can explore any stage or Diploma at any time.
@@ -60,7 +98,7 @@ A lesson can count in its course before it meets the extra goal for a stage. In 
 
 [Simulated learners](../src/daily/learner.test.ts) who pass 40 to 65% of things first time, and who miss days or weeks, have to finish the whole path on the daily plan alone.
 - **Focus.** The coach uses recent independent attempts, pending work, reviews, goals and time since the last completed turn. It chooses one of sight-reading, ear training, theory and improvisation. After five other turns, the longest-waiting skill gets priority. Skipping a lesson adds no attempt.
-- **Practise at a manageable pace.** Two recent difficult checks can slow the daily phrase. Three consecutive clean unaided final takes in that skill can raise its starting tempo. A recurring pulse problem can bring rhythm practice forward. Slow recall uses the player’s latency settings and the last eight relevant prompts within 21 days. Three quick correct answers clear that signal.
+- **Practise at a manageable pace.** Recent difficult checks can slow the daily phrase. From Stage 2, two clean independent days can raise the starting tempo by four beats per minute. A recurring pulse problem can bring rhythm practice forward. Slow recall uses the player’s latency settings and the last eight relevant prompts within 21 days. Three quick correct answers clear that signal.
 - **Apply it.** A successful check or a kept musical idea can bring the same skill into a bar of music on the next visit. A more urgent review or repair can take priority. **Back to focus** opens the lesson. **Continue daily** rejoins the session. The recap links back to the passage.
 - **Choose the bar.** A pinned goal narrows the search. An open note marked for follow-up, the same slip in comparable MIDI performances, a recent slip or a bar that needed help can lead back to a specific passage. A clean performance under the same selection clears its latest detected problem. Mark personal feedback done separately. Once you finish the studies in a stage, the coach can point you to its required piece. Otherwise it can offer a fresh bar or a stage match, favouring suitable saved pieces after a full run.
 

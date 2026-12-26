@@ -52,7 +52,8 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
   return (
     <section className="daily-recap">
       <div className="date-line">
-        <Icon name="moon" /> {preview ? 'Preview complete' : skills[focus]}
+        <Icon name="moon" />{' '}
+        {preview ? 'Preview complete' : (flow.etude?.title ?? skills[focus])}
       </div>
       <h1>
         {after
@@ -80,7 +81,15 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
           <Icon name="sparkle" />
           <span>
             <strong>{next?.free ? 'If you play tomorrow' : 'Next time'}</strong>{' '}
-            {next?.lead ? next.title : flow.nextTip}
+            {next?.lead
+              ? next.title
+              : next?.coach.study
+                ? next.coach.study.lesson.title +
+                  ' · ' +
+                  next.coach.study.lesson.studies[next.coach.study.index]!.title
+                : next?.coach.tune
+                  ? next.coach.tune.title + ' · ' + next.coach.tune.reason
+                  : flow.nextTip}
           </span>
         </div>
       )}
@@ -93,6 +102,11 @@ export default function Recap({ flow }: { flow: DailyFlow }) {
         <a className={(after ? '' : 'primary ') + 'action'} href="#/">
           Finish for today <Icon name="check" />
         </a>
+        {!preview && (
+          <a className="text-link" href="#/journey?history">
+            Practice history <Icon name="arrow" size={15} />
+          </a>
+        )}
       </div>
       {(flow.work.musicality ||
         flow.work.technique ||

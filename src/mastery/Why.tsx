@@ -1,10 +1,31 @@
 import { tracks, type CoachPlan } from '../daily/coach.ts';
 import { skills } from '../first/profile.ts';
+import { studies, levelName } from '../daily/etudes.ts';
 import { barUrl } from '../song/skills/progress.ts';
 import Icon from '../Icon.tsx';
 import './mastery.css';
 export default function Why({ plan }: { plan: CoachPlan }) {
   const a = plan.adaptation;
+  const study = plan.etude && studies.get(plan.etude.id);
+  if (study && plan.etude && !a)
+    return (
+      <details className="mastery-why">
+        <summary>
+          <Icon name="sparkle" size={16} />
+          Why this plan?
+          <span>
+            {levelName(study.level)} · {plan.etude.pace} bpm
+          </span>
+          <Icon name="next" size={15} />
+        </summary>
+        <div>
+          <p>{plan.etude.reason}</p>
+          <small>
+            {study.title} · {study.cues.length} moves
+          </small>
+        </div>
+      </details>
+    );
   if (!a || !plan.pick || !plan.place) return null;
   const track = plan.tune
     ? plan.tune.section
@@ -29,17 +50,19 @@ export default function Why({ plan }: { plan: CoachPlan }) {
         <Icon name="sparkle" size={16} />
         Why this plan?
         <span>
-          Stage {a.stage} · {track}
+          {study ? levelName(study.level) : 'Stage ' + a.stage} · {track}
         </span>
         <Icon name="next" size={15} />
       </summary>
       <div>
         <p>
           {plan.gentle ? 'A gentle return. Start with something familiar.' : a.warm}{' '}
-          {a.focusReason || 'A short phrase brings the focus back to the keys.'}
+          {a.focusReason ||
+            plan.etude?.reason ||
+            'A short phrase brings the focus back to the keys.'}
         </p>
         <small>
-          Phrase · {skills[plan.focus]} · {a.pace} bpm to start
+          {study?.title ?? skills[plan.focus]} · {a.pace} bpm to start
         </small>
         <ul>
           {a.evidence

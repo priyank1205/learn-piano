@@ -1,5 +1,5 @@
 import {
-  timing,
+  sessionTiming,
   handoff,
   type CoachPlan,
   type DailyWork,
@@ -10,6 +10,7 @@ import type { Bookmark, Step } from './steps.ts';
 import { piece } from '../song/catalog.ts';
 import type { Point } from '../song/skills/progress.ts';
 import { discovery } from './phrase.ts';
+import { studies } from './etudes.ts';
 import { session } from '../audio/index.ts';
 import { practice } from '../drills/practice.ts';
 import { runner } from '../grade/runner.ts';
@@ -29,7 +30,6 @@ import {
   demonstration,
   accompaniment,
   variations,
-  seconds,
   Rehearsal,
   takeaway,
   type Focus,
@@ -73,6 +73,7 @@ export class DailyFlow {
   private startAt = 0;
   private lastBeat = -1;
   private barMatches = 0;
+  private missedBeat = false;
   private hit = false;
   private reviewMisses = 0;
   private clean = 0;
@@ -81,6 +82,7 @@ export class DailyFlow {
   private echoIndex = 0;
   private disposed = false;
   private prevMistakes = 0;
+  private trouble?: number;
   private reviewing = false;
   readonly coach?: CoachPlan;
   /** Minutes of set pieces to follow this session. */
@@ -102,13 +104,21 @@ export class DailyFlow {
   private sketch = new Rehearsal();
   private sketchStart = 0;
   get idea() {
-    return discovery(this.piece.cues);
+    return discovery(this.piece.cues, this.etude?.level);
   }
   get link() {
     const focus =
       this.work.applied?.tracks.at(-1) ??
       (this.work.outcome ? this.work.lesson?.track : undefined);
-    return focus ? handoff(focus, this.focus) : '';
+    if (!focus) return '';
+    if (this.etude)
+      return {
+        reading: 'Read one group ahead. Match the next landing to the staff.',
+        ear: 'Hum the highest notes. Then play the whole shape.',
+        improv: 'Find the shape first. After a clean round, vary the ending.',
+        theory: 'Look for the pattern that connects these notes.',
+      }[focus];
+    return handoff(focus, this.focus);
   }
 
   private beforePause: DrillItem | null = null;
@@ -147,14 +157,25 @@ export class DailyFlow {
     this.study = assignment || this.technique || this.musicality ? undefined : study;
     this.recall = assignment || this.technique || this.musicality ? undefined : recall;
     this.alternate = alternate && (!gentle || !!recall?.alternate);
-    this.bpm = gentle ? 58 : (coach?.adaptation?.pace ?? 72);
+    this.bpm = coach?.etude?.pace ?? (gentle ? 58 : (coach?.adaptation?.pace ?? 72));
   }
 
+  get etude() {
+    return this.coach?.etude && studies.get(this.coach.etude.id);
+  }
   get piece() {
-    return (this.alternate ? variations : music)[this.focus];
+    return this.etude ?? (this.alternate ? variations : music)[this.focus];
+  }
+  private get warmup() {
+    return this.etude?.cues.slice(0, 4) ?? warm.cues;
+  }
+  private get resetKeys() {
+    return this.etude
+      ? melody(this.cues.slice(0, 2).map((c) => Math.max(...c.keys)))
+      : warm.cues.slice(0, 2);
   }
   get budget() {
-    const { focus, stages } = timing(this.coach);
+    const { focus, stages } = sessionTiming(this.minutes, this.coach);
     if (this.inLesson) return focus * 1000;
     if (this.coach?.pick)
       return (
@@ -162,7 +183,7 @@ export class DailyFlow {
         1000 *
         (this.stage >= 2 && this.stage <= 4 ? this.adjustment : 1)
       );
-    return seconds[this.minutes][this.stage]! * 1000;
+    return stages[this.stage]! * 1000;
   }
   get done() {
     return this.stage === 5;
@@ -177,7 +198,10 @@ export class DailyFlow {
     return Math.floor(((this.clock - this.startAt) * this.bpm) / 60000);
   }
   get beatsPerCue() {
-    return this.focus === 'rhythm' ? 1 : 2;
+    return this.etude ? 1 : this.focus === 'rhythm' ? 1 : 2;
+  }
+  get meter() {
+    return this.etude && this.cues.length === 3 ? 3 : 4;
   }
   get countIn() {
     return this.stage === 3 && this.musicBeat < 0;
@@ -221,9 +245,16 @@ export class DailyFlow {
       const { song, bar } = this.work.applied.point;
       return 'You explored bar ' + bar + ' of ' + piece(song).title + '.';
     }
-    return takeaway(this.first, this.latest, this.phrases > 0, this.focus);
+    return takeaway(
+      this.first,
+      this.latest,
+      this.phrases > 0,
+      this.focus,
+      this.etude?.cues
+    );
   }
   get nextVariation() {
+    if (this.etude) return false;
     return this.first && this.latest?.corrections === 0
       ? !this.alternate
       : this.alternate;
@@ -257,6 +288,22 @@ export class DailyFlow {
       this.coach?.adaptation
     )
       return 'Try it in ' + this.coach.adaptation.work + '.';
+    if (this.etude && this.latest) {
+      if (this.trouble !== undefined) {
+        const landing = this.etude.cues[this.trouble]!.label;
+        return this.trouble === 0
+          ? 'Set the first keys before you start. Find ' + landing + '.'
+          : 'Slow down at move ' +
+              (this.trouble + 1) +
+              ' (' +
+              landing +
+              '). Practise the change into it.';
+      }
+      if (this.latest.assisted)
+        return 'Play “' + this.etude.title + '” once with lights, then try without.';
+      if (this.etude.full !== this.etude.id)
+        return 'Bring the two groups back together at an easy pace.';
+    }
     if (!this.first || !this.latest)
       return 'Try “' + this.piece.title + '” again at your own pace.';
     return this.latest.corrections ? this.piece.tip : this.piece.next;
@@ -289,7 +336,7 @@ export class DailyFlow {
     this.clock = this.lastAction = now;
     // Keep time for a final take even if a course activity went long.
     // Never stretch the later stages to penalise a manual skip.
-    const { focus, stages } = timing(this.coach);
+    const { focus, stages } = sessionTiming(this.minutes, this.coach);
     const unused =
       this.work.outcome || this.work.applied || this.work.rehearsal
         ? Math.max(0, focus * 1000 - this.elapsed)
@@ -356,7 +403,7 @@ export class DailyFlow {
     if (this.recall) {
       this.hints = this.usedHelp = this.gentle || !!this.recall.guided;
       this.setPhrase(this.recall.cues, 'recall');
-    } else this.setPhrase(warm.cues);
+    } else this.setPhrase(this.warmup);
   }
 
   /** The song owns the keyboard and musical clock during this warm-up.
@@ -392,8 +439,7 @@ export class DailyFlow {
     const { lesson, index } = this.study;
     return index + 1 < lesson.studies.length ? { lesson, index: index + 1 } : undefined;
   }
-  nextStudy(ms: number) {
-    const next = this.following;
+  nextStudy(ms: number, next = this.following) {
     if (!next) return;
     this.studyMs += ms;
     this.study = next;
@@ -419,6 +465,7 @@ export class DailyFlow {
         ? 'guided'
         : 'independent';
     this.recalled = {
+      etude: this.recall!.etude,
       sourceId,
       skill,
       alternate,
@@ -431,8 +478,10 @@ export class DailyFlow {
       !this.gentle &&
       (this.focus !== 'keys' || skill === 'keys')
     ) {
-      this.focus = skill;
-      this.alternate = alternate;
+      if (!this.etude) {
+        this.focus = skill;
+        this.alternate = alternate;
+      }
       this.bpm = Math.min(64, this.bpm);
     }
     this.note =
@@ -570,6 +619,8 @@ export class DailyFlow {
       return;
     }
     this.setPhrase(this.piece.cues);
+    if (this.stage === 2 && this.etude && this.coach?.etude?.independent)
+      this.hints = false;
     if (this.coach && this.stage === 4 && this.first?.corrections === 0 && !this.gentle)
       this.hints = false;
     if (this.stage === 3) {
@@ -604,10 +655,22 @@ export class DailyFlow {
       this.reviewMisses = 0;
       if (!this.preview) practice.stopReview();
     }
-    this.review = this.preview || reset ? null : practice.dailyReview(repeat);
+    const graded = !this.etude || this.coach?.etude?.drill;
+    this.review = this.preview || reset || !graded ? null : practice.dailyReview(repeat);
     this.reviewing = !!this.review;
     if (this.review) return;
     this.hints = reset || this.gentle || this.echoIndex === 0;
+    if (this.etude) {
+      const lower = this.echoIndex++ % 2 === 1;
+      const cues = this.etude.cues;
+      const group = reset ? cues.slice(0, 2) : lower ? cues.slice(-4) : cues.slice(0, 4);
+      this.setPhrase(
+        melody(group.map((c) => (lower ? Math.min(...c.keys) : Math.max(...c.keys)))),
+        reset ? 'rest' : 'echo'
+      );
+      this.hear();
+      return;
+    }
     const size = this.gentle ? 2 : echoes.length;
     this.setPhrase(
       melody(echoes[reset ? 0 : this.echoIndex++ % size]!),
@@ -627,7 +690,7 @@ export class DailyFlow {
       return;
     if (this.task === 'recall') this.usedHelp = true;
     const example = this.task === 'recall' ? this.recall?.example : undefined;
-    const together = this.question && this.focus === 'rhythm';
+    const together = this.question && this.focus === 'rhythm' && !this.etude;
     const notes = example ?? demonstration(this.cues, this.bpm);
     if (together) notes.push(...accompaniment(this.cues, this.bpm, 1));
     const playback = session.playClip(notes);
@@ -642,7 +705,8 @@ export class DailyFlow {
       {
         bpm: this.bpm,
         beats: this.cues.length * this.beatsPerCue,
-        countIn: 4,
+        countIn: this.meter,
+        ...(this.meter === 3 ? { meter: 3 } : {}),
       }
     );
 
@@ -652,8 +716,17 @@ export class DailyFlow {
     this.creative = false;
     this.rounds = 0;
     this.barMatches = 0;
+    this.missedBeat = false;
     this.hit = false;
     this.hand = new Rehearsal();
+  }
+  slowDown() {
+    if (this.stage !== 3 || this.paused || this.bpm <= 42) return;
+    this.saveVariation();
+    this.bpm = Math.max(42, this.bpm - 8);
+    this.hints = true;
+    this.lastAction = this.clock;
+    this.playAlong();
   }
   toggleBacking() {
     this.lastAction = this.clock;
@@ -683,16 +756,17 @@ export class DailyFlow {
     const round = Math.floor(beat / this.cues.length);
     if (round > this.rounds) {
       this.saveVariation();
-      const whole = this.barMatches === this.cues.length;
+      const whole = this.barMatches === this.cues.length && !this.missedBeat;
       if (whole) this.phrases++;
       this.hints = !whole;
       this.rounds = round;
-      this.creative = !!this.coach && this.rounds % 2 === 1;
+      this.creative = !!this.coach && (this.etude ? whole : this.rounds % 2 === 1);
       if (this.creative) {
         this.sketch = new Rehearsal();
         this.sketchStart = 0;
       }
       this.barMatches = 0;
+      this.missedBeat = false;
     }
     this.lastBeat = beat;
     this.hit = false;
@@ -722,6 +796,8 @@ export class DailyFlow {
         this.sketch.record(input, false);
         return;
       }
+      if (this.etude && input.down && !this.target.keys.includes(input.pitch))
+        this.missedBeat = true;
       if (this.hit) {
         if (!input.down) this.hand.release(input.pitch, input.ts);
         else this.hand.held.add(input.pitch);
@@ -745,7 +821,7 @@ export class DailyFlow {
         if (this.stage === 2 && this.task !== 'rest') {
           if (this.task === 'pair' && this.missRun >= 2) {
             this.clean = 0;
-            this.setPhrase(warm.cues.slice(0, 2), 'rest');
+            this.setPhrase(this.resetKeys, 'rest');
             return;
           }
           if (this.missRun >= 3) {
@@ -776,6 +852,11 @@ export class DailyFlow {
     }
     this.loops++;
     const take = this.hand.take();
+    if (
+      this.etude &&
+      ((this.stage === 2 && this.task === 'original' && !this.first) || this.stage === 4)
+    )
+      this.trouble = take.corrections ? this.hand.lastMiss : undefined;
     if (this.stage === 2 && this.task === 'original' && !this.first) this.first = take;
     if (this.stage === 2 && this.notation && this.task === 'original')
       this.work.read = true;
@@ -789,8 +870,12 @@ export class DailyFlow {
     this.clean = clean ? this.clean + 1 : 0;
     this.feedbackUntil = this.clock + 1150;
     if (this.stage === 0 || this.stage === 2) {
-      if (!clean) this.bpm = Math.max(54, this.bpm - 6);
-      else if (this.clean >= 2 && !this.gentle) this.bpm = Math.min(88, this.bpm + 3);
+      if (!clean) this.bpm = Math.max(this.etude ? 42 : 54, this.bpm - 6);
+      else if (this.clean >= 2 && !this.gentle && (!this.etude || !take.assisted))
+        this.bpm = Math.min(
+          this.coach?.etude ? this.coach.etude.pace + 6 : 88,
+          this.bpm + 3
+        );
     }
     this.note =
       this.stage === 4 && this.first
@@ -808,7 +893,7 @@ export class DailyFlow {
     const start = Math.max(0, this.hand.lastMiss - 1);
     this.clean = 0;
     this.hints = true;
-    this.bpm = Math.max(54, this.bpm - 6);
+    this.bpm = Math.max(this.etude ? 42 : 54, this.bpm - 6);
     this.setPhrase(this.cues.slice(start, start + 2), 'pair');
     this.hear();
   }
@@ -816,9 +901,7 @@ export class DailyFlow {
   private again() {
     if (this.task === 'recall') {
       this.hints = true;
-      this.setPhrase(
-        this.recalled?.outcome === 'retry' ? warm.cues.slice(0, 2) : warm.cues
-      );
+      this.setPhrase(this.recalled?.outcome === 'retry' ? this.resetKeys : this.warmup);
       return;
     }
     if (this.stage === 1) {
@@ -849,7 +932,10 @@ export class DailyFlow {
       }
       if (this.clean >= 3 && !this.gentle && this.loops % 2 === 1) {
         this.hints = true;
-        this.setPhrase((this.alternate ? music : variations)[this.focus].cues, 'stretch');
+        const stretch = this.etude
+          ? studies.get(this.etude.other)!.cues.slice(0, this.etude.cues.length)
+          : (this.alternate ? music : variations)[this.focus].cues;
+        this.setPhrase(stretch, 'stretch');
         if (this.focus === 'ear') this.hear();
         return;
       }
@@ -857,7 +943,15 @@ export class DailyFlow {
     if (this.stage === 0) {
       const reverse = !this.gentle && this.loops % 4 >= 2;
       if (this.loops % 2 === 0) this.hints = true;
-      this.setPhrase(reverse ? melody([64, 62, 60, 64]) : warm.cues);
+      this.setPhrase(
+        this.etude
+          ? reverse
+            ? this.etude.cues.slice(-4)
+            : this.warmup
+          : reverse
+            ? melody([64, 62, 60, 64])
+            : warm.cues
+      );
       return;
     }
     this.setPhrase(this.piece.cues);
@@ -936,6 +1030,7 @@ export class DailyFlow {
     return {
       step,
       lesson: plan && {
+        etude: plan.etude,
         pick: plan.pick,
         tune: plan.tune,
         rehearsal: plan.rehearsal,
@@ -953,6 +1048,8 @@ export class DailyFlow {
     const performance =
       this.first || this.latest
         ? {
+            etude: this.etude?.id,
+            trouble: this.trouble,
             skill: this.focus,
             alternate: this.alternate,
             first: this.first,

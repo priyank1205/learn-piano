@@ -25,10 +25,10 @@ import {
   type StageProgress,
   type Reflection,
 } from './progress.ts';
-import { bridge } from '../teaching/pathCoach.ts';
+import { nextCue } from './sequence.ts';
 import Studio from './Studio.tsx';
 import './path.css';
-import { describe, isStageSong } from './stagePiece.ts';
+import { isStageSong } from './stagePiece.ts';
 import { SkillsLink } from '../mastery/SkillMap.tsx';
 import { progression, type Progression } from '../mastery/progression.ts';
 import { StageFinish } from '../mastery/Checkpoint.tsx';
@@ -329,6 +329,9 @@ function Overview({
             <a className="text-link" href="#/musicianship">
               Advanced musicianship
             </a>
+            <a className="text-link" href="#/musicianship?professional">
+              Professional musicianship
+            </a>
             <a className="text-link" href="#/ensemble">
               Ensemble playing
             </a>
@@ -337,6 +340,9 @@ function Overview({
             </a>
             <a className="text-link" href="#/concert">
               Concert readiness
+            </a>
+            <a className="text-link" href="#/independence">
+              Concert-level independence
             </a>
             <a className="text-link" href="#/roadmap">
               Roadmap
@@ -409,13 +415,7 @@ function Overview({
               {stageNumber(number)} · {stage.level}
             </div>
             <h2>{stage.title}</h2>
-            <p>
-              {selected.check
-                ? describe(selected.check.next)
-                : !cleared
-                  ? bridge[stage.id]
-                  : stage.goal}
-            </p>
+            <p>{nextCue(map, selected)}</p>
             <div className="path-controls">
               {isProject ? (
                 <a href={stageUrl(stage)} className="action primary">

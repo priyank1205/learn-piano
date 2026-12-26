@@ -36,7 +36,8 @@ export function openPieces(
   const left = plan.filter((p) => here.includes(p.piece) && !p.passed);
   // The lower level comes first, and a new piece opens only when there is room.
   const begun = left.filter((p) => p.attempts.length);
-  const fresh = left.filter((p) => !p.attempts.length);
+  const level = Math.min(...left.map((p) => p.piece.level));
+  const fresh = left.filter((p) => !p.attempts.length && p.piece.level === level);
   const open = [...begun, ...fresh.slice(0, Math.max(0, most - begun.length))];
   return open.toSorted((a, b) => (a.last?.ts ?? 0) - (b.last?.ts ?? 0));
 }
@@ -67,7 +68,12 @@ export function dailyPiece(
     .filter((w) => w.tune)
     .slice(-3)
     .some((w) => w.tune!.review);
-  if (due && !reviewed)
+  if (
+    due &&
+    !reviewed &&
+    (!open[0] ||
+      (open.some((p) => p.attempts.length) && open[0].last?.result !== 'retry'))
+  )
     return pickOf(due, 'You passed this a while ago. Play it through once.', true);
   return open[0] && pickOf(open[0], carryOn(open[0]));
 }

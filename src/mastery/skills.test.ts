@@ -226,14 +226,20 @@ it('requires all skills, played repertoire and the complete unfamiliar exam set'
     now
   ).current;
   const all = profiles().map((p) => ({ ...p, met: true }));
-  expect(stageMastery(stage, all, exam, true).complete).toBe(false);
   const learned = { ...stage, done: true };
-  expect(stageMastery(learned, all, examPlan([], now).current, true).complete).toBe(
-    false
-  );
-  expect(stageMastery(learned, all.slice(1), exam, true).complete).toBe(false);
-  expect(stageMastery(learned, all, exam, false).complete).toBe(false);
-  expect(stageMastery(learned, all, exam, true).complete).toBe(true);
+  expect(stageMastery(learned, all, exam, true)).toMatchObject({
+    met: 6,
+    verified: 0,
+    complete: false,
+  });
+  const demonstrated = all.map((p) => ({ ...p, proof: { ...p.proof, verified: true } }));
+  expect(stageMastery(stage, demonstrated, exam, true).complete).toBe(false);
+  expect(
+    stageMastery(learned, demonstrated, examPlan([], now).current, true).complete
+  ).toBe(false);
+  expect(stageMastery(learned, demonstrated.slice(1), exam, true).complete).toBe(false);
+  expect(stageMastery(learned, demonstrated, exam, false).complete).toBe(false);
+  expect(stageMastery(learned, demonstrated, exam, true).complete).toBe(true);
 });
 it('sends a weaker skill back to the specific piece and clears it on an unassisted return', () => {
   const point = {

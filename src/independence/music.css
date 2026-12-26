@@ -1,0 +1,45 @@
+.ci .ci-sources label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ci .ci-sources .ia-check {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.ci .ci-find {
+  gap: 12px;
+}
+.ci .ci-find select {
+  text-overflow: ellipsis;
+}
+.ci-selection {
+  display: none;
+}
+@media (max-width: 520px) {
+  .ci-selection {
+    display: inline;
+  }
+}
+.ci-sheet .ia-paper {
+  max-height: min(58vh, 610px);
+}
+
+/* The shared score normally sits in an artistry card. Here it can be in
+   a disclosure. Preserve the score and its ancestors only for paper. */
+@media print {
+  body:has(.ci .ia-score) .ci :has(.ia-score) {
+    display: block !important;
+    padding: 0;
+    margin: 0;
+    max-height: none;
+    background: white;
+    border: 0;
+    overflow: visible;
+    color: #111;
+  }
+  body:has(.ci .ia-score) .ci :not(.ia-score, .ia-score *, :has(.ia-score)) {
+    display: none;
+  }
+  body:has(.ci .ia-score) .ci-sheet .ia-paper {
+    max-height: none;
+  }
+}

@@ -1,15 +1,19 @@
 import { timedSpecification } from '../curriculum/check.ts';
 import { names, type Study } from '../curriculum/patterns.ts';
 import { gradeSequence } from '../grade/sequence.ts';
-import { tendency, tendencyCue } from '../grade/tendency.ts';
+import { evenLean, tendency, tendencyCue } from '../grade/tendency.ts';
+import { excerpt, listeningContext, writtenSpot, type Difficulty } from './recovery.ts';
 import type { NormalizedEvent } from '../midi.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { Take } from '../daily/music.ts';
 import type { Settings } from '../store/types.ts';
-import { meets, type ExamAttempt } from './plan.ts';
+import { meets, passMarks, type ExamAttempt } from './plan.ts';
 import type { Task } from './draw.ts';
 
 export interface Marks {
+  focus?: Difficulty;
+  checkClock?: boolean;
+  round?: number;
   accuracy: number;
   pulse?: number;
   trouble?: number;
@@ -61,18 +65,40 @@ export function markTimed(
             ' where ' +
             target +
             ' was written.';
-  return { accuracy, pulse, trouble, cue };
+  const focus =
+    slip.status === 'early' || slip.status === 'late'
+      ? 'pulse'
+      : slip.status === 'extra'
+        ? 'extra'
+        : slip.status === 'missing'
+          ? 'gap'
+          : slip.expected.length > 1
+            ? 'chord'
+            : 'pitch';
+  return {
+    accuracy,
+    pulse,
+    trouble,
+    cue,
+    focus,
+    checkClock: focus === 'pulse' && evenLean(perEvent) !== undefined,
+  };
 }
 
 /** Rounds of an ear paper count equally. */
 export function average(rounds: readonly Marks[]): Marks {
   const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
   const timed = rounds.flatMap((r) => (r.pulse === undefined ? [] : [r.pulse]));
-  const weakest = rounds.toSorted((a, b) => a.accuracy - b.accuracy)[0]!;
+  const accuracy = mean(rounds.map((r) => r.accuracy));
+  // A round with perfect pitches can still be the one that lost the pulse.
+  const rank = (r: Marks) =>
+    accuracy < passMarks.ear.notes ? r.accuracy : (r.pulse ?? r.accuracy);
+  const weakest = rounds.toSorted((a, b) => rank(a) - rank(b))[0]!;
   return {
-    accuracy: mean(rounds.map((r) => r.accuracy)),
+    ...weakest,
+    accuracy,
     pulse: timed.length ? mean(timed) : undefined,
-    cue: weakest.cue,
+    ...(weakest.trouble !== undefined ? { round: rounds.indexOf(weakest) } : {}),
   };
 }
 
@@ -84,17 +110,35 @@ export function recordOf(
   ms: number
 ): ExamAttempt {
   const timed = marks.pulse !== undefined;
+  const passed = meets(task.paper, marks.accuracy, marks.pulse);
+  const round = marks.round ?? 0;
+  const study = task.paper === 'ear' ? task.rounds[round]!.study : task.study;
+  const index = marks.trouble ?? 0;
+  const bpm = 'bpm' in task ? task.bpm : timed ? task.lesson.bpm : undefined;
+  const location =
+    task.paper === 'ear'
+      ? 'Round ' + (round + 1) + ' · Move ' + (index + 1)
+      : 'Move ' + (index + 1);
+  const spot = passed
+    ? undefined
+    : {
+        ...('score' in task
+          ? writtenSpot(task.score.page, study, index, marks.focus ?? 'pitch', task.bpm)
+          : excerpt(study, index, marks.focus ?? 'pitch', location, bpm)),
+        checkClock: marks.checkClock,
+      };
+  if (spot && task.paper === 'ear')
+    spot.listening = listeningContext(task.rounds[round]!, spot, index);
   return {
     key: 'exam/' + task.stage + '/' + task.paper,
     ts,
     ms,
     mode: timed ? 'timed' : 'independent',
-    result: (meets(task.paper, marks.accuracy, marks.pulse)
-      ? 'pass'
-      : 'retry') satisfies StudyAttempt['result'],
-    bpm: 'bpm' in task ? task.bpm : timed ? task.lesson.bpm : undefined,
+    result: (passed ? 'pass' : 'retry') satisfies StudyAttempt['result'],
+    bpm,
     trouble: marks.trouble,
     exam: {
+      spot,
       stage: task.stage,
       paper: task.paper,
       item: task.item,

@@ -33,7 +33,9 @@ export interface StudyAttempt {
   bpm?: number;
   trouble?: number;
   /** A short teaching turn on the way to a full study. Never a pass. */
-  preparation?: 'first' | 'repair';
+  preparation?: 'first' | 'repair' | 'join';
+  group?: import('./sequence.ts').Group;
+  repeatGroup?: boolean;
   musicality?: import('../musicality/plan.ts').Version;
   technique?: import('../technique/plan.ts').RecordOfPlay;
   reading?: import('../reading/levels.ts').ReadingEvidence;
@@ -43,11 +45,15 @@ export interface StudyAttempt {
   theory?: import('../theory/course.ts').Check;
   ear?: import('../ear/lessons.ts').EarEvidence;
   exam?: import('../exam/plan.ts').ExamEvidence;
+  repair?: import('../exam/recovery.ts').Repair;
+  proof?: import('../mastery/proof.ts').Proof;
   tune?: import('../book/progress.ts').TuneEvidence;
   stagePiece?: StageTake;
   piece?: import('../lesson/progress.ts').PieceEvidence;
 }
 export const isPathAttempt = (a: StudyAttempt) =>
+  !a.proof &&
+  !a.repair &&
   !a.exam &&
   !a.tune &&
   !a.piece &&
@@ -144,7 +150,14 @@ export function earlierStages(rows: readonly SessionRow[], now: number) {
   const completed = new Set(
     past
       .flatMap((r) => r.studies ?? [])
-      .filter((a) => isPathAttempt(a) && a.ts <= now && a.result === 'pass')
+      .filter(
+        (a) =>
+          isPathAttempt(a) &&
+          a.ts <= now &&
+          !a.preparation &&
+          a.mode !== 'guided' &&
+          a.result === 'pass'
+      )
       .map((a) => a.key)
   );
   const reached = syllabus.findLastIndex((s) =>
@@ -168,6 +181,49 @@ export function earlierStages(rows: readonly SessionRow[], now: number) {
     return finished ? [s.id] : [];
   });
 }
+// Both the map and a just-finished study follow this order. Previewing a
+// destination never mutates a pass or adds a synthetic history entry.
+function assignment(
+  stage: Stage,
+  pending: Target[],
+  waiting: ReturnType<typeof tuneProgress>[],
+  pieces: ReturnType<typeof repertoireGoal>[]
+) {
+  const next = pending[0];
+  const order = (id: string) => stage.lessons.findIndex((l) => l.id === id);
+  const first = waiting[0];
+  const tune =
+    first && (!next || order(first.tune.lesson) < order(next.lesson.id))
+      ? first
+      : undefined;
+  const song = pieces.find((p) => !p.done);
+  const check = !next && !tune ? song?.check : undefined;
+  const title =
+    tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Lessons complete';
+  const url = tune
+    ? tuneUrl(tune.tune)
+    : next
+      ? studyUrl(next.lesson, next.index)
+      : (song?.url ?? stageUrl(stage));
+  return { next, tune, check, title, url };
+}
+export function afterStudy(here: StageProgress, key: string) {
+  const a = assignment(
+    here.stage,
+    here.pending.filter((t) => studyKey(t.lesson, t.index) !== key),
+    here.optional ? [] : here.tunes.filter((t) => !t.passed),
+    here.pieces
+  );
+  const title =
+    a.tune?.tune.title ??
+    (a.next
+      ? a.next.lesson.studies[a.next.index]!.title
+      : a.url === stageUrl(here.stage)
+        ? 'Stage ' + (here.number + 1) + ' checks'
+        : a.title);
+  return { title, url: a.url };
+}
+
 export function journey(
   settings: Pick<Settings, 'path' | 'firstSession'>,
   rows: readonly SessionRow[],
@@ -220,39 +276,17 @@ export function journey(
     const remaining =
       pending.length + waiting.length + pieces.filter((p) => !p.done).length;
     const total = targets.length + (optional ? 0 : tunes.length) + pieces.length;
-    const next = pending[0];
-    // A lesson leads into the tunes that use it, then the next lesson.
-    const order = (id: string) => stage.lessons.findIndex((l) => l.id === id);
-    const first = waiting[0];
-    const tune =
-      first && (!next || order(first.tune.lesson) < order(next.lesson.id))
-        ? first
-        : undefined;
-    const song = pieces.find((p) => !p.done);
-    const check = !next && !tune ? song?.check : undefined;
-    const title =
-      tune?.tune.title ?? next?.lesson.title ?? song?.title ?? 'Lessons complete';
-    const url = tune
-      ? tuneUrl(tune.tune)
-      : next
-        ? studyUrl(next.lesson, next.index)
-        : (song?.url ?? stageUrl(stage));
     return {
       stage,
       number,
       total,
       targets,
-      check,
+      ...assignment(stage, pending, waiting, pieces),
       pending,
       pieces,
       projects,
       tunes,
       optional,
-      next,
-      /** Set when a tune comes before the next study. */
-      tune,
-      title,
-      url,
       cleared: total - remaining,
       done: !remaining,
     };
@@ -262,20 +296,37 @@ export function journey(
   // At most one recall is offered. Repeating a study on the same day does not
   // stretch its interval. A failed recall brings it back next practice.
   const due = stages
-    .slice(start, active.number + 1)
+    .slice(Math.max(start, active.number - 1), active.number + 1)
     .flatMap((s) => s.targets)
     .flatMap((t) => {
       const key = studyKey(t.lesson, t.index);
       const days = reviews.get(key);
       if (!days) return [];
       const last = lastFull.get(key)!;
+      // A fresh stage starts with its own movement. An explicit miss can
+      // still surface, but older easy studies needn't lead every session.
+      if (last.result !== 'retry' && active.cleared === 0) return [];
+      if (last.result !== 'retry' && !active.targets.includes(t) && active.number >= 3)
+        return [];
       const age = daysBetween(last.ts, now);
       const interval =
         last.result === 'retry' ? 1 : [1, 3, 7, 14, 30][Math.min(days.length - 1, 4)]!;
       return age >= interval ? [{ ...t, overdue: age - interval }] : [];
     })
     .sort((a, b) => b.overdue - a.overdue)[0];
-  return { stages, active, finished: !current, latest, completed, start, due, picked };
+  const next = active.next;
+  const inProgress = next && latest.has(studyKey(next.lesson, next.index));
+  return {
+    stages,
+    active,
+    finished: !current,
+    latest,
+    completed,
+    start,
+    due,
+    picked,
+    inProgress,
+  };
 }
 export type Journey = ReturnType<typeof journey>;
 export type StageProgress = Journey['active'];
@@ -288,7 +339,8 @@ export function warmupFor(plan: Journey, gentle: boolean) {
   // A return after a break should only ask for something already familiar.
   if (gentle)
     return plan.stages
+      .slice(Math.max(plan.start, plan.active.number - 1), plan.active.number + 1)
       .flatMap((s) => s.targets)
-      .find((t) => plan.completed.has(studyKey(t.lesson, t.index)));
-  return plan.due ?? plan.active.next;
+      .findLast((t) => plan.completed.has(studyKey(t.lesson, t.index)));
+  return plan.inProgress ? plan.active.next : (plan.due ?? plan.active.next);
 }

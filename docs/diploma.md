@@ -26,6 +26,8 @@ Show the score twice on MIDI or log a successful live check with a teacher. In a
 
 ## Final recital
 
+Once the nine works are ready, a short solo practice can start from a marked bar in one of the six recital pieces. Practise rotates those starts through the week. Set aside a longer session with a listener for the whole programme.
+
 Choose **Assess this recital** to take the six works in order into [Concert readiness](concert.md). The new check uses its own performance evidence and leaves your course record unchanged.
 
 Preview or print the six-work programme at `#/diploma?recital`. Rehearse each transition. After all nine works, give the entire programme on two separate days. Log playing time and audience feedback each time, including a teacher’s assessment on at least one day.

@@ -13,7 +13,7 @@ Open **Tune book** from Tonight or Path, or go to `#/tunes`. It holds 38 short t
 ## Learning a tune
 
 1. **Right hand**, **Left hand** and **Together** wait for you. The sheet shows the next note, and finger numbers appear where the hand moves. Reaching 85% of the notes ticks off the step.
-2. **With the beat** gives a count-in. Choose Slow (65%), Steady (85%) or Full speed. For a one-hand tune, **Piano plays along** adds an accompaniment.
+2. **With the beat** gives a count-in. Use the suggested tempo after a take, or choose Slow (65%), Steady (85%) or Full speed. For a one-hand tune, **Piano plays along** adds an accompaniment.
 3. After a miss, practise the bar it happened in, then go back to the whole tune.
 
 A right note that comes late is reported as late, up to halfway to the next note. It counts against the beat, not the notes. If every note is late by the same amount, the page suggests the [keyboard check](keyboard-check.md).

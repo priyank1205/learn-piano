@@ -1,0 +1,46 @@
+.ms .ms-pro-hero {
+  background:
+    radial-gradient(ellipse at 94% -20%, #64508773, transparent 65%),
+    linear-gradient(125deg, #282736, #171820);
+}
+.ms a.ms-pro-link {
+  padding: 17px 21px;
+  border: 1px solid var(--glass-line);
+}
+.ms-pro-link strong {
+  font-weight: 500;
+}
+.ms .ms-pro-title {
+  font-size: clamp(30px, 4vw, 39px);
+}
+.ms .ms-direction {
+  color: var(--ink);
+  font-size: 18px;
+  text-wrap: pretty;
+}
+.ms .ms-coach {
+  padding: 14px 18px;
+  border-radius: 6px 15px 15px 6px;
+  border-left: 3px solid var(--gold);
+  background: var(--gold-14);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.ms .ms-transport {
+  padding: 8px 14px;
+  color: var(--ink);
+  border-radius: 12px;
+  background: #29283a;
+}
+.ms .ms-rail li {
+  overflow-wrap: anywhere;
+}
+.ms .ms-rail {
+  font-size: clamp(10px, 3vw, 14px);
+}
+.ms .ms-slots [data-past='true'] {
+  border-color: var(--ok);
+}
+.ms .ms-slots [data-past='true'] small {
+  color: inherit;
+}

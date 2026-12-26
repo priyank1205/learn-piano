@@ -1,6 +1,8 @@
 import { it, expect, vi } from 'vitest';
 import { remember, type Point } from '../song/skills/progress.ts';
 import { store } from '../store/store.ts';
+import { stores } from '../store/db.ts';
+import type { RepRow } from '../store/types.ts';
 import { counts } from '../store/weeks.ts';
 import { keepRecording } from '../portfolio/save.ts';
 import { archive, firstBar } from '../portfolio/model.ts';
@@ -49,6 +51,35 @@ vi.mock('../store/db.ts', () => {
     openSchema: async () => ({ firstRun: false }),
     requestPersistence: async () => ({ persisted: false }),
   };
+});
+
+it('opens older drill answers in order without bringing in other visits or changing the scheduler', async () => {
+  const rep: RepRow = {
+    id: 'old#00000',
+    sessionId: 'old',
+    ts: 100,
+    itemId: 'original',
+    drillId: 'note',
+    nodeIds: [],
+    rating: 'good',
+    correct: true,
+    latencyMs: 1250,
+    timingStats: null,
+  };
+  const rows = [
+    { ...rep, id: 'old#00001', ts: 150 },
+    { ...rep, id: 'older#00000', sessionId: 'older' },
+    rep,
+  ];
+  const before = store.recentReps;
+  try {
+    for (const r of rows) await stores.repLog.setItem(r.id, r);
+    expect((await store.sessionReps('old')).map((r) => r.ts)).toEqual([100, 150]);
+    expect(await store.sessionReps('missing')).toEqual([]);
+    expect(store.recentReps).toBe(before);
+  } finally {
+    for (const r of rows) await stores.repLog.removeItem(r.id);
+  }
 });
 
 it('keeps MIDI attempts together, restores placement and notes, and never double counts a daily session', async () => {

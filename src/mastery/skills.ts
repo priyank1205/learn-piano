@@ -21,6 +21,7 @@ import { daysBetween } from '../store/weeks.ts';
 import { examNeed, type Standing } from '../exam/plan.ts';
 import type { IconName } from '../Icon.tsx';
 import type { Track } from '../daily/coach.ts';
+import { confidence, firstDistinct, proofHistory } from './proof.ts';
 
 export const subjects = {
   reading: {
@@ -81,6 +82,7 @@ export function lessonUrl(key: Course, id: string) {
 export function skillPlans(settings: Settings, rows: readonly SessionRow[], now: number) {
   return {
     exam: examNeed(rows, now),
+    proofs: proofHistory(settings, rows, now),
     reading: readingPlan(rows, now, entryFor(settings, 'reading')),
     ear: earPlan(rows, now, entryFor(settings, 'ear')),
     theory: theoryPlan(settings.theory, rows, now, entryFor(settings, 'theory')),
@@ -98,6 +100,8 @@ export type SkillPlans = ReturnType<typeof skillPlans>;
 export type Result = 'independent' | 'retry' | 'practice' | 'kept' | 'listening';
 type Evidence = { ts: number; result: Result };
 export type Step = {
+  earned?: number;
+  setback?: number;
   id: string;
   title: string;
   index: number;
@@ -134,6 +138,12 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
     case 'reading':
       return plans.reading.progress.map((p) => ({
         ...item(p.level, p.index, p.done, p.overdue),
+        earned: firstDistinct(
+          p.checks.filter((a) => a.result === 'pass'),
+          (a) => a.reading!.phrase,
+          goal
+        ),
+        setback: p.checks.findLast((a) => a.result === 'retry')?.ts,
         latest: latest(p.attempts.at(-1)),
         evidence: count(p.count, goal, 'fresh pages'),
         repair:
@@ -148,6 +158,13 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
     case 'ear':
       return plans.ear.progress.map((p) => ({
         ...item(p.lesson, p.index, p.done, p.due),
+        earned: firstDistinct(
+          p.attempts.filter((a) => a.mode !== 'guided' && a.result === 'pass'),
+          (a) => a.ear!.fingerprint,
+          p.lesson.goal
+        ),
+        setback: p.attempts.findLast((a) => a.mode !== 'guided' && a.result === 'retry')
+          ?.ts,
         latest: latest(p.last),
         evidence: count(p.count, p.lesson.goal, 'different prompts'),
         repair:
@@ -162,6 +179,8 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
     case 'theory':
       return plans.theory.progress.map((p) => ({
         ...item(p.topic, p.index, p.passed, p.due),
+        earned: p.attempts.find(independent)?.ts,
+        setback: p.attempts.findLast((a) => !a.helped && !independent(a))?.ts,
         latest: p.last && {
           ts: p.last.ts,
           result: independent(p.last)
@@ -188,6 +207,9 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
         return {
           ...item(p.lesson, p.index, p.done, p.due),
           met: p.keys.size > 0,
+          earned: p.attempts.findLast(
+            (t) => plans.improv.kept.has(t.ts) && !t.setup.lights
+          )?.ts,
           latest: p.last && { ts: p.last.ts, result: kept ? 'kept' : 'practice' },
           evidence: p.keys.size
             ? 'Kept without lights'
@@ -206,6 +228,14 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
         const passed = p.history.some((a) => a.mode !== 'guided' && comfortable(a));
         return {
           ...item(p.lesson, index, passed, p.overdue),
+          earned: p.history.findLast((a) => a.mode !== 'guided' && comfortable(a))?.ts,
+          setback: p.history.find(
+            (a) =>
+              a.mode !== 'guided' &&
+              (a.result === 'retry' ||
+                a.trouble !== undefined ||
+                a.technique.ease !== 'easy')
+          )?.ts,
           latest: last && {
             ts: last.ts,
             result:
@@ -234,6 +264,18 @@ export function stepsFor(plans: SkillPlans, key: Course): Step[] {
         return {
           ...item(p.lesson, index, p.done, p.due),
           met: p.done && !!clear,
+          earned:
+            p.done && clear
+              ? Math.max(
+                  p.history.findLast((v) => listened(p.lesson, v))!.ts,
+                  p.reviews.findLast((r) => r.clear)!.ts
+                )
+              : undefined,
+          setback:
+            Math.max(
+              p.history.find((a) => !a.help && !a.heard)?.ts ?? 0,
+              p.reviews.find((r) => !r.clear)?.ts ?? 0
+            ) || undefined,
           latest: p.last && {
             ts: p.last.ts,
             result: listened(p.lesson, p.last)
@@ -292,6 +334,7 @@ export function skillProfile(
   return courses.map((key) => {
     const all = stepsFor(plans, key);
     const band = stageSteps(key, all, stage);
+    const proof = confidence(key, syllabus[stage]!.id, band, plans.proofs, now);
     const entry = entryFor(settings, key);
     const placement = placedStage(settings, key);
     const working = all[workingIndex(plans, key)]!;
@@ -354,6 +397,8 @@ export function skillProfile(
       placement,
       done,
       met: done === band.length,
+      proof,
+      reviewUrl: stepUrl(key, band.find((step) => step.repair) ?? band.at(-1)!),
       verified,
       started,
       status,
@@ -371,11 +416,18 @@ export function stageMastery(
   performed: boolean
 ) {
   const met = skills.filter((s) => s.met).length;
-  const checked = exam.level !== 'open';
+  const verified = skills.filter((s) => s.met && s.proof.verified).length;
+  const refresh = skills.filter((s) => s.proof.refresh).length;
+  const checked = exam.level !== 'open' && !exam.status.some((p) => p.repair);
+  const paperCount =
+    exam.level === 'open' ? exam.count : exam.status.filter((p) => !p.repair).length;
   return {
     met,
+    verified,
+    refresh,
     checked,
-    complete: stage.done && met === courses.length && checked && performed,
+    paperCount,
+    complete: stage.done && verified === courses.length && checked && performed,
   };
 }
 export function placementAdvice(outcome: Result, stage: number) {

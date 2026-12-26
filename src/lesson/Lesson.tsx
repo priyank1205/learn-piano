@@ -2,6 +2,7 @@ import { compactScore } from '../keyboard/range.ts';
 import { useEdition } from './score.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Turn, type DailyTune, type Result } from '../book/Player.tsx';
+import { faster, easier } from '../teaching/pace.ts';
 import { practicePace } from '../diploma/pace.ts';
 import { isOwn } from './plan.ts';
 import { KNOWN } from '../book/progress.ts';
@@ -19,7 +20,7 @@ import { nameOf } from './open.ts';
 import { pieceUrl } from './pieces/index.ts';
 import { pass, passed, speedOf, speeds, type Spot, type LessonPiece } from './plan.ts';
 import {
-  resumeSpeed,
+  sectionPace,
   stepNames,
   stepsFor,
   WHOLE,
@@ -69,18 +70,12 @@ export default function Lesson({
     () => drills.find(([i, j]) => !progress.drills.has(drillKey(i, j))) ?? [0, 0]
   );
   const [bar, focus] = useState<number | undefined>(single);
-  const [speed, setSpeed] = useState(() =>
-    single !== undefined
-      ? 0
-      : piece.diploma
-        ? progress.clean
-          ? 2
-          : 0
-        : resumeSpeed(tempo, progress)
-  );
+  const [speed, setSpeed] = useState(0);
   const pace =
-    piece.diploma && !isOwn(id) ? practicePace(id, tempo, progress) : undefined;
-  const [custom, adjust] = useState(single === undefined ? pace?.initial : undefined);
+    piece.diploma && !isOwn(id)
+      ? practicePace(id, tempo, progress)
+      : sectionPace(tempo, progress);
+  const [custom, adjust] = useState<number | undefined>(pace.initial);
   const [turns, again] = useState(0);
   // Work on screen counts for this visit, though nothing is saved.
   const [seen, see] = useState<ReadonlySet<string>>(new Set());
@@ -121,7 +116,7 @@ export default function Lesson({
   const timed = drill?.timed ?? step === 'beat';
   const whole = step === 'beat' && bar === undefined;
   const bpm = drill?.bpm ?? (whole ? custom : undefined) ?? speedOf(tempo, speed);
-  const atCheck = pace ? bpm >= pace.threshold : speed === 2;
+  const atCheck = bpm >= pace.threshold;
   const time = timeOf(page).join('/');
   const tune = useMemo(
     () => ({
@@ -253,13 +248,11 @@ export default function Lesson({
               (section ? 'this section' : 'the piece') +
               ' is passed.',
           ];
-    if (good(result) && pace && !atCheck)
+    if (good(result) && !atCheck)
       return [
         'Steady at ' + bpm,
         'Only add speed if the last group felt as easy as the first.',
       ];
-    if (good(result) && speed < 2)
-      return ['Steady at ' + bpm, 'Try the next speed. ' + f.cue];
     return [
       f.skippedBar
         ? 'One bar to revisit'
@@ -281,11 +274,15 @@ export default function Lesson({
     </button>
   );
   function next(result: Result): ReactNode {
+    const increment = piece.diploma
+      ? Math.min(bpm + 2, pace.threshold)
+      : faster(bpm, pace.threshold);
     const ready = good(result);
     if (result.silent) return replay('Try again', true);
     if (drilling) {
-      const now = drills.findIndex(([i, j]) => i === at[0] && j === at[1]);
-      const following = drills[now + 1];
+      const following = drills.find(
+        ([i, j]) => !(i === at[0] && j === at[1]) && !drillDone(i, j)
+      );
       const title = following
         ? following[0] === at[0]
           ? drillFor(piece, spots[following[0]]!.drills[following[1]]!, edition).name
@@ -334,23 +331,12 @@ export default function Lesson({
       ) : (
         replay('One more clean take', true)
       );
-    if (pace && ready && !atCheck)
+    if (ready && !atCheck)
       return (
         <>
           {forward(
-            'Felt easy · Try ' + Math.min(bpm + 2, pace.threshold) + ' bpm',
-            () => move('beat', { bpm: Math.min(bpm + 2, pace.threshold) }),
-            true
-          )}
-          {replay('Same speed')}
-        </>
-      );
-    if (ready && speed < 2)
-      return (
-        <>
-          {forward(
-            'Try ' + speedOf(tempo, speed + 1) + ' bpm',
-            () => move('beat', { speed: speed + 1 }),
+            'Felt easy · Try ' + increment + ' bpm',
+            () => move('beat', { bpm: increment }),
             true
           )}
           {replay('Same speed')}
@@ -374,7 +360,9 @@ export default function Lesson({
         {slip !== undefined && slip > 0 && (
           <button
             className={cure && section ? '' : 'primary'}
-            onClick={() => move('beat', { bar: slip - first, speed: 0 })}
+            onClick={() =>
+              move('beat', { bar: slip - first, speed: 0, bpm: easier(bpm) })
+            }
           >
             Only bar {slip}
           </button>
@@ -385,13 +373,10 @@ export default function Lesson({
           </a>
         )}
         {replay('Play it again')}
-        {pace && bpm > 24 && (
-          <button onClick={() => move('beat', { bpm: Math.max(24, bpm - 4) })}>
-            Ease back to {Math.max(24, bpm - 4)}
+        {bpm > 24 && (
+          <button onClick={() => move('beat', { bpm: easier(bpm) })}>
+            Ease back to {easier(bpm)}
           </button>
-        )}
-        {!pace && speed > 0 && (
-          <button onClick={() => move('beat', { speed: speed - 1 })}>Slower</button>
         )}
       </>
     );
@@ -479,30 +464,28 @@ export default function Lesson({
                 </button>
               ))}
             </div>
-            {pace && (
-              <div className="segmented" role="group" aria-label="Fine tempo">
-                <button
-                  aria-label="Reduce tempo by 2"
-                  disabled={bpm <= 24}
-                  onClick={() => move('beat', { bpm: Math.max(24, bpm - 2) })}
-                >
-                  −2
-                </button>
-                <output
-                  aria-live="polite"
-                  style={{ padding: '0 9px', alignSelf: 'center', fontSize: 13 }}
-                >
-                  {bpm} bpm
-                </output>
-                <button
-                  aria-label="Raise tempo by 2"
-                  disabled={bpm >= pace.limit}
-                  onClick={() => move('beat', { bpm: Math.min(pace.limit, bpm + 2) })}
-                >
-                  +2
-                </button>
-              </div>
-            )}
+            <div className="segmented" role="group" aria-label="Fine tempo">
+              <button
+                aria-label="Reduce tempo by 2"
+                disabled={bpm <= 24}
+                onClick={() => move('beat', { bpm: Math.max(24, bpm - 2) })}
+              >
+                −2
+              </button>
+              <output
+                aria-live="polite"
+                style={{ padding: '0 9px', alignSelf: 'center', fontSize: 13 }}
+              >
+                {bpm} bpm
+              </output>
+              <button
+                aria-label="Raise tempo by 2"
+                disabled={bpm >= pace.limit}
+                onClick={() => move('beat', { bpm: Math.min(pace.limit, bpm + 2) })}
+              >
+                +2
+              </button>
+            </div>
             <small>
               {Math.min(clean, pass.takes)} of {pass.takes} clean takes
             </small>

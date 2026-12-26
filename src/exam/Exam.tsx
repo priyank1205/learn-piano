@@ -43,13 +43,13 @@ function Papers({ current }: { current: Standing }) {
   const about = outline(current.stage);
   return (
     <div className="ex-papers">
-      {current.status.map(({ paper, last, passed, tomorrow, open }) => (
+      {current.status.map(({ paper, last, passed, repair, open }) => (
         <section key={paper} data-passed={passed}>
           <Icon name={passed ? 'check' : icons[paper]} size={22} />
           <div>
             <h2>{paperNames[paper]}</h2>
-            <p>{about[paper]}</p>
-            <Prepare kind={paper} stage={current.stage} />
+            <p>{repair?.title ?? about[paper]}</p>
+            {!repair && <Prepare kind={paper} stage={current.stage} />}
             {last && (
               <small>
                 {day.format(last.ts)} · {pct(last.exam.accuracy)} notes
@@ -58,15 +58,26 @@ function Papers({ current }: { current: Standing }) {
               </small>
             )}
           </div>
-          {open ? (
+          {repair && !repair.ready ? (
+            <a
+              className={repair.waiting ? 'text-link' : 'action primary'}
+              href={repair.href}
+            >
+              {repair.waiting
+                ? 'See next step'
+                : repair.phase === 'return'
+                  ? 'Check recall'
+                  : 'Practise'}
+            </a>
+          ) : open ? (
             <a
               className={current.next === paper ? 'action primary' : 'action'}
               href={'#/exam?stage=' + current.stage + '&paper=' + paper}
             >
-              Open
+              {repair ? 'Retest' : 'Open'}
             </a>
           ) : (
-            <small>{passed ? 'Passed' : tomorrow ? 'New draw tomorrow' : 'Passed'}</small>
+            <small>Passed</small>
           )}
         </section>
       ))}
@@ -90,6 +101,14 @@ export default function Exam({ query }: { query: URLSearchParams }) {
   const kind = papers.find((p) => p === query.get('paper'));
   const review = query.has('review');
   const title = 'Stage ' + (current.number + 1) + ' · ' + stage.title;
+  if (s.status !== 'ready')
+    return (
+      <p role="status">
+        {s.status === 'error'
+          ? 'Couldn’t load practice history. Please reload.'
+          : 'Checking your progress…'}
+      </p>
+    );
 
   return (
     <section className="reading exam">
@@ -115,7 +134,9 @@ export default function Exam({ query }: { query: URLSearchParams }) {
         <Review now={now} saved={saved} />
       ) : kind ? (
         <Paper
-          key={current.stage + kind}
+          key={query.toString()}
+          status={current.status.find((x) => x.paper === kind)!}
+          practice={query.has('repair')}
           stage={current.stage}
           kind={kind}
           title={title}
@@ -168,7 +189,8 @@ export default function Exam({ query }: { query: URLSearchParams }) {
             <p>
               Pass all four within {WINDOW_DAYS} days to pass the stage. Pass a second set
               at least {RECHECK_DAYS} days later and the stage is confirmed. A paper you
-              don’t pass opens again the next day with new material.
+              miss gets a short practice step. Play the passage without lights and repeat
+              it on a later day before taking a fresh paper.
             </p>
             <p>
               Your keyboard sends the same loudness for every note, so dynamics are never

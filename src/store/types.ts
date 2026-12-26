@@ -126,12 +126,15 @@ export type SessionMode = 'scheduled' | 'free';
 /** Compact note excerpts, independent of the full raw MIDI ring. Older
  * session rows have neither excerpts nor a recall attempt. */
 export interface PerformanceExcerpt {
+  etude?: string;
+  trouble?: number;
   skill: Focus;
   alternate: boolean;
   first: Take | null;
   latest: Take | null;
 }
 export interface RecallResult {
+  etude?: string;
   song?: string;
   sourceId: string;
   skill: Focus;
@@ -244,10 +247,12 @@ export interface Settings {
   live?: import('../live/plan.ts').State;
   concert?: import('../concert/rubric.ts').State;
   independent?: import('../artistry/plan.ts').State;
+  independence?: import('../independence/plan.ts').State;
   musicianship?: import('../musicianship/plan.ts').State;
   ensemble?: import('../ensemble/plan.ts').State;
   diploma?: import('../diploma/plan.ts').DiplomaState;
   path?: import('../curriculum/progress.ts').PathSettings;
+  skillPages?: import('../mastery/proof.ts').PageVisit[];
   savedSongs?: import('../song/catalog.ts').SongId[];
   songGoal?: import('../song/catalog.ts').SongId;
   /** Optional for databases and backups created before the first session. */

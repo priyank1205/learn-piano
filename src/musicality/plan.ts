@@ -1,4 +1,4 @@
-import { entryFor, nextFrom, relevant } from '../curriculum/entry.ts';
+import { entryFor, nextFrom, relevant, startIndex } from '../curriculum/entry.ts';
 import { daysBetween, dayStart } from '../store/weeks.ts';
 import type { Settings, SessionRow } from '../store/types.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -109,13 +109,15 @@ export function musicalityPlan(
   const retry = progress
     .filter((p) => p.retry && relevant(from, p.last?.ts))
     .sort((a, b) => b.last!.ts - a.last!.ts)[0];
+  const placed = progress.slice(startIndex(from));
   const next =
     retry ??
     (!reviewed ? review : undefined) ??
     nextFrom(progress, from, (p) => (typeof from === 'number' ? !p.last : !p.done)) ??
-    progress.filter((p) => !p.done).sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
+    placed.filter((p) => !p.done).sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
     review ??
-    progress.toSorted((a, b) => a.last!.ts - b.last!.ts)[0]!;
+    placed.sort((a, b) => a.last!.ts - b.last!.ts)[0] ??
+    progress.at(-1)!;
   return { progress, next, tried, completed, piano, pianoNext, latest: all[0] };
 }
 export const versionId = (v: Version) => 'musicality-' + v.ts;

@@ -160,13 +160,14 @@ export function warmUps(
   const personal = musicality.pianoNext;
   const repair = personal?.reviews[0]?.clear === false ? personal : undefined;
   const mPick = repair ?? m;
-  const lastPath = path.active.targets
-    .filter((a) => path.latest.get(studyKey(a.lesson, a.index))?.result === 'retry')
-    .sort(
-      (a, b) =>
-        path.latest.get(studyKey(b.lesson, b.index))!.ts -
-        path.latest.get(studyKey(a.lesson, a.index))!.ts
-    )[0];
+  // Browsing a harder lesson or missing a review must not permanently
+  // redirect the warm-up away from the next unfinished assignment.
+  const nextTarget = path.active.next;
+  const lastPath =
+    nextTarget &&
+    path.latest.get(studyKey(nextTarget.lesson, nextTarget.index))?.result === 'retry'
+      ? nextTarget
+      : undefined;
   // The first three stages lay the ground for everything else, so the path takes
   // two warm-ups in three there. A course that needs a repair can still step in.
   const ground = path.active.number < 3 && !!(lastPath || path.active.next);
@@ -188,7 +189,7 @@ export function warmUps(
     .some((r) =>
       r.studies!.filter(isPathAttempt).every((a) => passedBefore(a.key, r.startTs))
     );
-  const due = lookedBack && path.active.next ? undefined : path.due;
+  const due = (lookedBack && path.active.next) || path.inProgress ? undefined : path.due;
   const target = lastPath ?? due ?? path.active.next;
   const next = recent.length > 0;
   const wanted = settings.firstSession?.profile?.goals.includes('technique');
@@ -218,7 +219,7 @@ export function warmUps(
           ? 100
           : score(
               'path',
-              !!target && !!(plan.study || lastPath || due || gap('path') >= 3),
+              !!target && !!(plan.study || path.inProgress || due || gap('path') >= 3),
               false,
               !!lastPath,
               !!due,
@@ -226,9 +227,11 @@ export function warmUps(
             ),
       reason: lastPath
         ? 'Retry a tricky path exercise.'
-        : due
-          ? 'Recall a familiar exercise.'
-          : 'Build the next skill on your path.',
+        : path.inProgress
+          ? 'Continue the study from your last saved step.'
+          : due
+            ? 'Recall a familiar exercise.'
+            : 'Build the next skill on your path.',
     },
     {
       kind: 'technique' as const,

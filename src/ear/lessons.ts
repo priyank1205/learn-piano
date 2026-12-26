@@ -264,11 +264,10 @@ export function earPlan(rows: readonly SessionRow[], now: number, from: Entry = 
     open
       .filter((p) => p.last && relevant(from, p.last.ts))
       .sort((a, b) => b.last!.ts - a.last!.ts)[0] ??
-    nextFrom(progress, from, (p) => !p.done) ??
-    progress.at(-1)!;
+    nextFrom(progress, from, (p) => !p.done);
   const review = progress
     .filter((p) => p.due >= 0 && relevant(from, p.check?.ts))
     .sort((a, b) => b.due - a.due)[0];
-  return { progress, next, review, finished: !open.length };
+  return { progress, next: next ?? progress.at(-1)!, review, finished: !next };
 }
 export type EarPlan = ReturnType<typeof earPlan>;

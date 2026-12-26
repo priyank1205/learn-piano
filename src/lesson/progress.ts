@@ -2,6 +2,7 @@ import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { Part } from '../reading/music.ts';
 import type { SavedPiece, SessionRow } from '../store/types.ts';
 import { dayStart, daysBetween } from '../store/weeks.ts';
+import { easier, faster } from '../teaching/pace.ts';
 import { taught } from './pieces/index.ts';
 import {
   pass,
@@ -100,19 +101,23 @@ function standing(
 }
 export type SectionProgress = ReturnType<typeof standing>;
 
-/** Carry a successful slower take into the next sitting, just like “Try faster”. */
-export function resumeSpeed(tempo: number, progress: SectionProgress) {
-  if (progress.clean) return 2;
+/** Resume the latest complete run. A single-bar exercise can't undo its tempo. */
+export function sectionPace(tempo: number, progress: SectionProgress) {
+  const threshold = speedOf(tempo, 2);
   const last = progress.attempts.findLast(
     (a) =>
       a.piece?.step === 'beat' &&
       a.mode === 'timed' &&
       a.piece.bar === undefined &&
-      a.piece.good &&
+      !a.piece.drill &&
       a.bpm
   );
-  if (!last?.bpm) return 0;
-  return last.bpm >= speedOf(tempo, 1) ? 2 : 1;
+  const initial = !last?.bpm
+    ? speedOf(tempo, 0)
+    : last.piece?.good && last.result !== 'retry'
+      ? faster(last.bpm, threshold)
+      : Math.min(threshold, easier(last.bpm));
+  return { threshold, limit: Math.max(tempo, threshold), initial };
 }
 
 export function pieceProgress<P extends LessonPiece>(

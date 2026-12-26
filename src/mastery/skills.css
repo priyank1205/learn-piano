@@ -306,3 +306,105 @@
     margin-left: 10px;
   }
 }
+
+.proof-progress ol {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 4px 0 14px;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+.proof-progress li {
+  display: grid;
+  gap: 6px;
+  border-top: 3px solid var(--glass-line);
+  padding-top: 12px;
+  align-content: start;
+}
+.proof-progress li[data-done='true'] {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+.proof-progress strong {
+  font-weight: 500;
+}
+.proof-progress li strong {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.proof-progress details {
+  margin-top: 8px;
+  width: 100%;
+  border-top: var(--fit-line);
+  padding-top: 14px;
+}
+.proof-progress details p {
+  margin: 10px 0;
+  font-size: 15px;
+}
+.proof-progress summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 14px;
+}
+.fit-state[data-state='Demonstrated'] {
+  color: var(--aqua);
+}
+.fit-state:is([data-state='Check recall'], [data-state='Refresh due']) {
+  color: var(--gold);
+}
+.proof-room :is(.fit-hero, .fit-top, .read-paper) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.proof-room .fit-hero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.proof-room .read-paper {
+  overflow-x: auto;
+}
+.proof-room .read-paper svg {
+  max-width: 100%;
+}
+.proof-room label {
+  line-height: 1.5;
+  width: 100%;
+}
+.proof-room textarea {
+  display: block;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: var(--glass);
+  border: var(--fit-line);
+  border-radius: 12px;
+  padding: 14px;
+  width: 100%;
+  margin-top: 8px;
+  font: inherit;
+}
+.proof-room button[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  opacity: 1;
+}
+@media (max-width: 500px) {
+  .proof-progress li strong {
+    font-size: 14px;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .proof-progress li small {
+    font-size: 12px;
+  }
+  .proof-progress ol {
+    gap: 6px;
+  }
+  .proof-room .fit-actions {
+    gap: 8px;
+  }
+}

@@ -448,7 +448,7 @@ export default function ProgressScreen() {
       <Journey progress={plan.progress} />
       <LeechPanel />
       <details className="journey-more">
-        <summary>Practice history & skill details</summary>
+        <summary>Weekly totals & drill details</summary>
         <div className="journey-overview">
           <AdherencePanel />
           <SchedulerPanel plan={plan} />

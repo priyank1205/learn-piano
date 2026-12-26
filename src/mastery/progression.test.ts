@@ -1,6 +1,8 @@
-import { planDay } from '../daily/schedule.ts';
+import { begin, planDay, reflect } from '../daily/schedule.ts';
+import { practiceRecord } from '../exam/recovery.ts';
 import { expect, it } from 'vitest';
-import { floors } from '../curriculum/entry.ts';
+import { courses, floors, type Course } from '../curriculum/entry.ts';
+import type { Phase, PageVisit } from './proof.ts';
 import { studyKey, syllabus } from '../curriculum/syllabus.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
 import { coachedPlan } from '../daily/coach.ts';
@@ -57,9 +59,35 @@ function paper(stage: string, kind: Paper, ts = yesterday) {
   });
 }
 
+function verify(
+  settings: Settings,
+  stage: string,
+  course: Course,
+  phase: Phase,
+  ts: number
+) {
+  const item = [stage, course, phase, ts].join('/');
+  const page: PageVisit = { ts, stage, course, phase, item, fingerprint: item };
+  (settings.skillPages ??= []).push(page);
+  return played({
+    ts: ts + 1000,
+    mode: 'timed',
+    proof: {
+      page,
+      title: item,
+      accuracy: 1,
+      pulse: 1,
+      criterion: true,
+      cue: '',
+      note: 'Clear contrast',
+      witness: 'listener',
+      take: { ...take, notes: [{ pitch: 60, at: 0, duration: 1 }] },
+    },
+  });
+}
 // Use real course records in each band. Early stages include a legacy
 // lesson completion so that upgrades and chosen starts are exercised too.
-function history(i: number) {
+function history(i: number, confirmed = true) {
   const stage = syllabus[i]!;
   const works = programmes[i]!.works;
   const studies = stage.lessons.flatMap((l) =>
@@ -165,9 +193,104 @@ function history(i: number) {
       ),
     },
   };
+  if (confirmed) {
+    // Goals precede the independent check by a week and the transfer by another day.
+    const learned = afterDays(now, -12);
+    for (const a of studies) if (a.ear || a.reading || a.technique) a.ts = learned;
+    for (const a of settings.theory!.checks!) a.ts = learned;
+    takes.forEach((a, n) => (a.ts = learned + n));
+    settings.improv!.kept = takes.map((t) => t.ts);
+    for (const a of settings.musicality!.sketches!) a.ts = learned;
+    for (const a of settings.musicality!.reviews!) a.ts = learned;
+    for (const [n, key] of courses.entries())
+      studies.push(
+        verify(settings, stage.id, key, 'retain', afterDays(now, -5) + n),
+        verify(settings, stage.id, key, 'transfer', afterDays(now, -4) + n)
+      );
+  }
   studies.push(...papers.map((kind) => paper(stage.id, kind)));
   return { settings, studies, rows: [row(studies)], reviews };
 }
+
+it('preserves legacy lessons and grades while scheduling the first delayed recall and a later transfer', () => {
+  const { settings, rows } = history(0, false);
+  const route = progression(settings, rows, now);
+  expect(route.pending).toMatchObject({
+    met: 6,
+    verified: 0,
+    checked: true,
+    complete: false,
+  });
+  expect(route.focus.number).toBe(1);
+  const due = afterDays(now, 6);
+  expect(route.pending!.waiting[0]!.until).toBe(due);
+  expect(progression(settings, rows, due - 1).next).toBeUndefined();
+  rows.push({ ...row([], afterDays(due, -1)), reps: 1 });
+  const day = (at: number) =>
+    planDay({ settings, rows, reps: [], now: at }, { minutes: 10 });
+  expect(day(due).lead?.href).toContain('skill=reading&stage=notes&proof');
+  const started = begin(undefined, due, day(due).lead!, 10);
+  settings.coach = reflect(started, due + 1000, 'steady');
+  expect(day(afterDays(due, 1)).mode).toBe('timed');
+  expect(progression(settings, rows, afterDays(due, 1)).next?.task?.id).toBe(
+    'proof/notes/reading/retain'
+  );
+  settings.coach = undefined;
+  settings.path = reschedule(settings, due, 'midi', 1);
+  expect(day(due).mode).toBe('timed');
+  settings.path = reschedule(settings, due, 'midi', 0);
+  rows.push(row([verify(settings, 'notes', 'reading', 'retain', due)], due));
+  expect(day(due + 2000).lead?.href ?? '').not.toContain(
+    'skill=reading&stage=notes&proof'
+  );
+  const next = afterDays(due, 1);
+  for (const key of courses.slice(1))
+    settings.path = reschedule(settings, due, 'proof/notes/' + key + '/retain', 7);
+  expect(day(next).lead?.id).toContain('proof/notes/reading/transfer');
+  settings.technique = { restAt: next };
+  expect(day(next).mode).toBe('rest');
+  const last = history(8, false);
+  expect(progression(last.settings, last.rows, now).ready).toBe(false);
+});
+
+it('refreshes the last demonstrated skill while studying a later stage without resetting the path', () => {
+  const { settings, rows } = history(0);
+  const at = afterDays(now, 27);
+  rows.push({ ...row([], afterDays(at, -1)), reps: 1 });
+  const day = () => planDay({ settings, rows, reps: [], now: at }, { minutes: 10 });
+  expect(progression(settings, rows, at).path.active.number).toBe(1);
+  expect(day().lead?.id).toBe('proof/notes/reading/transfer');
+  settings.path = reschedule(settings, at, 'proof/notes/reading/transfer', 1);
+  expect(day().lead?.id).toBe('proof/notes/ear/transfer');
+  expect(coachedPlan(settings, [], rows, at, 3).proof).toBeUndefined();
+});
+
+it('keeps later independent misses visible after guided practice and reopens only the missed paper', () => {
+  const { settings, rows, studies } = history(0);
+  const a = studies.find((s) => s.technique)!;
+  rows.push(
+    row([
+      { ...a, result: 'retry', ts: yesterday + 10 },
+      { ...a, mode: 'guided', ts: yesterday + 20 },
+    ])
+  );
+  const next = () => progression(settings, rows, now).next;
+  expect(next()?.task?.id).toBe('proof/notes/technique/transfer');
+  expect(next()?.verified).toBe(5);
+  const later = afterDays(now, 7);
+  rows.push(row([verify(settings, 'notes', 'technique', 'transfer', now)], now));
+  rows.push(row([{ ...paper('notes', 'ear', later), result: 'retry' }], later));
+  const check = progression(settings, rows, later).pending!;
+  expect(check).toMatchObject({
+    verified: 6,
+    checked: false,
+    complete: false,
+    paperCount: 3,
+  });
+  expect(progression(settings, rows, afterDays(later, 1)).next?.task?.id).toBe(
+    'notes/ear'
+  );
+});
 
 it.each(syllabus.map((s, i) => [i, s.id] as const))(
   'requires every part of stage %i · %s',
@@ -232,10 +355,17 @@ it('continues after Level 10 through a weak ear, a missed paper, and a week with
   expect(progression(settings, rows, week - 1).next?.task?.kind).toBe('rehearsal');
   expect(progression(settings, rows, week).next?.task?.needs).toBe('teacher');
   reviews.push({ ...reviews[0]!, ts: week, source: 'teacher' });
-  const final = progression(settings, rows, week);
+  expect(progression(settings, rows, week).ready).toBe(false);
+  expect(progression(settings, rows, week).next?.task?.id).toBe(
+    'proof/virtuoso/ear/retain'
+  );
+  rows.push(row([verify(settings, 'virtuoso', 'ear', 'retain', week)], week));
+  const transfer = afterDays(week, 1);
+  rows.push(row([verify(settings, 'virtuoso', 'ear', 'transfer', transfer)], transfer));
+  const final = progression(settings, rows, transfer + 1000);
   expect(final.ready).toBe(true);
   expect(final.href).toBe('#/diploma');
-  expect(yearPlan({ ...inputs, now: week }).ready).toBe(true);
+  expect(yearPlan({ ...inputs, now: transfer + 1000 }).ready).toBe(true);
   expect(final.path.stages[0]!.done).toBe(false);
 });
 
@@ -326,6 +456,59 @@ it('does not promote an exam retry or a deferred check to a pass when all option
   expect(progression(restored, rows, tomorrow).next?.task?.id).toBe(id);
   expect(progression(restored, rows, afterDays(now, 17)).next?.exam.count).toBe(0);
 });
+
+it.each(syllabus.map((stage, i) => [i, stage.id] as const))(
+  'teaches between ear papers in stage %i · %s',
+  (i, id) => {
+    const { settings, rows, studies } = history(i);
+    const exam = studies.at(-1)!;
+    exam.result = 'retry';
+    exam.exam!.accuracy = 0.4;
+    const schedule = (ts: number) =>
+      planDay({ settings, rows, reps: [], now: ts }, { minutes: 10 });
+    const status = (ts: number) => {
+      const route = progression(settings, rows, ts);
+      return route.at(route.path.stages[i]!).exam.status.find((p) => p.paper === 'ear')!;
+    };
+    const first = schedule(now);
+    expect(first.lead?.href).toContain('#/exam?stage=' + id + '&paper=ear&repair');
+    // Replaying the original seven-day regression with either reflection
+    // must not keep calling for tests or crowd out the rest of practice.
+    let regular = 0;
+    for (let d = 0; d < 7; d++) {
+      const ts = afterDays(now, d) + 3600000;
+      const day = schedule(ts);
+      expect(status(ts).open).toBe(false);
+      if (day.lead) {
+        if (day.lead.href.includes('&paper=ear'))
+          expect(day.lead.href).toContain('&repair');
+        settings.coach = reflect(
+          begin(settings.coach, ts, day.lead, 10),
+          ts + 1000,
+          d % 2 ? 'steady' : 'again'
+        );
+      } else regular++;
+    }
+    expect(regular).toBeGreaterThan(0);
+    const t = afterDays(now, 7) + 3600000;
+    const submit = (ts: number) => {
+      const a = practiceRecord(status(ts).repair!, ts, 2000, true);
+      rows.push(row([a], ts));
+    };
+    submit(t);
+    expect(status(t + 1).repair?.phase).toBe('join');
+    submit(t + 3000);
+    expect(status(t + 3000)).toMatchObject({ open: false, repair: { later: true } });
+    const next = afterDays(t, 1) + 2000;
+    expect(schedule(next).lead?.href).toContain('&paper=ear&repair');
+    submit(next);
+    expect(status(next).open).toBe(true);
+    expect(schedule(next + 2000).lead?.href).toContain('&paper=ear&checkpoint');
+    expect(progression(settings, rows, next + 2000).ready).toBe(false);
+    rows.push(row([paper(id, 'ear', next + 10000)], next + 10000));
+    expect(status(next + 10000).repair).toBeUndefined();
+  }
+);
 
 it('offers the Diploma bridge only after mastery and honours a deliberate opt-out', () => {
   const { settings, rows } = history(8);

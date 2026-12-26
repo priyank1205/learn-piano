@@ -5,7 +5,7 @@ import { usePracticeTime } from '../journey/usePracticeTime.ts';
 import Setup from '../live/Setup.tsx';
 import { personal, selected, type Project } from '../live/plan.ts';
 import { projectUrl } from '../live/path.ts';
-import { programme } from '../diploma/plan.ts';
+import { programme, recitalTitle } from '../diploma/plan.ts';
 import { readiness, type Plan } from './plan.ts';
 import { date, linkTo } from './rubric.ts';
 import { Cards, Comparison, Evidence } from './Evidence.tsx';
@@ -221,7 +221,7 @@ export default function Studio({ query }: { query: URLSearchParams }) {
   const s = useProgressStore();
   const now = usePracticeTime();
   const [editing, edit] = useState(query.has('diploma'));
-  const title = 'Diploma · Six-work recital';
+  const title = recitalTitle;
   const diploma: Project = {
     key: personal(title),
     title,

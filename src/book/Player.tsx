@@ -1,4 +1,5 @@
 import { slips } from '../teaching/diagnosis.ts';
+import { easier, faster } from '../teaching/pace.ts';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { names } from '../curriculum/patterns.ts';
 import type { StudyAttempt } from '../curriculum/progress.ts';
@@ -324,7 +325,7 @@ export default function Player({
   const [step, go] = useState<Step>(progress.next);
   // Steps finished on screen count for this visit, though nothing is saved.
   const [learned, learn] = useState<readonly Step[]>([]);
-  const [pace, setPace] = useState(progress.pace);
+  const [bpm, setTempo] = useState(progress.startBpm);
   const [bar, focus] = useState<number>();
   const [band, setBand] = useState(true);
   const [turns, again] = useState(0);
@@ -332,13 +333,12 @@ export default function Player({
   const solo = page.staves.length === 1;
   const timed = step === 'beat' && bar === undefined;
   const part: Part = step === 'beat' ? wholePart(tune) : step;
-  const bpm = tempoAt(tune, pace);
   const finished = (s: Step) => progress.done.includes(s) || learned.includes(s);
 
-  function move(to: Step, atBar?: number, atPace = pace) {
+  function move(to: Step, atBar?: number, speed = bpm) {
     go(to);
     focus(atBar);
-    setPace(atPace);
+    setTempo(speed);
     again(turns + 1);
   }
   async function save(...data: Parameters<WriteStudy>) {
@@ -407,7 +407,7 @@ export default function Player({
         <>
           <button
             className="primary"
-            onClick={() => move('beat', undefined, Math.max(0, pace - 1))}
+            onClick={() => move('beat', undefined, easier(bpm))}
           >
             Back to the whole tune <Icon name="arrow" size={16} />
           </button>
@@ -436,12 +436,13 @@ export default function Player({
       );
     }
     const clean = !f.skippedBar && f.accuracy >= 0.9 && (f.pulse ?? 0) >= 0.85;
-    const quicker = clean && pace < paces.length - 1 && (
+    const target = faster(bpm, pass ? tune.bpm : tempoAt(tune, 1));
+    const quicker = clean && target > bpm && (
       <button
         className={pass ? '' : 'primary'}
-        onClick={() => move('beat', undefined, pace + 1)}
+        onClick={() => move('beat', undefined, target)}
       >
-        Try {tempoAt(tune, pace + 1)} bpm
+        Try {target} bpm
       </button>
     );
     if (pass)
@@ -468,8 +469,10 @@ export default function Player({
           </button>
         )}
         {replay('Play it again', spot === undefined)}
-        {pace > 0 && (
-          <button onClick={() => move('beat', undefined, pace - 1)}>Slower</button>
+        {bpm > 24 && (
+          <button onClick={() => move('beat', undefined, easier(bpm))}>
+            Slower · {easier(bpm)} bpm
+          </button>
         )}
       </>
     );
@@ -510,9 +513,9 @@ export default function Player({
             {paces.map((p, i) => (
               <button
                 key={p.name}
-                className={i === pace ? 'active' : ''}
-                aria-pressed={i === pace}
-                onClick={() => move('beat', undefined, i)}
+                className={tempoAt(tune, i) === bpm ? 'active' : ''}
+                aria-pressed={tempoAt(tune, i) === bpm}
+                onClick={() => move('beat', undefined, tempoAt(tune, i))}
               >
                 {p.name} · {tempoAt(tune, i)}
               </button>
@@ -533,7 +536,7 @@ export default function Player({
         </div>
       )}
       <Turn
-        key={[tune.id, step, bar, pace, turns, preview].join()}
+        key={[tune.id, step, bar, bpm, turns, preview].join()}
         tune={tune}
         page={page}
         part={part}

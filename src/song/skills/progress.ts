@@ -26,7 +26,15 @@ export type Evidence = {
   take?: ClipNote[];
 };
 export type Log = Partial<Record<Track, Evidence>>;
-export type BarHistory = Record<string, { point: Point; work: Log }>;
+export type BarHistory = Record<
+  string,
+  {
+    point: Point;
+    work: Log;
+    // Earlier visits remain visible without keeping another copy of the notes.
+    previous?: (Omit<Evidence, 'take'> & { track: Track })[];
+  }
+>;
 export const sequence: Track[] = ['ear', 'reading', 'theory', 'improv'];
 
 // Links preselect a bar. Starting the piano still takes an explicit click.
@@ -66,8 +74,24 @@ export function remember(
   entry: Evidence
 ): BarHistory {
   const key = locationKey(point);
-  const work = history?.[key]?.work;
-  return { ...history, [key]: { point, work: { ...work, [track]: entry } } };
+  const prior = history?.[key];
+  const work = prior?.work;
+  const last = work?.[track];
+  const previous =
+    last && last.ts !== entry.ts
+      ? [
+          ...(prior?.previous ?? []),
+          {
+            track,
+            ts: last.ts,
+            helped: last.helped,
+            misses: last.misses,
+            listens: last.listens,
+            fresh: last.fresh,
+          },
+        ]
+      : prior?.previous;
+  return { ...history, [key]: { point, work: { ...work, [track]: entry }, previous } };
 }
 export function suggested(work: Log, now: number) {
   const repeat = sequence.find(

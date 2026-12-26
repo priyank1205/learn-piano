@@ -4,6 +4,12 @@ import { names, type Study } from '../curriculum/patterns.ts';
 import type { Score } from '../reading/music.ts';
 
 export type Preferences = {
+  previous?: {
+    ts: number;
+    title: string;
+    label: string;
+    outcome: import('./returns.ts').Outcome;
+  }[];
   checks?: import('./returns.ts').Check[];
   automatic?: boolean;
   places?: Record<string, { phrase: string; index: number }>;

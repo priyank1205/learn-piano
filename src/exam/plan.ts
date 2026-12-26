@@ -1,4 +1,5 @@
 import type { StudyAttempt } from '../curriculum/progress.ts';
+import { recoveryFor, type PracticeAttempt, type Spot } from './recovery.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
 import type { Take } from '../daily/music.ts';
 import type { SessionRow } from '../store/types.ts';
@@ -34,6 +35,7 @@ export interface ExamEvidence {
   pulse?: number;
   cue: string;
   take?: Take;
+  spot?: Spot;
 }
 export type ExamAttempt = StudyAttempt & { exam: ExamEvidence };
 
@@ -49,7 +51,13 @@ export function examAttempts(rows: readonly SessionRow[], now: number) {
     .sort((a, b) => a.ts - b.ts);
 }
 
-function standing(stage: string, number: number, all: ExamAttempt[], now: number) {
+function standing(
+  stage: string,
+  number: number,
+  all: ExamAttempt[],
+  now: number,
+  practices: PracticeAttempt[]
+) {
   const attempts = all.filter((a) => a.exam.stage === stage);
   const completions: number[] = [];
   const held = new Map<Paper, ExamAttempt>();
@@ -70,11 +78,28 @@ function standing(stage: string, number: number, all: ExamAttempt[], now: number
   expire(now);
   const resting = rests(now);
   const status = papers.map((paper) => {
-    const last = attempts.findLast((a) => a.exam.paper === paper);
+    const history = attempts.filter((a) => a.exam.paper === paper);
+    const last = history.at(-1);
     const passed = held.has(paper);
     // One try a day keeps a paper a check, not a drill.
     const tomorrow = !passed && !!last && daysBetween(last.ts, now) === 0;
-    return { paper, last, passed, tomorrow, open: !resting && !passed && !tomorrow };
+    const repair =
+      last?.result === 'retry' && !passed && !resting
+        ? recoveryFor(
+            last,
+            practices,
+            now,
+            history.length - history.findLastIndex((a) => a.result === 'pass') - 2
+          )
+        : undefined;
+    return {
+      paper,
+      last,
+      passed,
+      tomorrow,
+      repair,
+      open: !resting && !passed && !tomorrow && (!repair || repair.ready),
+    };
   });
   return {
     stage,
@@ -101,7 +126,11 @@ export function examPlan(
   start = 0
 ) {
   const all = examAttempts(rows, now);
-  const stages = syllabus.map((s, i) => standing(s.id, i, all, now));
+  const practices = rows
+    .flatMap((r) => r.studies ?? [])
+    .filter((a): a is PracticeAttempt => !!a.repair && a.ts <= now)
+    .sort((a, b) => a.ts - b.ts);
+  const stages = syllabus.map((s, i) => standing(s.id, i, all, now, practices));
   // Finish a set that is under way, then check the stage behind the current
   // one, which has been taught in full. Someone who has just joined has none
   // behind them, so they get the stage they are on.

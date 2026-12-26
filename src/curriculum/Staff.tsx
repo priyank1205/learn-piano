@@ -21,11 +21,20 @@ export function Bass() {
     </g>
   );
 }
-function notePosition(key: number, bass: boolean, flat: boolean) {
-  const note = Note.get(noteNameOf(key, { sharps: !flat }));
+function notePosition(key: number, bass: boolean, study: Study) {
+  const note = Note.get(
+    study.spelling?.[key] ?? noteNameOf(key, { sharps: !study.flat })
+  );
   const baseline = bass ? 18 : 30; // G2 and E4, counting staff positions from C0
   const offset = note.oct! * 7 + note.step - baseline;
-  return { y: 40 - offset * 5, acc: note.acc.replace('b', '♭').replace('#', '♯') };
+  return {
+    y: 40 - offset * 5,
+    acc: note.acc
+      .replace('bb', '𝄫')
+      .replace('##', '𝄪')
+      .replace('b', '♭')
+      .replace('#', '♯'),
+  };
 }
 
 // Reading studies use one quarter note per beat. Keep complete four-beat
@@ -38,10 +47,15 @@ export default function Staff({ study, cursor }: { study: Study; cursor: number 
   const grand = hasBass && hasTreble;
   const width = 82 + steps.length * 51;
   const height = grand ? 204 : 128;
+  const highest = Math.max(...steps.flatMap((s) => s.keys));
+  const top =
+    highest > 84
+      ? Math.max(0, -notePosition(highest, false, study).y - (grand ? 24 : 31))
+      : 0;
   return (
     <svg
       className="study-staff"
-      viewBox={'0 0 ' + width + ' ' + height}
+      viewBox={'0 ' + -top + ' ' + width + ' ' + (height + top)}
       role="img"
       aria-label={
         'Read ' +
@@ -81,7 +95,7 @@ export default function Staff({ study, cursor }: { study: Study; cursor: number 
             fontWeight="bold"
           >
             <text x="48" y="19">
-              4
+              {study.meter}
             </text>
             <text x="48" y="39">
               4
@@ -89,10 +103,8 @@ export default function Staff({ study, cursor }: { study: Study; cursor: number 
           </g>
           {steps.map((s, i) => {
             const active = cursor === i + start;
-            const pitches = s.keys.filter((key, k) =>
-              s.keys.length === 4 ? k < 2 === bass : key < 60 === bass
-            );
-            const notes = pitches.map((key) => notePosition(key, bass, !!study.flat));
+            const pitches = s.keys.filter((key) => key < 60 === bass);
+            const notes = pitches.map((key) => notePosition(key, bass, study));
             const up = notes.length && (notes[0]!.y + notes.at(-1)!.y) / 2 > 20;
             return (
               <g key={i} transform={'translate(' + (91 + i * 51) + ' 0)'}>
@@ -119,7 +131,7 @@ export default function Staff({ study, cursor }: { study: Study; cursor: number 
                 >
                   {notes.map(({ y, acc }) => (
                     <g key={y}>
-                      {[-20, -10, 50, 60, 70]
+                      {[-60, -50, -40, -30, -20, -10, 50, 60, 70]
                         .filter((n) => (n < 0 ? y <= n : y >= n))
                         .map((n) => (
                           <path

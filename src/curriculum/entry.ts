@@ -2,8 +2,7 @@ import type { Settings } from '../store/types.ts';
 import { syllabus } from './syllabus.ts';
 
 // Someone who starts at stage 6 shouldn’t be asked to find middle C. Every course
-// has a first lesson for each stage. The ones before it stay open, and come up
-// again once the rest is done.
+// has a first lesson for each stage. Earlier lessons stay open for exploration.
 export const floors = {
   reading: [0, 3, 7, 11, 14, 17, 19, 21, 22],
   ear: [0, 3, 7, 10, 13, 17, 21, 24, 26],
@@ -47,7 +46,6 @@ export const relevant = (entry: Entry, ts: number | undefined) =>
   typeof entry === 'number' || (ts !== undefined && ts >= entry.since);
 export const startIndex = (entry: Entry) =>
   typeof entry === 'number' ? entry : entry.index;
-/** The next one to open: from the entry on, then back through what was skipped. */
+/** A finished course can offer review without assigning skipped introductory lessons. */
 export const nextFrom = <T>(all: readonly T[], from: Entry, open: (item: T) => boolean) =>
-  all.find((item, i) => i >= startIndex(from) && open(item)) ??
-  all.findLast((item, i) => i < startIndex(from) && open(item));
+  all.find((item, i) => i >= startIndex(from) && open(item));

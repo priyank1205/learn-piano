@@ -10,18 +10,13 @@ import { instruction, type Assignment } from '../song/mastery.ts';
 import { clip, finale, score, phraseOf } from '../song/score.ts';
 import { piece, type SongId } from '../song/catalog.ts';
 import { collection } from '../song/library.ts';
-import {
-  melody,
-  music,
-  variations,
-  type Cue,
-  type Focus,
-  type Take,
-} from '../daily/music.ts';
+import { melody, music, type Cue, type Focus, type Take } from '../daily/music.ts';
 import type { RepRow, SessionRow } from '../store/types.ts';
 import { counts, dayStart, daysBetween, nextReturnMode } from '../store/weeks.ts';
+import { phraseFor } from '../daily/etudes.ts';
 
 export interface Recording {
+  etude?: string;
   id: string;
   ts: number;
   skill: Focus;
@@ -31,8 +26,7 @@ export interface Recording {
   final: Take;
 }
 
-export const pieceFor = (skill: Focus, alternate: boolean) =>
-  (alternate ? variations : music)[skill];
+export const pieceFor = phraseFor;
 
 export const sequence = (cues: Cue[]) => cues.map((c) => c.label).join(' → ');
 
@@ -50,6 +44,7 @@ export function recordings(sessions: readonly SessionRow[]): Recording[] {
 }
 
 export interface Recall {
+  etude?: string;
   song?: string;
   songId?: SongId;
   guided?: boolean;
@@ -232,13 +227,18 @@ export function dailyPlan(
   }
   if (!familiar || alreadyPlayed) return plan;
   const { skill, alternate: previous, ts, id } = familiar;
-  const cues = pieceFor(skill, previous).cues;
+  const cues = pieceFor(skill, previous, familiar.etude).cues;
   plan.recall = {
+    etude: familiar.etude,
     sourceId: id,
     skill,
     alternate: previous,
     yesterday: daysBetween(ts, now) === 1,
-    cues: skill === 'rhythm' ? cues : cues.slice(0, 2),
+    cues: familiar.etude
+      ? cues.slice(0, 4)
+      : skill === 'rhythm'
+        ? cues
+        : cues.slice(0, 2),
   };
   return plan;
 }

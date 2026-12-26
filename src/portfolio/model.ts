@@ -288,7 +288,7 @@ export function archive(settings: Settings, rows: readonly SessionRow[]): Entry[
     );
   }
   for (const r of recordings(rows)) {
-    const phrase = pieceFor(r.skill, r.alternate);
+    const phrase = pieceFor(r.skill, r.alternate, r.etude);
     for (const [label, take] of [
       ['First', r.first],
       ['Last', r.latest],
@@ -300,7 +300,7 @@ export function archive(settings: Settings, rows: readonly SessionRow[]): Entry[
         kind: 'daily',
         source: 'midi',
         timed: false,
-        group: 'daily/' + r.skill + '/' + r.alternate,
+        group: 'daily/' + r.skill + '/' + (r.etude ?? r.alternate),
         title: phrase.title,
         subtitle: 'Daily phrase · ' + label + ' take',
         take,

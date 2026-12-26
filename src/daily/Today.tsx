@@ -3,10 +3,12 @@ import Icon from '../Icon.tsx';
 import { selected } from '../live/plan.ts';
 import CheckpointCard from '../mastery/Checkpoint.tsx';
 import { afterDays } from '../mastery/progression.ts';
+import { examPlan } from '../exam/plan.ts';
 import { artwork } from '../song/catalog.ts';
 import { store, useProgressStore, type Settings } from '../store/index.ts';
 import TakePlayer from './TakePlayer.tsx';
-import { demonstration, music } from './music.ts';
+import { demonstration } from './music.ts';
+import { phraseFor } from './etudes.ts';
 import { adjust, begin, planDay, reflect, type DayPlan, type Today } from './schedule.ts';
 import './today.css';
 
@@ -74,6 +76,11 @@ export function AdjustToday({ day, now }: Props) {
         'Independent artistry',
         s.independent?.active,
         (active) => ({ independent: { ...s.independent, active } }),
+      ],
+      [
+        'Concert-level independence',
+        s.independence?.active,
+        (active) => ({ independence: { ...s.independence, active } }),
       ],
       [
         'Musicianship',
@@ -225,6 +232,17 @@ export function TodayFocus({ day, now }: Props) {
   const { mode, lead, coach, total } = day;
   const previous = s.settings.coach;
   const task = lead;
+  const proof = task?.href.includes('&proof');
+  const repair =
+    mode === 'resume' && task?.href.startsWith('#/exam?')
+      ? examPlan(s.sessions, now)
+          .stages.flatMap((st) => st.status)
+          .find(
+            (p) =>
+              p.repair &&
+              (task.href === p.repair.link || task.href.startsWith(p.repair.link + '&'))
+          )?.repair
+      : undefined;
   const start = () => {
     if (task) void save({ coach: begin(previous, now, task, total) }, task.href);
   };
@@ -240,7 +258,9 @@ export function TodayFocus({ day, now }: Props) {
     ?.performance?.latest;
   const title =
     mode === 'resume'
-      ? 'How did it go?'
+      ? repair || proof
+        ? 'Your next step'
+        : 'How did it go?'
       : mode === 'focus'
         ? 'One step for today'
         : day.title;
@@ -278,7 +298,10 @@ export function TodayFocus({ day, now }: Props) {
                       ? undefined
                       : {
                           label: 'Listen to a phrase',
-                          notes: demonstration(music[coach.focus].cues, 72),
+                          notes: demonstration(
+                            phraseFor(coach.focus, coach.alternate, coach.etude?.id).cues,
+                            coach.etude?.pace ?? 72
+                          ),
                         }
                   }
                 />
@@ -305,11 +328,15 @@ export function TodayFocus({ day, now }: Props) {
               task && (
                 <>
                   <div aria-live="polite">
-                    <h2>{task.title}</h2>
-                    <strong>{task.cue}</strong>
+                    <h2>{repair?.title ?? task.title}</h2>
+                    <strong>{repair?.action ?? task.cue}</strong>
                     <p>
                       {mode === 'resume'
-                        ? 'Choose how that felt. This helps plan your next session.'
+                        ? proof
+                          ? 'Only the saved check changes your skill evidence. You can finish here.'
+                          : repair
+                            ? 'Your playing sets the next step. Finishing here leaves your exam result unchanged.'
+                            : 'Choose how that felt. This helps plan your next session.'
                         : task.why}
                     </p>
                   </div>
@@ -321,13 +348,17 @@ export function TodayFocus({ day, now }: Props) {
                           disabled={busy}
                           onClick={() => finish('steady')}
                         >
-                          {task.area === 'teacher' && !task.retest
-                            ? 'Rehearsed · recheck in 2 days'
-                            : 'Felt secure'}
+                          {repair || proof
+                            ? 'Finish for today'
+                            : task.area === 'teacher' && !task.retest
+                              ? 'Rehearsed · recheck in 2 days'
+                              : 'Felt secure'}
                         </button>
-                        <button disabled={busy} onClick={() => finish('again')}>
-                          Try again tomorrow
-                        </button>
+                        {!repair && !proof && (
+                          <button disabled={busy} onClick={() => finish('again')}>
+                            Try again tomorrow
+                          </button>
+                        )}
                       </div>
                       <div className="checkpoint-actions">
                         <a

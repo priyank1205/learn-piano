@@ -51,7 +51,20 @@ export function remember(
     due: result === 'retained' || result === 'listen' ? undefined : nextDay(ts),
   };
   const other = (prefs?.checks ?? []).filter((c) => !matches(c, spot));
-  return { ...prefs, checks: [check, ...other].slice(0, 24) };
+  // Keep only the compact outcome when an exercise is replaced or expires.
+  const removed = [...(old ? [old] : []), ...other.slice(23)];
+  const previous = removed.length
+    ? [
+        ...(prefs?.previous ?? []),
+        ...removed.map((c) => ({
+          ts: c.ts,
+          title: c.spot.title,
+          label: c.spot.label,
+          outcome: c.outcome,
+        })),
+      ]
+    : prefs?.previous;
+  return { ...prefs, previous, checks: [check, ...other].slice(0, 24) };
 }
 export function playable(c: Check, s: Settings) {
   return (

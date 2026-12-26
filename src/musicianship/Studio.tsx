@@ -19,6 +19,11 @@ import { Practice } from './Practice.tsx';
 import { usePlayer } from './usePlayer.ts';
 import { useSave } from './useSave.ts';
 import './studio.css';
+import { briefs as assignments } from './briefs.ts';
+import { professionalUrl } from './professional.ts';
+import { DeliveryRoom, Professional, StudioLink } from './Professional.tsx';
+import BriefRoom from './BriefRoom.tsx';
+import Applications from './Applications.tsx';
 
 function Front({ state, now }: { state?: State; now: number }) {
   const q = plan(state, now);
@@ -99,6 +104,7 @@ function Front({ state, now }: { state?: State; now: number }) {
           Your progress →
         </a>
       </div>
+      <StudioLink state={state} now={now} />
       <details className="ms-section">
         <summary>How your four skills are developing</summary>
         <p>
@@ -401,26 +407,52 @@ export default function Studio({ query }: { query: URLSearchParams }) {
   const daily = currentVisit(s.settings.coach, now)?.task.area === 'musicianship';
   const rest =
     choices(s.settings.coach, now).rest || handsOff(s.settings, s.sessions, now);
-  const inside = !!(study || listen || project);
+  const brief = assignments.find((b) => b.id === query.get('brief'));
+  const indexOfApplication = Number(query.get('application')) - 1;
+  const application = !!chapters[indexOfApplication];
+  const pro = !!(brief || application || query.has('professional'));
+  const inside = !!(study || listen || project || pro);
   return (
     <section className="ms">
       <div className="ms-bar">
-        <a className="text-link" href={inside ? studio : '#/path'}>
-          ← {inside ? 'All studies' : 'Path'}
+        <a
+          className="text-link"
+          href={brief || application ? professionalUrl : inside ? studio : '#/path'}
+        >
+          ← {brief || application ? 'All briefs' : inside ? 'All studies' : 'Path'}
         </a>
-        <span>Advanced musicianship</span>
+        <span>{pro ? 'Professional' : 'Advanced'} musicianship</span>
       </div>
-      {study ? (
+      {application ? (
+        <Applications
+          index={indexOfApplication}
+          daily={daily}
+          rest={rest}
+          now={now}
+          recording={query.get('recording')}
+        />
+      ) : brief && query.has('take') ? (
+        <DeliveryRoom
+          state={state}
+          b={brief}
+          daily={daily}
+          ts={Number(query.get('take'))}
+        />
+      ) : pro && !brief ? (
+        <Professional state={state} now={now} />
+      ) : study || brief ? (
         rest ? (
           <div className="ms-panel">
             <h1>Rest your hands today</h1>
             <p>Your work will be here when you return.</p>
-            <a className="text-link" href={studio}>
+            <a className="text-link" href={brief ? professionalUrl : studio}>
               Browse listening library →
             </a>
           </div>
+        ) : brief ? (
+          <BriefRoom state={state} b={brief} now={now} />
         ) : (
-          <Practice study={study} now={now} daily={daily} />
+          <Practice study={study!} now={now} daily={daily} />
         )
       ) : listen ? (
         <Library study={listen} items={state?.recordings?.[listen.id] ?? []} />

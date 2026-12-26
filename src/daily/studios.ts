@@ -1,8 +1,10 @@
 import { plan as artistryPlan } from '../artistry/plan.ts';
+import { plan as independencePlan, phases } from '../independence/plan.ts';
 import { plan as musicianshipPlan } from '../musicianship/plan.ts';
+import { professionalPlan, professionalUrl } from '../musicianship/professional.ts';
 import { readiness } from '../concert/plan.ts';
 import { barUrl, lessonUrl, studioUrl } from '../diploma/course.ts';
-import { diplomaPlan } from '../diploma/plan.ts';
+import { diplomaPlan, programme, recitalTitle } from '../diploma/plan.ts';
 import { rooms as roles, stageUrl } from '../ensemble/course.ts';
 import { advice, journey } from '../ensemble/plan.ts';
 import { adjustment, planFor, suitable } from '../expression/plan.ts';
@@ -14,8 +16,8 @@ import {
   wholeRun,
   type Step,
 } from '../live/path.ts';
-import { progress, selected } from '../live/plan.ts';
-import { dayStart } from '../store/weeks.ts';
+import { personal, progress, selected } from '../live/plan.ts';
+import { dayStart, daysBetween } from '../store/weeks.ts';
 import type { Activity, Inputs, Today } from './schedule.ts';
 
 export type Milestone = {
@@ -195,6 +197,43 @@ export function studios({ settings: s, rows, now }: Inputs, time: number, today:
       });
     }
   }
+  if (s.independence?.active) {
+    const q = independencePlan(s.independence, now);
+    milestones.push({
+      title: 'Concert-level independence',
+      href: q.href,
+      count: q.completed,
+      total: phases.length,
+      next: q.summary,
+    });
+    if (q.available && time >= Math.max(10, q.minutes) && (!q.needsListener || group)) {
+      const study = q.current ?? q.resume;
+      const whole =
+        q.id === 'piece' ||
+        q.substep === 'dress' ||
+        q.substep === 'debrief' ||
+        q.id === 'recall';
+      options.push({
+        area: 'independence',
+        id: ['independence', study?.started ?? 'new', q.substep].join(':'),
+        title: q.title,
+        label: 'Concert-level independence',
+        href: q.href,
+        cue: q.cue,
+        whole,
+        why:
+          q.id === 'recall'
+            ? 'Test your repair before opening your notes.'
+            : q.id === 'stage'
+              ? 'Compare complete performances on different days.'
+              : study
+                ? 'Continue your own rehearsal plan.'
+                : 'Learn a whole piece without a model performance.',
+        priority: q.needsListener ? 92 : q.id === 'recall' ? 69 : study ? 59 : 46,
+        last: study?.updated ?? q.latest?.updated,
+      });
+    }
+  }
   if (s.musicianship?.active) {
     const m = musicianshipPlan(s.musicianship, now);
     milestones.push({
@@ -204,7 +243,55 @@ export function studios({ settings: s, rows, now }: Inputs, time: number, today:
       href: '#/musicianship',
       next: m.title,
     });
-    if (time >= 10 && m.available && (!m.latest || m.latest.ts < day || m.next.draft)) {
+    const pro = professionalPlan(s.musicianship, now);
+    const selected = pro.selected;
+    if (selected)
+      milestones.push({
+        title: 'Professional musicianship',
+        count: pro.count,
+        total: pro.list.length,
+        href: professionalUrl,
+        next: pro.title,
+      });
+    const last = Math.max(
+      m.latest?.ts ?? 0,
+      pro.latest?.ts ?? 0,
+      ...pro.applications.map((a) => a.last?.ts ?? 0)
+    );
+    const resume = pro.project ? pro.project.started : pro.next?.draft;
+    if (
+      time >= 10 &&
+      selected &&
+      pro.href &&
+      (resume || last < day) &&
+      (resume || (!m.next.draft && !m.project))
+    ) {
+      const project = pro.project;
+      const due = pro.next?.due;
+      options.push({
+        area: 'musicianship',
+        id:
+          'musicianship:' +
+          (project ? 'application-' + project.i : 'brief-' + pro.next!.brief.id),
+        label: project
+          ? 'In a piece'
+          : resume
+            ? 'Continue your brief'
+            : due
+              ? 'New passage'
+              : 'Professional musicianship',
+        title: pro.title,
+        cue: pro.cue,
+        href: pro.href,
+        why: project
+          ? 'Apply your decisions to a whole passage and listen for the result.'
+          : due
+            ? 'Try the same skill in a new key with a different request.'
+            : 'Interpret a score, adapt to a changing request and make an idea of your own.',
+        priority: resume ? 72 : project?.started ? 70 : due ? 67 : 51,
+        last: resume ? undefined : last || undefined,
+      });
+    } else if (time >= 10 && m.available && (last < day || m.next.draft)) {
       const goal = m.project
         ? 'Repertoire project'
         : m.next.draft
@@ -327,14 +414,35 @@ export function studios({ settings: s, rows, now }: Inputs, time: number, today:
   if (s.diploma?.active) {
     const q = diplomaPlan(s, rows, now);
     const n = q.next ?? q.due;
+    const history = s.coach?.history?.filter((h) => h.ts <= now) ?? [];
+    const nextConcert =
+      q.finished &&
+      !pinned &&
+      !s.live?.projects?.some((p) => p.key === personal(recitalTitle)) &&
+      !history.some((h) => h.id === 'diploma:concert' && h.outcome === 'steady');
     milestones.push({
       title: 'Diploma',
       count: q.count + Number(q.final.passed),
       total: q.pieces.length + 1,
       href: studioUrl(),
-      next: q.finished ? 'Programme performed' : (q.next?.work.name ?? 'Full recital'),
+      next: nextConcert
+        ? 'Check concert readiness'
+        : q.finished
+          ? 'Programme performed'
+          : (q.next?.work.name ?? 'Full recital'),
     });
-    if (
+    if (nextConcert && time >= 10 && !q.due?.repair) {
+      options.push({
+        area: 'diploma',
+        id: 'diploma:concert',
+        title: 'Check your recital readiness',
+        label: 'Diploma complete',
+        cue: 'Keep the same six works. Confirm the order and choose a point to restart from.',
+        why: 'Your performances are saved. Check which independent evidence you still need.',
+        href: '#/concert?diploma',
+        priority: 78,
+      });
+    } else if (
       !q.next &&
       !q.finished &&
       !q.final.today &&
@@ -352,6 +460,30 @@ export function studios({ settings: s, rows, now }: Inputs, time: number, today:
         priority: 98,
         whole: true,
       });
+    } else if (!q.next && !q.finished && !q.final.today && time >= 10 && !q.due?.repair) {
+      // A short solo visit can prepare the programme without recording
+      // another full performance or repeating yesterday's starting point.
+      const w = programme.find(
+        (work) =>
+          !history.some(
+            (h) => h.id === 'diploma:start:' + work.id && daysBetween(h.ts, now) < 7
+          )
+      );
+      if (w)
+        options.push({
+          area: 'diploma',
+          id: 'diploma:start:' + w.id,
+          title: w.name,
+          label: 'Recital · Memory start',
+          cue:
+            'Begin at bar ' + w.recover + ' without a run-up. Play into the next phrase.',
+          why:
+            q.final.days && !q.final.teacher
+              ? 'Save your next whole recital for a teacher.'
+              : 'Save the full recital for a longer session with a listener.',
+          href: barUrl(w, w.recover),
+          priority: 50,
+        });
     } else if (n && !n.pending && time >= 10) {
       const { work: w, runs, repair } = n;
       const id = 'diploma:' + w.id;

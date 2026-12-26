@@ -62,7 +62,8 @@ export function useTake(
   bpm: number,
   preview: boolean,
   done: (p: Played) => void,
-  stopped: (p: Played) => void
+  stopped: (p: Played) => void,
+  free?: { active: boolean; halt: () => void }
 ) {
   const [hand] = useState(() => new Rehearsal());
   const [clock, setClock] = useState<Clock>();
@@ -83,7 +84,7 @@ export function useTake(
     setClock(undefined);
     if (clock) stopped(played(performance.now()));
   }
-  useDesk(preview, !!clock, halt);
+  useDesk(preview, !!clock || !!free?.active, () => (clock ? halt() : free?.halt()));
   useEnd(clock, () => {
     session.stopPulse();
     setClock(undefined);
@@ -176,6 +177,13 @@ export function useRound(
         accuracy: result.accuracy,
         pulse: result.timing,
         trouble: result.trouble,
+        focus:
+          result.issue ??
+          (result.focus === 'rhythm'
+            ? 'pulse'
+            : result.focus === 'chord'
+              ? 'chord'
+              : 'pitch'),
         cue: result.cue,
       },
       take: hand.take(),

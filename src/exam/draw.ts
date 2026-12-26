@@ -1,4 +1,4 @@
-import { attempts as projects, phrases } from '../artistry/plan.ts';
+import { attempts as projects, key, phrases } from '../artistry/plan.ts';
 import type { Study } from '../curriculum/patterns.ts';
 import { names } from '../curriculum/patterns.ts';
 import { syllabus } from '../curriculum/syllabus.ts';
@@ -7,7 +7,7 @@ import { lessons as earLessons, type Lesson as EarLesson } from '../ear/lessons.
 import { levels, type Level } from '../reading/levels.ts';
 import { arrangement, compose, type Score } from '../reading/music.ts';
 import { isEdition } from '../song/editions/index.ts';
-import { songIds, piece, type SongId } from '../song/catalog.ts';
+import { isSong, songIds, piece, type SongId } from '../song/catalog.ts';
 import { stageOf } from '../mastery/repertoire.ts';
 import { isOwn } from '../lesson/plan.ts';
 import { byId, url as techniqueUrl, detail } from '../technique/course.ts';
@@ -318,18 +318,84 @@ function reading(stage: string, seen: ReadonlySet<string>, random: Random): Scor
   };
 }
 
+type Exposure = Pick<
+  Settings,
+  | 'songGoal'
+  | 'savedSongs'
+  | 'barPractice'
+  | 'validation'
+  | 'independent'
+  | 'independence'
+  | 'musicianship'
+  | 'live'
+  | 'portfolio'
+  | 'skillPages'
+  | 'recital'
+  | 'diploma'
+>;
+
+const nameCache = new Map<SongId, string[]>();
+/** A book entry can also be a library score. Match common title orders
+ * without collapsing every composer's prelude into the same work. */
+function scoreNames(id: SongId) {
+  const cached = nameCache.get(id);
+  if (cached) return cached;
+  const { title, composer } = piece(id);
+  const last = composer?.split(' ').at(-1);
+  const aliases =
+    composer && last
+      ? [title, composer + title, title + composer, last + title, title + last].map(key)
+      : [key(title)];
+  nameCache.set(id, aliases);
+  return aliases;
+}
+
+/** The first look counts even for a project set aside before playing. */
+function introduced(settings: Exposure) {
+  const plan = settings.independence;
+  if (
+    !plan &&
+    !settings.independent &&
+    !settings.musicianship?.applications &&
+    !settings.live?.projects
+  )
+    return { works: [], titles: new Set<string>() };
+  const sources = [
+    ...projects(settings.independent),
+    ...(plan?.current ? [plan.current] : []),
+    ...(plan?.parked ?? []),
+    ...(plan?.history ?? []),
+  ].map((p) => p.source);
+  const works: SongId[] = sources.flatMap((s) => (s.kind === 'work' ? [s.id] : []));
+  const titles = new Set(
+    sources.flatMap((s) => (s.kind === 'paper' ? [key(s.title)] : []))
+  );
+  for (const entries of Object.values(settings.musicianship?.applications ?? {}))
+    for (const r of entries)
+      if (r.kind === 'choose') {
+        if (r.selection) works.push(r.selection.song);
+        else titles.add(key(r.work));
+      }
+  for (const p of settings.live?.projects ?? []) {
+    if (p.song) works.push(p.song);
+    else titles.add(key(p.title));
+  }
+  return { works, titles };
+}
+
 /** Pieces this app has seen you open, save or be examined on. */
-export function familiar(
-  rows: readonly SessionRow[],
-  settings: Pick<
-    Settings,
-    'songGoal' | 'savedSongs' | 'barPractice' | 'validation' | 'independent'
-  >
-) {
+function exposureOf(rows: readonly SessionRow[], settings: Exposure) {
   const known = new Set<string>(settings.savedSongs ?? []);
   const add = (id?: string) => id && known.add(id);
-  for (const { source } of projects(settings.independent))
-    if (source.kind === 'work') add(source.id);
+  for (const p of settings.skillPages ?? []) add(p.song);
+  for (const r of settings.recital?.reviews ?? []) add(r.id);
+  for (const r of settings.diploma?.reviews ?? []) add(r.id);
+  const { works, titles } = introduced(settings);
+  for (const id of works) add(id);
+  for (const take of settings.portfolio?.sketches ?? []) add(take.selection.song);
+  if (titles.size)
+    for (const id of songIds)
+      if (scoreNames(id).some((name) => titles.has(name))) add(id);
   add(settings.songGoal);
   for (const check of settings.validation?.checks ?? []) add(check.key.split('/')[1]);
   for (const { point } of Object.values(settings.barPractice ?? {})) add(point.song);
@@ -338,14 +404,29 @@ export function familiar(
     add(r.daily?.mastery?.song);
     add(r.daily?.recall?.song);
     add(r.daily?.coach?.applied?.point.song);
+    add(r.daily?.coach?.tune?.id);
+    add(r.daily?.coach?.rehearsal?.selection.song);
     for (const a of r.studies ?? []) {
+      add(a.proof?.page.song);
+      add(a.rehearsal?.selection.song);
       add(a.stagePiece?.id);
       add(a.performance?.selection?.song);
       if (a.piece && !isOwn(a.piece.id)) add(a.piece.id as SongId);
       if (a.exam?.paper === 'piece') add(a.exam.item.split('/')[0]);
     }
   }
-  return known;
+  return { known, titles };
+}
+
+export function familiarScores(rows: readonly SessionRow[], settings: Exposure) {
+  const { known, titles } = exposureOf(rows, settings);
+  for (const id of known)
+    if (isSong(id)) for (const name of scoreNames(id)) titles.add(name);
+  return { known, titles };
+}
+
+export function familiar(rows: readonly SessionRow[], settings: Exposure) {
+  return exposureOf(rows, settings).known;
 }
 
 export function passageTempo(tempo: number, fastest: number, rate: number) {
@@ -439,14 +520,12 @@ export async function draw(
   stage: string,
   paper: Paper,
   rows: readonly SessionRow[],
-  settings: Pick<
-    Settings,
-    'songGoal' | 'savedSongs' | 'barPractice' | 'validation' | 'independent'
-  >,
+  settings: Exposure,
   now: number,
   random: Random = Math.random
 ): Promise<Task> {
   const seen = new Set([
+    ...(settings.skillPages ?? []).map((p) => p.item),
     ...phrases(settings.independent),
     ...examAttempts(rows, now).flatMap((a) =>
       a.exam.paper === 'ear' ? a.exam.item.split(' ') : [a.exam.item]
@@ -458,8 +537,17 @@ export async function draw(
     ),
   ]);
   switch (paper) {
-    case 'technique':
-      return technique(stage, random);
+    case 'technique': {
+      // Small pattern pools eventually repeat. Avoid the last pattern
+      // whenever another draw is available, especially after a repair.
+      const previous = examAttempts(rows, now).findLast(
+        (a) => a.exam.stage === stage && a.exam.paper === paper
+      );
+      let draw = technique(stage, random);
+      for (let i = 0; i < 12 && draw.item === previous?.exam.item; i++)
+        draw = technique(stage, random);
+      return draw;
+    }
     case 'reading':
       return reading(stage, seen, random);
     case 'piece':

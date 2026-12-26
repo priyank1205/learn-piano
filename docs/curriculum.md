@@ -52,10 +52,12 @@ Open **Path → Perform complete pieces** or choose **Performances** after the l
 
 ## Practice
 
-- **First move** isolates one skill in the new study. Try it with the suggested fingers and release the keys at the end. Go to the full study or repeat. For ear work, the demonstration uses a separate example. See [the teaching guide](teaching.md).
+Follow the next step on Path. Finish the lesson’s remaining variations, apply them in its tunes where available, then continue to the next lesson. At the end of the stage, the next step leads into performance and [mastery checks](mastery.md#after-the-last-lesson). Previously passed variations keep their credit. Earlier lessons you skipped when choosing a starting level remain available without being assigned at the end of the course.
+
+- **First move** isolates one skill in the new study. Try it with the suggested fingers and release the keys at the end. Join a longer group or try the full study. After an independent pass within the last week, a similar variation in the same lesson can start directly at the full study, carrying over your tempo up to its target. Ear work uses a separate example. See [the teaching guide](teaching.md).
 - **Hear it** plays a demonstration. Play one change at a time with lights or work from the staff. Ear studies start with the answer hidden.
 - **Hide lights** starts an independent attempt. Untimed checks require the entire phrase in order without corrections. Timed checks use the count-in, correct pitches and on-time changes at the target tempo. Studies of five or more changes allow a slip or two: up to 15% of changes can slip, and from ten changes up to 10% can be wrong notes. The message still names the one to watch. Shorter studies have to be exact. Legato also asks for at least half the transitions in the calibrated overlap band.
-- **Break it down** brings back the first move. **Focus on this change** isolates up to three nearby changes. After a missed attempt, practise the problem spot first, then return to the complete study. Compare your performance to the example after a take.
+- **Break it down** brings back the first move. **Focus on this change** isolates up to three nearby changes. After a missed attempt, practise that spot, add the surrounding notes and play the whole study. Compare your performance to the example after a take.
 - Fast passages start below target tempo. A successful slower check offers a small increase. A retry offers a slower attempt. The last saved MIDI attempt informs the next starting speed. A slower check always counts as practice.
 - Connect MIDI to save. On-screen playing is a temporary preview. Saved passes stay earned if a later review needs work. The path can recognise qualifying performances recorded in Songs for stages 1 to 5. Reflections are your own notes and include the source of feedback.
 - The ten-minute practice can start with a study or a review. When you pass a short one, the next study in that lesson can follow while the warm-up has room. Song assignments have priority. The three-minute practice keeps the short routine. Reviews return after 1, 3, 7, 14 and 30 days of increasing separation, with at most one offered at a time.
@@ -64,9 +66,11 @@ Open **Path → Perform complete pieces** or choose **Performances** after the l
 
 **Practise** opens the selected work. The [adaptive coach](mastery.md) chooses a starting tempo, one skill to focus on and a passage to try. A successful lesson can lead straight into the same skill in a piece next time. Open **Adjust today → See the full session → Why this plan?** for the reasoning behind a timed lesson.
 
-Inside the two-minute focus, **Try in [piece]** opens the same skill on a bar from your goal piece or recent work. The coach can use a tricky change, a recent lesson or a saved bar. Choose **Continue daily** to rejoin the session. Your recap links back to the bar, hand and edition. [Bar practice](classical.md#explore-a-bar) is recorded separately from independent course checks.
+Inside a course lesson, **Try in [piece]** opens the same skill on a bar from your goal piece or recent work. The coach can use a tricky change, a recent lesson or a saved bar. Choose **Continue daily** to rejoin the session. Your recap links back to the bar, hand and edition. [Bar practice](classical.md#explore-a-bar) is recorded separately from independent course checks.
 
 Use **Adjust today** on the home screen to see the suggestion or change the focus for one session. The coach uses the assessment, goals, song queue, graded practice, recent takes and the review schedules of the four courses. A recent miss or unfinished lesson can bring a skill forward. If a skill has missed five completed course turns, the longest-waiting skill takes priority. Skips leave the rotation alone.
+
+Here’s an early ten-minute session on a course day. The [music and time split change with your level](mastery.md#how-practice-changes-with-your-level).
 
 | Time | What you do |
 | --- | --- |
@@ -78,7 +82,7 @@ Use **Adjust today** on the home screen to see the suggestion or change the focu
 | 90 sec | Return to the original. A clean first take lets you try it from memory with help available. |
 | 30 sec | Compare your takes, replay your variation and read one next step. |
 
-On a tune day, the tune takes the place of the course lesson and gets 4 minutes. Hear and play and Play along take 75 seconds each, and the return takes 1 minute. In stages 6 to 9 a set piece can lead instead, for 5½ minutes. **30, 45 and 60 minutes** add [longer blocks on your pieces](set-pieces.md#in-the-daily-session) after the recap.
+Tunes get four minutes in the first two stages and five in Stages 3–5. Set pieces can take six minutes in Stages 6–8 and six and a half from Stage 9. A shorter phrase and more guidance help after a break. Longer sessions add [blocks on your pieces](set-pieces.md#in-the-daily-session) after the recap.
 
 These times are guides. Finish your turn without a cutoff. The coach adjusts the remaining time and leaves room for a last take. The 3-minute session keeps the phrase activities and omits the separate course lesson. Both versions allow skips, pauses and an early finish.
 

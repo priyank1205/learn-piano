@@ -1,4 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { afterStudy } from './progress.ts';
+import {
+  afterMove,
+  passage,
+  startStudy,
+  nextInLesson,
+  nextCue,
+  type Focus,
+} from './sequence.ts';
+import { exampleStudy } from '../teaching/path.ts';
+import { preparation } from '../teaching/pathCoach.ts';
 import { Rehearsal } from '../daily/music.ts';
 import { DailyFlow } from '../daily/flow.ts';
 import { dailyPlan } from '../journey/plan.ts';
@@ -186,6 +197,84 @@ function row(studies: StudyAttempt[] = [], song?: SessionRow['song']): SessionRo
     rollingAccuracy: 0,
   };
 }
+it('builds every long study from playable groups, with repairs at both ends and no ear answer shown', () => {
+  for (const lesson of lessons)
+    for (const [index, study] of lesson.studies.entries()) {
+      const intro = preparation(lesson, index, exampleStudy(lesson, index));
+      const n = study.steps.length;
+      for (const focus of ['prepare' as const, 0, Math.floor(n / 2), n - 1]) {
+        let turn: Focus = focus;
+        let groups = 0;
+        while (turn !== undefined) {
+          const group = afterMove({ lesson, index }, intro, turn);
+          if (!group) break;
+          expect(++groups).toBeLessThan(7);
+          expect(lesson.kind).not.toBe('ear');
+          const part = passage(study, group);
+          expect(part.steps.length).toBeLessThan(n);
+          expect(part.steps[0]!.at).toBe(0);
+          expect(part.beats).toBeGreaterThan(part.steps.at(-1)!.at);
+          if (typeof focus === 'number') {
+            expect(group.from).toBeLessThanOrEqual(focus);
+            expect(group.from + group.size).toBeGreaterThan(focus);
+          }
+          const first = study.steps[group.from]!;
+          part.steps.forEach((s, j) => {
+            const source = study.steps[group.from + j]!;
+            expect(s.keys).toEqual(source.keys);
+            expect(s.at).toBeCloseTo(source.at - first.at);
+          });
+          turn = group;
+        }
+        if (lesson.kind !== 'ear' && n >= 12) expect(groups).toBeGreaterThan(0);
+      }
+    }
+});
+
+it('resumes exactly the next group, keeps corrected groups small and never gives preparation credit', () => {
+  const lesson = lessons.find((l) => l.id === 'concert-scales')!;
+  const target = { lesson, index: 0 },
+    key = studyKey(lesson, 0);
+  const intro = preparation(lesson, 0, exampleStudy(lesson, 0));
+  const group = afterMove(target, intro, 'prepare')!;
+  const data: StudyAttempt = {
+    ...attempt(key, 'practice'),
+    mode: 'guided',
+    preparation: 'first',
+    bpm: 58,
+  };
+  const path = () => journey({ path: { start: 'virtuoso' } }, [row([data])], now);
+  const resume = () => startStudy(path(), target, intro, now);
+  expect(resume()).toMatchObject({ focus: group, bpm: 58 });
+  data.preparation = 'join';
+  data.group = group;
+  data.repeatGroup = true;
+  expect(resume().focus).toEqual(group);
+  data.repeatGroup = false;
+  expect(resume().focus).toEqual(afterMove(target, intro, group));
+  data.result = 'pass';
+  data.mode = 'independent';
+  expect(path().completed.has(key)).toBe(false);
+});
+
+it('skips fluent setup and completed variations, but keeps the next independent check', () => {
+  const lesson = lessons.find((l) => l.id === 'concert-scales')!;
+  const map = journey(
+    { path: { start: 'virtuoso' } },
+    [row([attempt(studyKey(lesson, 0)), attempt(studyKey(lesson, 2))])],
+    now
+  );
+  const target = { lesson, index: 1 };
+  const intro = preparation(lesson, 1, exampleStudy(lesson, 1));
+  expect(startStudy(map, target, intro, now)).toMatchObject({
+    carry: true,
+    review: false,
+    focus: undefined,
+  });
+  expect(startStudy(map, target, intro, now + 8 * DAY_MS).focus).toBe('prepare');
+  expect(nextInLesson(target, map.completed)?.index).toBe(3);
+});
+
 it('uses first session evidence for placement but never grants unplayed credit', () => {
   const run = freshRun();
   expect(placement()).toBe(0);
@@ -247,10 +336,10 @@ it('starts every course near the stage a pianist picked', () => {
     now
   );
   expect(plan.focus).not.toBe('keys');
-  // What was skipped comes back once the rest is done, the nearest first.
+  // Finishing from this placement doesn't assign skipped introductory lessons.
   const done = new Set([3, 4, 5]);
   const next = () => nextFrom([0, 1, 2, 3, 4, 5], 3, (n) => !done.has(n));
-  expect(next()).toBe(2);
+  expect(next()).toBeUndefined();
   done.delete(4);
   expect(next()).toBe(4);
 });
@@ -264,7 +353,11 @@ it('requires every piece through the last stage and never waits for a written re
       for (const index of lesson.studies.keys()) {
         expect(map().active.next).toMatchObject({ index, lesson: { id: lesson.id } });
         expect(map().active.tune).toBeUndefined();
-        rows.push(row([attempt(studyKey(lesson, index))]));
+        const key = studyKey(lesson, index);
+        const next = afterStudy(map().active, key);
+        expect(nextCue(map(), map().active)).toBeTruthy();
+        rows.push(row([attempt(key)]));
+        expect(next.url).toBe(map().active.url);
       }
       for (const tune of tunesFor(stage.id).filter((t) => t.lesson === lesson.id)) {
         expect(map().active).toMatchObject({ title: tune.title, url: tuneUrl(tune) });

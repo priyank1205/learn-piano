@@ -53,6 +53,7 @@ export type Recording = {
   started: number;
 };
 export default function Recorder({
+  brief,
   project,
   concert,
   initial,
@@ -60,6 +61,7 @@ export default function Recorder({
   back,
   done,
 }: {
+  brief?: { href: string; cue: string; title: string };
   project?: TechniqueProject | ReturnType<typeof projectFor>;
   concert?: Work;
   initial: Setup;
@@ -105,6 +107,42 @@ export default function Recorder({
     );
 
   const empty = !music.steps.length;
+  if (brief)
+    return (
+      <>
+        <a href={brief.href} className="text-link">
+          ← Back to project
+        </a>
+        <h1>{brief.title}</h1>
+        <section className="pf-cover" style={artwork(s.song)}>
+          <small className="pf-label">
+            {piece(s.song).title} · {barLabel(s)}
+          </small>
+          <p>{brief.cue}</p>
+          {screen ? (
+            <p>
+              Connect a MIDI keyboard above, or return to the project to use an offline
+              recording.
+            </p>
+          ) : (
+            <div className="pf-row">
+              <button
+                className="primary"
+                disabled={busy || empty}
+                onClick={() => void start()}
+              >
+                <i className="pf-dot" /> Record at my pace
+              </button>
+            </div>
+          )}
+          <small>
+            Play freely. Choose Finish performance after the last note. This is a
+            listening take.
+          </small>
+          {(issue || message) && <p role="alert">{issue || message}</p>}
+        </section>
+      </>
+    );
   const target =
     project && selectionKey(s) === selectionKey(project.selection) ? project : undefined;
   return (

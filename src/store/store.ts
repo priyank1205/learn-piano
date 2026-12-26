@@ -427,31 +427,35 @@ class ProgressStore {
         ...(previous?.boundaries ?? []),
         {
           itemId: attempt.key,
-          drillId: attempt.rehearsal
-            ? 'piece-' + attempt.rehearsal.kind
-            : attempt.stagePiece
-              ? 'stage-piece'
-              : attempt.piece
-                ? 'set-piece'
-                : attempt.tune
-                  ? 'tune-book'
-                  : attempt.exam
-                    ? 'examination'
-                    : attempt.musicality
-                      ? 'musicality'
-                      : attempt.technique
-                        ? 'technique'
-                        : attempt.performance
-                          ? 'portfolio'
-                          : attempt.improv
-                            ? 'improvisation'
-                            : attempt.theory
-                              ? 'music-theory'
-                              : attempt.ear
-                                ? 'ear-training'
-                                : attempt.reading
-                                  ? 'sight-reading'
-                                  : 'curriculum',
+          drillId: attempt.proof
+            ? 'skill-check'
+            : attempt.repair
+              ? 'exam-practice'
+              : attempt.rehearsal
+                ? 'piece-' + attempt.rehearsal.kind
+                : attempt.stagePiece
+                  ? 'stage-piece'
+                  : attempt.piece
+                    ? 'set-piece'
+                    : attempt.tune
+                      ? 'tune-book'
+                      : attempt.exam
+                        ? 'examination'
+                        : attempt.musicality
+                          ? 'musicality'
+                          : attempt.technique
+                            ? 'technique'
+                            : attempt.performance
+                              ? 'portfolio'
+                              : attempt.improv
+                                ? 'improvisation'
+                                : attempt.theory
+                                  ? 'music-theory'
+                                  : attempt.ear
+                                    ? 'ear-training'
+                                    : attempt.reading
+                                      ? 'sight-reading'
+                                      : 'curriculum',
           from: previous?.events.length ?? 0,
           to: (previous?.events.length ?? 0) + events.length,
           promptReadyAt,
@@ -582,6 +586,15 @@ class ProgressStore {
     this.bufferRaw(item, rep);
     this.bump();
     return { row, state };
+  }
+
+  /** Read older drill results only when a pianist expands a visit. */
+  async sessionReps(sessionId: string) {
+    const keys = (await stores.repLog.keys())
+      .filter((key) => key.startsWith(sessionId + '#') || key.startsWith(sessionId + ':'))
+      .sort();
+    const rows = await Promise.all(keys.map((key) => stores.repLog.getItem<RepRow>(key)));
+    return rows.filter((r): r is RepRow => r?.sessionId === sessionId);
   }
 
   /** Write item states the scheduler changed without a rep (backlog postponing). */

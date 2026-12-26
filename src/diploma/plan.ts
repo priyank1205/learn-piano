@@ -25,6 +25,7 @@ export interface DiplomaState {
   intentions?: Record<string, string>;
 }
 export const recital = 'programme';
+export const recitalTitle = 'Diploma · Six-work recital';
 export const programme = [
   'mutopia-596',
   'mutopia-1211',

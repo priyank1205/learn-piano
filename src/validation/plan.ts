@@ -207,7 +207,10 @@ export function transfer(stage: number, rows: readonly SessionRow[], now: number
       last,
       prior,
       status,
-      href: '#/exam?stage=' + standing.stage + (status.open ? '&paper=' + paper : ''),
+      href:
+        status.repair && !status.repair.ready
+          ? status.repair.href
+          : '#/exam?stage=' + standing.stage + (status.open ? '&paper=' + paper : ''),
     };
   }
   return [line('reading'), line('piece'), line('ear'), line('technique')];

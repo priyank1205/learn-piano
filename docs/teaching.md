@@ -4,9 +4,11 @@ Open a lesson and choose **Guide me**. In a guided passage, **Help me here** pic
 
 ## Your first move
 
-Every new Path study starts with one short, optional exercise in both Path and Practise. For middle C, settle at the keyboard, put your right thumb just left of the pair of black keys and let the key rise. Later you might try only a crossing, the bass line or the inside voice. Use **Hear it** for a model. **Skip to study** goes straight to the full phrase.
+Path and Practise introduce a new movement with one short, optional exercise. For middle C, settle at the keyboard, put your right thumb just left of the pair of black keys and let the key rise. Later you might try only a crossing, the bass line or the inside voice. Use **Hear it** for a model. **Skip to study** goes straight to the full phrase.
 
-Finish by releasing the keys. Repeat the move or try the whole study. The walkthrough for the full study is available under **Guide me**. A wrong key in a short exercise offers **Work through it** for just those notes. The screen piano is a preview. On MIDI, a completed short exercise is saved as practice so you can pick up with the full study next time. It never changes the pass mark or delays a review.
+Release the keys to finish. Add the missing notes of a chord before moving on, or join a short group to more of the score. For example, a long scale can grow from five changes to ten. Choose **Full study** whenever you feel ready. A slip offers **Work through it** for just those notes.
+
+MIDI saves the group as practice. Come back to the same group after a correction or continue with the next one after a clean attempt. Only the complete study can earn a pass. The screen piano is a temporary preview.
 
 ## How a walkthrough works
 

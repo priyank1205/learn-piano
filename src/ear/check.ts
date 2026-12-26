@@ -11,6 +11,7 @@ import type { Exercise } from './music.ts';
 import type { EarEvidence } from './lessons.ts';
 
 export type Result = {
+  issue?: 'extra' | 'gap';
   accuracy: number;
   timing?: number;
   trouble?: number;
@@ -150,6 +151,8 @@ export function assess(
     accuracy,
     timing,
     trouble,
+    issue:
+      slip.status === 'extra' ? 'extra' : slip.status === 'missing' ? 'gap' : undefined,
     focus: rhythm ? 'rhythm' : slip.expected.length > 1 ? 'chord' : 'pitch',
     cue,
   };

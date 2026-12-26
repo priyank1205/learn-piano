@@ -3,6 +3,7 @@ import type { Part } from '../reading/music.ts';
 import type { SessionRow } from '../store/types.ts';
 import { dayStart, daysBetween } from '../store/weeks.ts';
 import { tunes, type Tune } from './tunes.ts';
+import { easier, faster } from '../teaching/pace.ts';
 
 export interface TuneEvidence {
   id: string;
@@ -99,6 +100,21 @@ export function tuneProgress(tune: Tune, all: readonly StudyAttempt[], now: numb
   const days = [...new Set(clears.map((a) => dayStart(a.ts)))];
   const last = attempts.at(-1);
   const lastClear = clears.at(-1);
+  const run = attempts.findLast(
+    (a) =>
+      a.mode === 'timed' &&
+      a.tune?.bar === undefined &&
+      a.tune?.part === wholePart(tune) &&
+      a.bpm
+  );
+  const startBpm = !run?.bpm
+    ? tempoAt(tune, 0)
+    : run.result === 'retry'
+      ? easier(run.bpm)
+      : run.tune!.accuracy >= passMarks.accuracy &&
+          (run.tune!.pulse ?? 0) >= passMarks.pulse
+        ? faster(run.bpm, tempoAt(tune, 1))
+        : easier(run.bpm);
   const age = lastClear ? daysBetween(lastClear.ts, now) : 0;
   const wait = [3, 10, 30, 60][Math.min(days.length, 4) - 1];
   return {
@@ -108,7 +124,7 @@ export function tuneProgress(tune: Tune, all: readonly StudyAttempt[], now: numb
     done: steps.slice(0, reached),
     next: steps[Math.min(reached, steps.length - 1)]!,
     passed: clears.length > 0,
-    pace: ready || clears.length ? 1 : 0,
+    startBpm,
     best: clears.reduce((n, a) => Math.max(n, a.bpm ?? 0), 0) || undefined,
     last,
     /** Days past its next return. Below zero means not yet. */

@@ -154,18 +154,27 @@ export function demonstration(cues: Cue[], bpm: number): ClipNote[] {
   );
 }
 
-/** An original broken-chord part, below the learner. Each figure resolves into the next bass.
- * Schedule a whole pass in seconds on the same audio clock as the cue lights. */
+/** Double a study quietly once per click. The introductory phrases have
+ * broken chords. Both follow the same audio clock as the cue lights. */
 export function accompaniment(cues: Cue[], bpm: number, beatsPerCue: number): ClipNote[] {
   const beat = 60 / bpm;
   const pattern = beatsPerCue === 1 ? [0, 2] : [0, 2, 1, 2];
   return cues.flatMap(({ bass }, i) =>
-    pattern.map((degree, j) => ({
-      pitch: bass[degree]!,
-      at: (i * beatsPerCue + j / 2) * beat,
-      duration: (j === 0 ? 1.4 : 0.72) * beat,
-      gain: [0.61, 0.27, 0.39, 0.24][j]!,
-    }))
+    bass.length === 1
+      ? [
+          {
+            pitch: bass[0]!,
+            at: i * beatsPerCue * beat,
+            duration: 0.85 * beat,
+            gain: 0.39,
+          },
+        ]
+      : pattern.map((degree, j) => ({
+          pitch: bass[degree]!,
+          at: (i * beatsPerCue + j / 2) * beat,
+          duration: (j === 0 ? 1.4 : 0.72) * beat,
+          gain: [0.61, 0.27, 0.39, 0.24][j]!,
+        }))
   );
 }
 
@@ -323,7 +332,8 @@ export function takeaway(
   before: Take | null,
   after: Take | null,
   played: boolean,
-  focus: Focus
+  focus: Focus,
+  study?: readonly Cue[]
 ) {
   if (!before || !after)
     return before || after
@@ -340,6 +350,16 @@ export function takeaway(
   if (after.corrections > before.corrections)
     return 'Try the same phrase a little slower next time. Listen for where you paused.';
   if (!after.corrections) {
+    if (study) {
+      if (!after.assisted && before.assisted)
+        return 'You played the whole group without key lights this time.';
+      if (
+        study.every((c) => c.keys.length === 1) &&
+        spacing(after) < spacing(before) - 0.05
+      )
+        return 'The space between notes was more even on the last take.';
+      return 'Both takes were free of corrections. Listen for where the line feels most settled.';
+    }
     if (focus === 'rhythm') {
       if (spacing(after) < spacing(before) - 0.05)
         return 'Your four taps were more evenly spaced on the latest take.';

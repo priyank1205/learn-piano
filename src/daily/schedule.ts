@@ -1,4 +1,5 @@
 import { interruption, stepName, lessonName, phraseName } from './steps.ts';
+import { pickedStage } from '../curriculum/entry.ts';
 import { nextCheck, checkUrl, validVisit } from '../teaching/returns.ts';
 import { aspectName, nextTransfer, sizeOf } from '../keyboard/range.ts';
 import { isOwn } from '../lesson/plan.ts';
@@ -6,7 +7,8 @@ import { practiceFor, reviewFocus } from '../exam/review.ts';
 import { stageOf, UPPER } from '../lesson/stages.ts';
 import { recordUrl, trainingUrl } from '../performance/plan.ts';
 import { piece } from '../song/catalog.ts';
-import { afterDays } from '../mastery/progression.ts';
+import { afterDays, repairTask } from '../mastery/progression.ts';
+import { examPlan } from '../exam/plan.ts';
 import { preferences, freeDay } from '../planner/preferences.ts';
 import { nextPerformance } from '../recital/plan.ts';
 import { workUrl } from '../recital/programmes.ts';
@@ -37,6 +39,7 @@ export type Activity = {
   id: string;
   area:
     | 'artistry'
+    | 'independence'
     | 'musicianship'
     | 'coaching'
     | 'range'
@@ -68,6 +71,8 @@ export type CoachState = {
   today?: Today & { ts: number };
   visit?: Visit;
   history?: Reflection[];
+  /** Older reflections stay in the log, outside the coach's working window. */
+  earlier?: Reflection[];
   teacher?: { id: string; ts: number; due?: number; retest: boolean; href: string };
 };
 export function choices(state: CoachState | undefined, now: number): Today {
@@ -114,9 +119,14 @@ export function reflect(
         ? afterDays(now, 2)
         : undefined;
   const record = { id, area, title, ts: now, outcome, due };
+  const history = [record, ...(state?.history ?? [])];
   return {
     ...cleared,
-    history: [record, ...(state?.history ?? [])].slice(0, 60),
+    history: history.slice(0, 60),
+    earlier:
+      history.length > 60
+        ? [...(state?.earlier ?? []), ...history.slice(60)]
+        : state?.earlier,
     teacher:
       area === 'teacher'
         ? { id, ts: now, due, retest: outcome === 'steady', href }
@@ -292,16 +302,55 @@ function decide(
     });
   }
   const check = coach.checkpoint;
+  if (total >= 10 && coach.proof)
+    options.push({
+      ...coach.proof,
+      area: 'stage',
+      why: 'A separate check on fresh music. Your lesson progress stays saved.',
+      priority: 74,
+    });
   if (check?.task) {
     const t = check.task;
     options.push({
       ...t,
-      id: 'stage:' + check.stage.stage.id + ':' + t.id,
+      id:
+        t.kind === 'repair'
+          ? 'repair:' + t.id + ':' + t.repairPhase
+          : 'stage:' + check.stage.stage.id + ':' + t.id,
       area: 'stage',
       why: 'Stage ' + (check.stage.number + 1),
       href: t.href + '&checkpoint=' + check.stage.stage.id,
       priority: 80,
     });
+  } else if (total >= 10 && (s.path?.checkLater?.midi ?? 0) <= now) {
+    // Papers can also be taken directly, before the end of a stage or
+    // during Diploma. Keep a route back to those independent attempts.
+    const candidates = examPlan(rows, now)
+      .stages.slice(pickedStage(s))
+      .flatMap((st) =>
+        st.status.flatMap((p) => {
+          const r = p.repair;
+          if (
+            !r ||
+            p.tomorrow ||
+            r.waiting ||
+            (s.path?.checkLater?.[r.stage + '/' + r.paper] ?? 0) > now
+          )
+            return [];
+          return [r];
+        })
+      )
+      .sort((a, b) => b.lastTs - a.lastTs);
+    const r = candidates[0];
+    if (r)
+      options.push({
+        ...repairTask(r),
+        area: 'stage',
+        id: 'repair:' + r.stage + '/' + r.paper + ':' + r.phase,
+        why: 'A short return to the last missed paper.',
+        priority: 80,
+        ...(r.ready ? { label: 'Unseen exam', href: r.link } : {}),
+      });
   }
   if (total >= 10) {
     const teacher = teacherTask(input, coach);
@@ -359,6 +408,23 @@ function decide(
       if (today.later?.includes(task.id)) return [];
       const recent = history.find((h) => h.area === task.area);
       const tried = history.find((h) => h.id === task.id);
+      // If a repair is still open after a visit, give ordinary practice
+      // a turn. A successful join gets its cold return on the very next day.
+      if (task.id.startsWith('repair:') && tried && daysBetween(tried.ts, now) < 2)
+        return [];
+      // Keep new lessons moving while closing earlier stages. A paper set
+      // already under way has a deadline. A cold retest also keeps its turn.
+      if (
+        regularDue &&
+        task.area === 'stage' &&
+        last.area === 'stage' &&
+        check?.task?.kind !== 'repair' &&
+        !(
+          check?.task?.kind === 'exam' &&
+          (check.exam.count > 0 || check.exam.status.some((p) => p.repair?.ready))
+        )
+      )
+        return [];
       const retry = tried?.outcome === 'again';
       const ts = Math.max(task.last ?? 0, recent?.ts ?? 0);
       const age = ts ? daysBetween(ts, now) : 14;
@@ -391,6 +457,7 @@ export function planDay(
     upper ||
     s.live?.active ||
     s.independent?.active ||
+    s.independence?.active ||
     s.musicianship?.active ||
     s.ensemble?.active ||
     s.concert?.pinned ||

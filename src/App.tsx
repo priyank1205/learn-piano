@@ -18,9 +18,11 @@ import { practicePlan } from './first/profile.ts';
 import { counts, store, useProgressStore } from './store/index.ts';
 
 const ProgressCheck = lazy(() => import('./validation/Progress.tsx'));
+const History = lazy(() => import('./history/History.tsx'));
 const Live = lazy(() => import('./live/Studio.tsx'));
 const Concert = lazy(() => import('./concert/Studio.tsx'));
 const Artistry = lazy(() => import('./artistry/Studio.tsx'));
+const Independence = lazy(() => import('./independence/Studio.tsx'));
 const Musicianship = lazy(() => import('./musicianship/Studio.tsx'));
 const Ensemble = lazy(() => import('./ensemble/Ensemble.tsx'));
 const Diploma = lazy(() => import('./diploma/Diploma.tsx'));
@@ -208,6 +210,7 @@ export default function App() {
                   route === '/live' ||
                   route === '/concert' ||
                   route === '/artistry' ||
+                  route === '/independence' ||
                   route === '/musicianship' ||
                   route === '/ensemble' ||
                   route === '/diploma' ||
@@ -230,6 +233,8 @@ export default function App() {
   useEffect(() => {
     session.shiftMs = shift;
   }, [shift]);
+  const professional =
+    query.has('professional') || query.has('application') || query.has('brief');
   useEffect(() => {
     document.title =
       (first
@@ -240,46 +245,50 @@ export default function App() {
             ? 'Concert readiness'
             : route === '/live'
               ? 'Live performance'
-              : route === '/artistry'
-                ? 'Independent artistry'
-                : route === '/musicianship'
-                  ? 'Advanced musicianship'
-                  : route === '/ensemble'
-                    ? 'Ensemble playing'
-                    : route === '/diploma'
-                      ? 'Diploma studio'
-                      : route === '/performance'
-                        ? 'Performance studio'
-                        : route === '/portfolio'
-                          ? 'Performance portfolio'
-                          : route === '/add'
-                            ? 'Add a song'
-                            : route === '/musicality'
-                              ? 'Musicality'
-                              : route === '/technique'
-                                ? 'Technique'
-                                : route === '/improv'
-                                  ? 'Improvisation'
-                                  : route === '/roadmap'
-                                    ? 'Your piano roadmap'
-                                    : route === '/planner'
-                                      ? 'Your plan'
-                                      : route === '/exam'
-                                        ? 'Stage exams'
-                                        : route === '/reading'
-                                          ? 'Sight-reading'
-                                          : route === '/tunes' || route === '/piece'
-                                            ? route === '/tunes'
-                                              ? 'Tune book'
-                                              : own
-                                                ? 'Your pieces'
-                                                : 'Set pieces'
-                                            : route === '/theory'
-                                              ? 'Music theory'
-                                              : route === '/ear'
-                                                ? 'Ear training'
-                                                : current.label) + ' · Learn Piano';
-  }, [current, first, route, own]);
+              : route === '/independence'
+                ? 'Concert-level independence'
+                : route === '/artistry'
+                  ? 'Independent artistry'
+                  : route === '/musicianship'
+                    ? professional
+                      ? 'Professional musicianship'
+                      : 'Advanced musicianship'
+                    : route === '/ensemble'
+                      ? 'Ensemble playing'
+                      : route === '/diploma'
+                        ? 'Diploma studio'
+                        : route === '/performance'
+                          ? 'Performance studio'
+                          : route === '/portfolio'
+                            ? 'Performance portfolio'
+                            : route === '/add'
+                              ? 'Add a song'
+                              : route === '/musicality'
+                                ? 'Musicality'
+                                : route === '/technique'
+                                  ? 'Technique'
+                                  : route === '/improv'
+                                    ? 'Improvisation'
+                                    : route === '/roadmap'
+                                      ? 'Your piano roadmap'
+                                      : route === '/planner'
+                                        ? 'Your plan'
+                                        : route === '/exam'
+                                          ? 'Stage exams'
+                                          : route === '/reading'
+                                            ? 'Sight-reading'
+                                            : route === '/tunes' || route === '/piece'
+                                              ? route === '/tunes'
+                                                ? 'Tune book'
+                                                : own
+                                                  ? 'Your pieces'
+                                                  : 'Set pieces'
+                                              : route === '/theory'
+                                                ? 'Music theory'
+                                                : route === '/ear'
+                                                  ? 'Ear training'
+                                                  : current.label) + ' · Learn Piano';
+  }, [current, first, route, own, professional]);
   if (
     welcome ||
     ((first || route === '/daily' || opening || raw === '/practice-plan') &&
@@ -404,6 +413,7 @@ export default function App() {
             route === '/planner' ||
             route === '/diploma' ||
             route === '/artistry' ||
+            route === '/independence' ||
             route === '/musicianship' ||
             route === '/ensemble' ||
             route === '/live' ||
@@ -427,6 +437,8 @@ export default function App() {
                   <Concert key={query.toString()} query={query} />
                 ) : route === '/artistry' ? (
                   <Artistry />
+                ) : route === '/independence' ? (
+                  <Independence key={query.toString()} query={query} />
                 ) : route === '/musicianship' ? (
                   <Musicianship key={query.toString()} query={query} />
                 ) : route === '/ensemble' ? (
@@ -527,6 +539,14 @@ export default function App() {
             </Suspense>
           ) : route === '/play' ? (
             <HudScreen />
+          ) : route === '/journey' && query.has('history') ? (
+            <Suspense fallback={<p aria-busy="true">Opening practice history…</p>}>
+              {s.status === 'ready' ? (
+                <History key={query.toString()} query={query} />
+              ) : s.status === 'error' ? (
+                <p role="alert">Couldn’t load your history. Reload to try again.</p>
+              ) : null}
+            </Suspense>
           ) : route === '/journey' && query.has('progress') ? (
             <Suspense fallback={<p aria-busy="true">Opening your checks…</p>}>
               {s.status === 'ready' ? (

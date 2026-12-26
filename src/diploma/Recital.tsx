@@ -23,7 +23,7 @@ export default function Recital({ plan, now }: { plan: Programme; now: number })
         <h2>{finished ? 'Programme complete' : 'One uninterrupted set'}</h2>
         <p>
           {finished
-            ? 'Keep it in your hands. Take your next programme to a teacher for a fresh perspective.'
+            ? 'Your six works are ready for a concert-readiness check. Confirm your programme and see which evidence to collect next.'
             : next
               ? 'Plan your transitions now. Finish the nine works before logging the full recital.'
               : 'Invite a listener. Play the whole programme on two different days, with a teacher at one performance.'}
@@ -35,8 +35,11 @@ export default function Recital({ plan, now }: { plan: Programme; now: number })
             </a>
           )}
           <button onClick={() => window.print()}>Print programme</button>
-          <a className="text-link" href="#/concert?diploma">
-            Assess this recital →
+          <a
+            className={finished ? 'action primary' : 'text-link'}
+            href="#/concert?diploma"
+          >
+            {finished ? 'Check concert readiness' : 'Assess this recital'} →
           </a>
         </div>
       </section>

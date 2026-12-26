@@ -53,6 +53,8 @@ export type Project = {
 };
 export type State = {
   active?: boolean;
+  professional?: import('./professional.ts').ProfessionalState;
+  applications?: import('./applications.ts').ApplicationsState;
   // A revealed or attempted line stays assisted if restarted in the same
   // key today. A resumed in-progress take keeps its original flags.
   exposed?: Record<string, number>;

@@ -1,0 +1,18 @@
+.ci-stage .ci-stage-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+.ci-stage input:is([type='number'], [type='date']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 10px 12px;
+  background: #121318;
+  border: 1px solid var(--glass-line);
+  color: var(--ink);
+  color-scheme: dark;
+  font: 400 16px/1.5 var(--sans);
+  border-radius: 10px;
+}

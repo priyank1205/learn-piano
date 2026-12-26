@@ -32,4 +32,30 @@ Select **Add to daily practice** or **Adjust today → Studios in my rotation �
 - Play the creative response live for a transfer check. Its first attack at each change, allowing an anticipation of 0.18 beats, supplies the outline. Extra notes stay audible. The app checks the stated constraint and requires a replay and your listening judgement. It cannot decide artistic quality, tone, voicing or stylistic authenticity.
 - This device keeps unfinished steps, summaries, the three latest completed versions per study and four reflections per project. Replays use note events, timing and releases. They contain no microphone audio. No course grades or concert-readiness checks are awarded.
 
-Run `npm test -- src/musicianship src/daily/schedule.test.ts` for the listening, capture, analysis, interpretation, creation and scheduling checks.
+## Professional musicianship
+
+Open **Path → Professional musicianship** or `#/musicianship?professional`. Start with **Fit a singer’s range**. A vocal coach wants the words to carry. Listen to the score and compare two different touches. When the singer asks for a lower key, transpose the melody and play your own echo over the new accompaniment.
+
+Each ten-minute brief has four steps. You can leave after a saved step or a complete take.
+
+1. **Understand**. Listen to the whole texture. Follow one voice and explain the harmony, rhythm or form. If you miss, use the listening cue, isolate the line or slow down.
+2. **Interpret**. Play the marked part twice. Listen to both versions with the other voices, then choose one and explain what you heard. You can redo either reading.
+3. **Adapt**. Read the changed request. Compare the original score with the new backing. Play the missing line in the requested register at your own pace. Choose **Show me how** to reveal the notes and hear them slowly.
+4. **Create**. Sketch one note per change or play live after four clicks. Listen back. Revise your idea, compare it with the first version or mark it for more work.
+
+| Studio briefs | In your own repertoire |
+| --- | --- |
+| Fit a singer’s range and cue a choir | Give a singer an entrance, then change the timing of the handoff. |
+| Change harmonic colour and make a rehearsal cut | Reharmonise a phrase to change its character. |
+| Bring out a hidden tune and substitute a dominant | Reduce a texture to make room for a soloist. |
+| Reverse a scene and develop a hook | Write a short encore, then compress it while keeping its identity. |
+
+**In a piece** lets you choose library bars or bring your own score. Save your plan and record a first version. On another day, respond to the changed request and record again. Compare both, capture your own or a listener’s feedback, then record a specific revision. A MIDI take must match the passage and postdate the relevant decision. You can also record offline, listen and save your observations. Listener and teacher notes are self-reported.
+
+**Prioritise in daily practice** includes these briefs in the Musicianship rotation. An active studio can also introduce them after all 16 guided studies have been explored. The coach can resume a brief or suggest a repertoire project after its two briefs. Turn prioritisation off to return to guided studies.
+
+**Independent** requires a previous all-MIDI run and all four checks together on a later local day, in another key on the paired passage. Answer on the first try, demonstrate a measurable contrast, match the new line and its relative rhythm on your first complete take without revealing it, then meet the creative constraint live without a hint. Land within 0.18 beats of each change. Fills can go between changes. Leave the final arrival as the last attack. Replay and judge the result. Screen work, assisted attempts and same-day repeats are practice.
+
+The latest three versions per brief remain playable on this device. Find earlier results in **Journey → Practice history**. The checks describe specific musical tasks. They cannot certify professional artistry or concert readiness.
+
+Run `npm test -- src/musicianship src/daily/schedule.test.ts` for the listening, capture, analysis, interpretation, adaptation, creation and scheduling checks.

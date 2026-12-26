@@ -2,6 +2,16 @@
 
 Open **Journey → Performance portfolio** or use the link on a piece. Start with one bar. Even a take with a slip is worth keeping.
 
+## Practice history
+
+Open **Journey → Practice history** (`#/journey?history`). You can also tap a played date on Tonight or follow the link after daily practice. The card at the top uses the daily coach’s current plan, including a rest day or a session you can resume.
+
+- **Activity** shows saved sessions and separate records such as teacher feedback. Search for a title, a skill or a note. Try “fur elise” and choose **With recordings**. Open a row to hear a take, inspect individual drill answers or return to the exercise.
+- **Progress** shows the first time you passed a check, successful retries and changes in note accuracy when comparable takes exist on different days. Choose 7 days, 30 days or all time. Your current stage requirements and six skill goals stay visible across periods. Open a skill to see its evidence.
+- **Revisit** gathers the latest unresolved checks, teaching follow-ups and portfolio notes marked for practice. A matching pass clears a retry. Mark a feedback note done in the portfolio. A practice group or a guided attempt cannot clear a full independent check.
+
+Totals use each saved session once, on the local date it started. Standalone reviews and sketches appear separately and add no minutes. Search narrows the list. It leaves the period totals intact. Historical entries come from this browser and its imported backups. The app cannot recover unsaved previews or details already replaced before history was added.
+
 ## Hear a change in two minutes
 
 1. Choose **Für Elise**, **Right hand**, bars **1–2**. Press **Hear score**.

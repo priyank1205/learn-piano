@@ -38,3 +38,16 @@ Your **voice journal** keeps your choices, reflections, optional listener commen
 - Acoustic playing and comparisons from memory are self-reports. Ask a listener what they heard before sharing your intention. You can write down their words.
 - Progress measures projects you report completing independently. It does not certify artistic quality or affect piano grades, exam passes or concert readiness.
 - Work is saved in this browser. Used library scores and generated pages feed the app’s familiar-music checks. Only you can tell whether you have studied music elsewhere.
+
+## Concert-level independence
+
+Open **Path → Explore → Concert-level independence** or `#/independence`. Pick a complete piece or movement you can read slowly. Use **With guidance** for examples or **Score only** to work out a plan away from the screen. You can bring back guidance and keep your progress.
+
+1. **Learn.** Print a library study copy or bring a book or PDF. Check the markings against your performance edition. Decide how the piece should sound, divide it into sections and choose a restart cue for each one. Test each join, then time one whole run.
+2. **Diagnose.** Find the first place the result surprised you. For example, if the tune disappears, try leaving out a middle voice at the same tempo. Predict what will change before trying it. If that test supports your idea, bring the voice back more quietly and check whether you can follow the tune through the whole phrase.
+3. **Recall.** On a later day, start inside the piece before warming up. Play it through with the app closed. Save what you heard before looking back at your prediction. If the restart or repair slips, try a new test and check again another day.
+4. **Perform.** Set the programme, room, time limit and recovery points. Give two uninterrupted dress runs within the limit on separate days. Recovering a slip in time counts. After a breakdown, adjust one thing and start a fresh pair. Choose whether to revise, give a private mock concert or perform for an audience on a later day. Compare what happened with rehearsal and keep one lesson for your next unfamiliar score.
+
+**View or download my notes** gives you a text copy for the piano. Your current plan and cues come first, followed by the dated journal. **Switch score → Set aside** keeps your place. **Add to daily practice** lets the coach offer a step when there’s enough time. Completed projects show recurring problems and the changes you reported holding up on another day.
+
+The journal records your observations and any feedback you enter. It distinguishes guided work, self-directed work, private performances and audience performances. It cannot listen to an off-screen run or verify a teacher’s feedback. Grades and witnessed concert-readiness checks stay separate.

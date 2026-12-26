@@ -216,7 +216,9 @@ function Transfer({ p, now }: { p: ProgressPlan; now: number }) {
                   : 'No independent result yet'}
               </small>
             </div>
-            <span>{status.open ? 'Try paper' : 'See exam'} →</span>
+            <span>
+              {status.open ? 'Try paper' : status.repair ? 'Practise' : 'See exam'} →
+            </span>
           </a>
         ))}
         <a className="proof-row" href={programmeUrl(p.stage)}>

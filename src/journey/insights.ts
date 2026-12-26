@@ -8,6 +8,7 @@ import { median } from '../stats.ts';
 import { intervalSemitones } from '../theory.ts';
 import { count } from '../words.ts';
 import { pieceFor, sequence, type Recording } from './plan.ts';
+import { studies } from '../daily/etudes.ts';
 import type { NodeProgress } from '../schedule/mastery.ts';
 
 export const dateLabel = (ts: number) =>
@@ -18,7 +19,7 @@ export const dateLabel = (ts: number) =>
   });
 
 export function phraseId(row: Recording) {
-  return row.skill + (row.alternate ? '-b' : '-a');
+  return row.etude ?? row.skill + (row.alternate ? '-b' : '-a');
 }
 
 export function phraseGroups(rows: readonly Recording[]) {
@@ -121,7 +122,12 @@ export function weekStory(
       if (change < 5 || early - late < 150) continue;
       return {
         headline:
-          sequence(pieceFor(skill, alternate).cues) + ' took ' + change + '% less time.',
+          (group[0]!.etude
+            ? pieceFor(skill, alternate, group[0]!.etude).title
+            : sequence(pieceFor(skill, alternate).cues)) +
+          ' took ' +
+          change +
+          '% less time.',
         detail:
           'Median time from first note to last fell from ' +
           (early / 1000).toFixed(1) +
@@ -166,7 +172,7 @@ export function weekStory(
           recalled.song +
           '” without key guides or extra notes.',
       };
-    const phrase = pieceFor(recalled.skill, recalled.alternate);
+    const phrase = pieceFor(recalled.skill, recalled.alternate, recalled.etude);
     return {
       headline: 'You remembered the opening without key guides.',
       detail:
@@ -177,7 +183,7 @@ export function weekStory(
   }
   const latest = played.findLast((r) => r.ts >= start);
   if (latest) {
-    const name = pieceFor(latest.skill, latest.alternate).title;
+    const name = pieceFor(latest.skill, latest.alternate, latest.etude).title;
     const previousTake = played.findLast(
       (r) => r.ts < start && r.ts >= previous && phraseId(r) === phraseId(latest)
     );
@@ -287,6 +293,7 @@ export function skillMap(
 // An original eight-beat example of the musical use of the learner's chords.
 // It is always labelled as a demonstration, never a recording of their playing.
 export function arrangement(row: Recording) {
+  if (row.etude) return null;
   if (row.skill !== 'chords' && row.skill !== 'inversions') return null;
   if (row.final.corrections) return null;
   const cues = pieceFor(row.skill, row.alternate).cues;
@@ -310,6 +317,14 @@ export function milestone(group: Recording[]) {
     (r) => !r.final.corrections && (r.skill !== 'ear' || !r.final.assisted)
   );
   if (!row) return null;
+  const study = row.etude && studies.get(row.etude);
+  if (study)
+    return {
+      heading: study.title,
+      detail: study.next,
+      label: 'Hear the study',
+      notes: demonstration(study.cues, 68),
+    };
   const chords = arrangement(row);
   if (chords)
     return {

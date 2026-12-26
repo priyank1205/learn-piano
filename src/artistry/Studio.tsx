@@ -256,6 +256,11 @@ export default function Studio() {
         </details>
       )}
       {(!p || rest) && <Journal history={q.history} />}
+      {!p && (
+        <a className="ia-drawer" href="#/independence">
+          From unfamiliar score to concert · Work independently →
+        </a>
+      )}
     </section>
   );
 }

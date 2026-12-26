@@ -31,7 +31,8 @@ import { useAudition } from '../song/useAudition.ts';
 import Icon from '../Icon.tsx';
 import LeanNote from '../keyboard/LeanNote.tsx';
 import { stageOf, studyKey, studyUrl, stageUrl, subjects } from './syllabus.ts';
-import { journey, type Target, type StudyAttempt } from './progress.ts';
+import { afterStudy, journey, type Target, type StudyAttempt } from './progress.ts';
+import { afterMove, nextInLesson, passage, startStudy, type Focus } from './sequence.ts';
 import { names, repair, repairStart, demonstration, beatLabel } from './patterns.ts';
 import {
   allowance,
@@ -51,10 +52,9 @@ interface Props extends Target {
     preview: boolean;
     leave: (elapsed: number) => void;
     /** The next study of this lesson, while the warm-up has room for it. */
-    more?: Target & { start: (elapsed: number) => void };
+    more?: (target: Target, elapsed: number) => void;
   };
 }
-type Focus = 'prepare' | number | undefined;
 type Clock = { kind: 'listen' | 'test'; start: number; end: number };
 type Saved = { attempt: StudyAttempt; events: NormalizedEvent[]; origin: number };
 
@@ -69,8 +69,6 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
   const s = useProgressStore();
   const [now] = useState(Date.now);
   const [atStart] = useState(() => journey(s.settings, s.sessions, now));
-  const previous = atStart.latest.get(key);
-  const review = atStart.completed.has(key);
   const device = useMidiState();
   const [preview, setPreview] = useState(daily?.preview ?? !device.connectedInput);
   const [paused, pause] = useState(false);
@@ -79,26 +77,30 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
     [lesson, index]
   );
   const details = useMemo(() => studyDetails(lesson, study), [lesson, study]);
-  const firstMove: Focus = review
-    ? undefined
-    : !previous
-      ? 'prepare'
-      : previous.result !== 'pass' && previous.trouble !== undefined
-        ? lesson.kind === 'ear'
-          ? 'prepare'
-          : previous.trouble
-        : undefined;
-  const [loop, setLoop] = useState<Focus>(firstMove);
+  const [start] = useState(() => startStudy(atStart, { lesson, index }, intro, now));
+  const { last: previous, review } = start;
+  const [loop, setLoop] = useState<Focus>(start.focus);
+  const joining = typeof loop === 'object';
+  const wider = afterMove({ lesson, index }, intro, loop);
   const warm = loop === 'prepare';
   const small = loop !== undefined;
   const normalLights = !review && lesson.kind !== 'ear' && lesson.kind !== 'read';
-  const [guided, guide] = useState(small || normalLights);
-  const [bpm, tempo] = useState(() => startingTempo(study, previous));
+  const [guided, guide] = useState(
+    small || (!start.carry && normalLights && previous?.mode !== 'timed')
+  );
+  const [bpm, tempo] = useState(start.bpm);
   const [increase, offerIncrease] = useState(false);
   const [heard, hear] = useState(false);
   const current = useMemo(
-    () => (warm ? intro.study : typeof loop === 'number' ? repair(study, loop) : study),
-    [study, loop, warm, intro]
+    () =>
+      warm
+        ? intro.study
+        : typeof loop === 'number'
+          ? repair(study, loop)
+          : joining
+            ? passage(study, loop)
+            : study,
+    [study, loop, warm, intro, joining]
   );
   // Anchor the keys to the whole study so the same letter plays the same
   // pitch through preparation, the full phrase and a repair.
@@ -111,7 +113,8 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
       ),
     [lesson.kind, study, intro]
   );
-  const offset = typeof loop === 'number' ? repairStart(study, loop) : 0;
+  const offset =
+    typeof loop === 'number' ? repairStart(study, loop) : joining ? loop.from : 0;
   const [hand, setHand] = useState(() => new Rehearsal());
   const [, paint] = useReducer((n) => n + 1, 0);
   const [wrong, miss] = useState<number>();
@@ -172,41 +175,46 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
     ? ear
       ? 'Separate example'
       : 'First move'
-    : loop !== undefined
-      ? 'Tricky change'
-      : test
-        ? 'Timing check'
-        : guided
-          ? 'Guided practice'
-          : 'Independent';
+    : joining
+      ? current.steps.length === 1
+        ? 'One chord'
+        : 'Join the phrase'
+      : loop !== undefined
+        ? 'Tricky change'
+        : test
+          ? 'Timing check'
+          : guided
+            ? 'Guided practice'
+            : 'Independent';
   const spare = allowance(study.steps.length).slips;
   const more =
-    daily?.more &&
-    !review &&
-    !atStart.completed.has(studyKey(daily.more.lesson, daily.more.index))
-      ? daily.more
+    daily?.more && !review
+      ? nextInLesson({ lesson, index }, atStart.completed)
       : undefined;
   const next = stage.lessons[stage.lessons.indexOf(lesson) + 1];
   const here = atStart.stages.find((p) => p.stage === stage)!;
+  const onward = afterStudy(here, key);
   const tune = here.optional
     ? undefined
     : here.tunes.find((t) => !t.passed && t.tune.lesson === lesson.id)?.tune;
-  const nextUrl =
-    review && !preview
+  const nextUrl = !preview
+    ? review && here.done
       ? '#/path'
-      : index + 1 < lesson.studies.length
-        ? studyUrl(lesson, index + 1)
-        : tune
-          ? tuneUrl(tune)
-          : next
-            ? studyUrl(next, 0)
-            : stageUrl(stage);
-  const nextTitle =
-    review && !preview
+      : onward.url
+    : index + 1 < lesson.studies.length
+      ? studyUrl(lesson, index + 1)
+      : tune
+        ? tuneUrl(tune)
+        : next
+          ? studyUrl(next, 0)
+          : stageUrl(stage);
+  const nextTitle = !preview
+    ? review && here.done
       ? 'Your learning path'
-      : index + 1 < lesson.studies.length
-        ? lesson.studies[index + 1]!.title
-        : (tune?.title ?? next?.title ?? 'Stage project');
+      : onward.title
+    : index + 1 < lesson.studies.length
+      ? lesson.studies[index + 1]!.title
+      : (tune?.title ?? next?.title ?? 'Stage project');
   const pending = target.keys.filter((k) => !hand.selected.includes(k));
   const targetNames = names(target.keys, current);
 
@@ -265,7 +273,9 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
         ms,
         mode: timed ? 'timed' : guided ? 'guided' : 'independent',
         bpm: pace ? bpm : undefined,
-        preparation: small ? (warm ? 'first' : 'repair') : undefined,
+        preparation: small ? (warm ? 'first' : joining ? 'join' : 'repair') : undefined,
+        group: small && !warm ? { from: offset, size: current.steps.length } : undefined,
+        repeatGroup: (small && !warm && hand.corrections > 0) || undefined,
         result: feedback.result,
         trouble: feedback.trouble,
       },
@@ -444,9 +454,11 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
       ? offset + cursor === loop
         ? 'This was the tricky change. Find the keys before you play.'
         : 'Connect these notes gently. Keep the same space between beats.'
-      : warm
-        ? intro.action
-        : studyCue(lesson, index);
+      : joining
+        ? 'Keep the pulse steady as you join the notes.'
+        : warm
+          ? intro.action
+          : studyCue(lesson, index);
   const title = releasing
     ? 'Let the keys rise'
     : waiting
@@ -486,7 +498,10 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                 : 'Strike the notes together.'
               : preview && guided && !warm && target.keys.length > 1
                 ? 'Tap each highlighted note to build the chord.'
-                : detail?.hint || cue;
+                : detail?.hint ||
+                  (start.carry && !guided && !small && !cursor
+                    ? 'Same shape, new notes. Try without lights or break it down.'
+                    : cue);
   const exit = daily ? (
     result ? (
       <span />
@@ -561,24 +576,61 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               ? 'You found middle C'
               : ear
                 ? 'Now listen for it'
-                : 'Now join the phrase'}
+                : hand.corrections && !warm
+                  ? 'Smooth out this group'
+                  : wider?.size === total
+                    ? total === 1
+                      ? 'Add the middle note'
+                      : 'Add the other notes'
+                    : wider
+                      ? 'Add a little more'
+                      : 'Now join the phrase'}
           </h1>
           <p>
             {ear
               ? 'Listen for the same idea in a different example. The lights will be off.'
-              : result.message}
+              : !warm && hand.corrections
+                ? 'Try this group once without corrections, or move on when it feels easy.'
+                : wider?.size === total
+                  ? 'Keep the same shape. Play all the marked notes together.'
+                  : wider
+                    ? 'Keep the move you just played. Connect changes ' +
+                      (wider.from + 1) +
+                      '–' +
+                      (wider.from + wider.size) +
+                      ' at your pace.'
+                    : result.message}
           </p>
           {progressError}
           <div className="study-actions">
             <button
-              className="primary"
+              className={hand.corrections && !warm ? '' : 'primary'}
               disabled={saving || !!failed}
-              onClick={() => reset(warm ? normalLights : true)}
+              onClick={() =>
+                wider ? reset(true, wider) : reset(warm ? normalLights : true)
+              }
             >
-              {ear ? 'Go to listening study' : 'Play the full study'}{' '}
+              {ear
+                ? 'Go to listening study'
+                : wider?.size === total
+                  ? total === 1
+                    ? 'Play the chord'
+                    : 'Add the notes'
+                  : wider
+                    ? 'Join ' + wider.size + ' changes'
+                    : 'Play the full study'}{' '}
               <Icon name="arrow" />
             </button>
-            <button disabled={saving} onClick={() => reset(true, loop)}>
+            {wider && (
+              <button disabled={saving} onClick={() => reset(normalLights)}>
+                Full study
+              </button>
+            )}
+            <button
+              className={hand.corrections && !warm ? 'primary' : ''}
+              disabled={saving}
+              onClick={() => reset(true, loop)}
+            >
               <Icon name="repeat" size={16} /> Repeat this move
             </button>
             {daily && (
@@ -655,7 +707,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                   <button
                     className="primary"
                     disabled={saving || !!failed}
-                    onClick={() => more.start(elapsed.current.total)}
+                    onClick={() => daily.more?.(more, elapsed.current.total)}
                   >
                     Next · {more.lesson.studies[more.index]!.title} <Icon name="arrow" />
                   </button>
@@ -758,7 +810,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
               <h1>
                 {typeof loop === 'number'
                   ? 'Revisit change ' + (loop + 1)
-                  : warm
+                  : warm || joining
                     ? current.title
                     : lesson.title}
               </h1>
@@ -771,7 +823,11 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
             (!small || wrong !== undefined) &&
             (!hand.cursor || guided) && (
               <Guide
-                id={small ? 'move/' + key + '/' + loop : 'path/' + key}
+                id={
+                  small
+                    ? 'move/' + key + '/' + (joining ? current.title : loop)
+                    : 'path/' + key
+                }
                 preview={preview}
                 cue={
                   wrong !== undefined && guided
@@ -784,7 +840,7 @@ export default function Studio({ lesson, index, visitRef, daily }: Props) {
                     ? { at: cursor, played: [wrong] }
                     : undefined
                 }
-                auto={!small && !review && !hand.cursor}
+                auto={!small && !review && !hand.cursor && !start.carry}
                 before={() => {
                   if (!guided && !ear) reset(true);
                   else suspendTake();

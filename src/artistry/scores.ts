@@ -1,17 +1,15 @@
 import { entryFor } from '../curriculum/entry.ts';
-import { familiar } from '../exam/draw.ts';
+import { familiarScores } from '../exam/draw.ts';
 import { pageOf, type Engraved } from '../lesson/score.ts';
 import { levels, readingPlan } from '../reading/levels.ts';
 import { arrangement, compose, newPage, type Page } from '../reading/music.ts';
-import { isSong, piece, songIds } from '../song/catalog.ts';
+import { piece, songIds } from '../song/catalog.ts';
 import { isCourse, type CourseId } from '../song/course/plan.ts';
 import type { SessionRow, Settings } from '../store/types.ts';
-import { attempts, key, phrases, type Source } from './plan.ts';
+import { key, phrases, type Source } from './plan.ts';
 
 export function sources(settings: Settings, rows: readonly SessionRow[], now: number) {
-  const used = familiar(rows, settings);
-  const titles = new Set(attempts(settings.independent).map((x) => key(x.source.title)));
-  for (const id of used) if (isSong(id)) titles.add(key(work(id)));
+  const { known: used, titles } = familiarScores(rows, settings);
   const works = songIds
     .filter(isCourse)
     .filter((id) => !used.has(id) && !titles.has(key(work(id))))
@@ -21,6 +19,7 @@ export function sources(settings: Settings, rows: readonly SessionRow[], now: nu
         piece(a).title.localeCompare(piece(b).title)
     );
   const seen = new Set(phrases(settings.independent));
+  for (const p of settings.skillPages ?? []) seen.add(p.item);
   for (const row of rows)
     for (const a of row.studies ?? []) {
       if (a.reading) seen.add(a.reading.phrase);

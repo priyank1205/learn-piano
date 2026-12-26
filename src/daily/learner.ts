@@ -333,10 +333,11 @@ function practise({ first, week, away, minutes, from }: Learner, limit: number) 
         takeaway: '',
         next: '',
         performance: {
+          etude: plan.etude?.id,
           skill: plan.focus,
           alternate: plan.alternate,
           first: null,
-          latest: take(attempt('phrase' + plan.focus) ? 0 : 2),
+          latest: take(attempt('phrase' + (plan.etude?.id ?? plan.focus)) ? 0 : 2),
         },
         coach: {
           attempts: 1,

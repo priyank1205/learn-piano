@@ -162,6 +162,62 @@
   border-color: #a4efc757;
   background: #152728a6;
 }
+.study-cues {
+  gap: clamp(5px, 1vw, 10px);
+  flex-wrap: wrap;
+  width: 100%;
+}
+.study-cues > div {
+  width: clamp(68px, 9vw, 108px);
+  min-height: 92px;
+  align-self: stretch;
+}
+.study-cues > div:nth-child(5) {
+  margin-left: 8px;
+}
+.study-cues .stacked-keys {
+  display: grid;
+  gap: 2px;
+  font: 500 16px/1.1 var(--sans);
+  letter-spacing: 0;
+}
+.study-cues small {
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .daily main:has(.study-cues) {
+    gap: 9px;
+    padding-top: 9px;
+  }
+  .daily-stage:has(.study-cues) {
+    padding: 14px 10px;
+    min-height: 0;
+  }
+  .daily-stage:has(.study-cues) h1 {
+    font-size: clamp(26px, 7.2vw, 34px);
+    margin: 6px 0;
+  }
+  .daily-stage:has(.study-cues) p {
+    font-size: 14px;
+  }
+  .daily .study-cues {
+    margin-top: 10px;
+  }
+  .daily .read-board .first-board .piano-keys {
+    height: clamp(108px, 15.5vh, 146px);
+  }
+  .daily .study-cues > div {
+    width: min(22%, 94px);
+    padding: 4px 2px;
+    gap: 2px;
+    margin: 0;
+    min-height: 64px;
+  }
+  .daily .study-cues .stacked-keys {
+    font-size: 14px;
+  }
+}
 .daily-beats {
   justify-content: center;
   margin-top: 14px;

@@ -3,7 +3,7 @@ import type { StudyAttempt } from '../curriculum/progress.ts';
 import type { SessionRow } from '../store/types.ts';
 import { hoursFor, yearsText } from './hours.ts';
 import { setPieces, taughtPiece } from './pieces/index.ts';
-import { pieceProgress, resumeSpeed, WHOLE, type Step } from './progress.ts';
+import { pieceProgress, sectionPace, WHOLE, type Step } from './progress.ts';
 import { dailyPiece, longPlan } from './today.ts';
 import type { SavedPiece } from '../store/types.ts';
 
@@ -85,6 +85,21 @@ it('fills a longer session and carries on with what was begun', () => {
   }
 });
 
+it('holds back a higher level until every lower-level piece in the stage is ready', () => {
+  for (const [stage, pieces] of Object.entries(setPieces)) {
+    const level = pieces[0]!.level;
+    const lower = pieces.filter((p) => p.level === level);
+    const higher = pieces.find((p) => p.level > level);
+    if (!higher) continue;
+    const rows = lower.map((p) =>
+      row([take(p.id, WHOLE, start - 100), take(p.id, WHOLE, start - 20)])
+    );
+    const turns = longPlan(rows.slice(1), start, stage, 50);
+    expect(turns.some((p) => p.pick.id === higher.id)).toBe(false);
+    expect(longPlan(rows, start, stage, 50)[0]!.pick.id).toBe(higher.id);
+  }
+});
+
 it('gives one turn of a longer session to a piece of your own', () => {
   const mine = (practise: boolean): SavedPiece => ({
     id: 'own-1',
@@ -121,10 +136,14 @@ it('resumes at the next tempo after practising a set piece over several days', (
     result: 'practice',
   });
   const check = (a: StudyAttempt[]) =>
-    resumeSpeed(100, pieceProgress(elise, a, start + 1).whole);
-  expect(check([])).toBe(0);
-  expect(check([attempt(50)])).toBe(1);
-  expect(check([attempt(50), attempt(70)])).toBe(2);
+    sectionPace(100, pieceProgress(elise, a, start + 1).whole).initial;
+  expect(check([])).toBe(50);
+  expect(check([attempt(50)])).toBe(54);
+  expect(check([attempt(50), attempt(70)])).toBe(76);
+  expect(check([attempt(70), { ...attempt(76), result: 'retry' }])).toBe(70);
+  const bar = attempt(32);
+  bar.piece!.bar = 2;
+  expect(check([attempt(70), bar])).toBe(76);
 });
 
 it('counts each verified set piece take once even after an import', () => {
